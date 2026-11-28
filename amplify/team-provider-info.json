@@ -25,13 +25,13 @@
           "projectId": "mifedha-bd808",
           "secretsPathAmplifyAppId": "duggqbbklrwc0",
           "deploymentBucketName": "amplify-mifedha1a-dev-ce075-deployment",
-          "s3Key": "amplify-builds/mifedhaSendNotification-3279746666545044582f-build.zip"
+          "s3Key": "amplify-builds/mifedhaSendNotification-58364b7a364968564a33-build.zip"
         },
         "mifedhaJuuFullPayment": {
           "juuProductId": "5a86c3e0-08d0-4fee-a4a4-655484ece5a5",
           "secretsPathAmplifyAppId": "duggqbbklrwc0",
           "deploymentBucketName": "amplify-mifedha1a-dev-ce075-deployment",
-          "s3Key": "amplify-builds/mifedhaJuuFullPayment-2f6875703958786d344b-build.zip",
+          "s3Key": "amplify-builds/mifedhaJuuFullPayment-7a6a4f455739384c5a79-build.zip",
           "juuGroupProductId": "4670ed4a-88ee-48ef-a045-421dbec0770d"
         },
         "mifedha1a": {},
