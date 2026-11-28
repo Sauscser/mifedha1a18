@@ -3988,6 +3988,8 @@ type BusinessPerformanceTarget
   period: BusinessPerformanceTargetPeriod!
   amountKes: Float
   baselineYear: Int
+  baselineStartDate: AWSDate
+  baselineEndDate: AWSDate
   marginPercent: Float
   startDate: AWSDate!
   endDate: AWSDate!

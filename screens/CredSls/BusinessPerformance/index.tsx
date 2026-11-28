@@ -279,6 +279,32 @@ const buildPerformanceChartBuckets = (records: PerformanceRecord[], fromDate: Da
   const startUtc = Date.UTC(start.getFullYear(), start.getMonth(), start.getDate());
   const endUtc = Date.UTC(end.getFullYear(), end.getMonth(), end.getDate());
   const spanDays = Math.max(1, Math.floor((endUtc - startUtc) / DAY_MS) + 1);
+  if (spanDays === 1) {
+    const buckets: ChartBucket[] = Array.from({ length: 24 }, (_, hour) => {
+      const periodStart = new Date(start);
+      periodStart.setHours(hour, 0, 0, 0);
+      const periodEnd = new Date(periodStart.getTime() + 60 * 60 * 1000 - 1);
+      return {
+        label: periodStart.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }),
+        revenue: 0,
+        expenses: 0,
+        periodStart,
+        periodEnd,
+        hourly: true,
+      };
+    });
+    for (const record of records) {
+      const time = new Date(record.occurredAt).getTime();
+      if (!Number.isFinite(time)) continue;
+      const hour = new Date(time).getHours();
+      const bucket = buckets[hour];
+      if (record.recordType === 'REVENUE') bucket.revenue += Number(record.amountKes || 0);
+      if (record.recordType === 'EXPENSE') {
+        bucket.expenses += Number(record.amountKes || 0) + Number(record.feesKes || 0);
+      }
+    }
+    return buckets;
+  }
   const daysPerBucket = Math.max(1, Math.ceil(spanDays / 30));
   const buckets: ChartBucket[] = Array.from({ length: Math.ceil(spanDays / daysPerBucket) }, (_, index) => {
     const periodStart = new Date(start.getFullYear(), start.getMonth(), start.getDate() + index * daysPerBucket);
@@ -344,6 +370,7 @@ type ChartBucket = {
   expenses: number;
   periodStart: Date;
   periodEnd: Date;
+  hourly?: boolean;
 };
 
 const buildReportCharts = (
@@ -1563,11 +1590,13 @@ const BusinessPerformanceScreen = () => {
     InteractionManager.runAfterInteractions(() => {
       if (requestId !== performanceDetailRequestId.current) return;
       const start = bucket.periodStart.getTime();
-      const through = new Date(
-        bucket.periodEnd.getFullYear(),
-        bucket.periodEnd.getMonth(),
-        bucket.periodEnd.getDate() + 1
-      ).getTime() - 1;
+      const through = bucket.hourly
+        ? bucket.periodEnd.getTime()
+        : new Date(
+          bucket.periodEnd.getFullYear(),
+          bucket.periodEnd.getMonth(),
+          bucket.periodEnd.getDate() + 1
+        ).getTime() - 1;
       const periodRecords = businessRecords.filter(record => {
         const occurredAt = new Date(record.occurredAt).getTime();
         return Number.isFinite(occurredAt) && occurredAt >= start && occurredAt <= through;
@@ -2154,9 +2183,11 @@ const BusinessPerformanceScreen = () => {
               <>
                 <Text style={{ color: '#243a4a', fontWeight: '800', fontSize: 18 }}>
                   {t('performancePointDetails', {
-                    date: performanceDetails.bucket.periodStart.toLocaleDateString() === performanceDetails.bucket.periodEnd.toLocaleDateString()
-                      ? performanceDetails.bucket.periodStart.toLocaleDateString()
-                      : `${performanceDetails.bucket.periodStart.toLocaleDateString()} – ${performanceDetails.bucket.periodEnd.toLocaleDateString()}`,
+                    date: performanceDetails.bucket.hourly
+                      ? `${performanceDetails.bucket.periodStart.toLocaleDateString()} ${performanceDetails.bucket.periodStart.toLocaleTimeString(undefined, { hour: 'numeric' })}–${new Date(performanceDetails.bucket.periodEnd.getTime() + 1).toLocaleTimeString(undefined, { hour: 'numeric' })}`
+                      : performanceDetails.bucket.periodStart.toLocaleDateString() === performanceDetails.bucket.periodEnd.toLocaleDateString()
+                        ? performanceDetails.bucket.periodStart.toLocaleDateString()
+                        : `${performanceDetails.bucket.periodStart.toLocaleDateString()} – ${performanceDetails.bucket.periodEnd.toLocaleDateString()}`,
                   })}
                 </Text>
                 <Text style={{ color: '#63727d', marginTop: 10, fontWeight: '700' }}>{t('all')}</Text>

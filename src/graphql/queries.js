@@ -5009,6 +5009,8 @@ export const getBusinessPerformanceTarget = /* GraphQL */ `
       period
       amountKes
       baselineYear
+      baselineStartDate
+      baselineEndDate
       marginPercent
       startDate
       endDate
@@ -5040,6 +5042,8 @@ export const listBusinessPerformanceTargets = /* GraphQL */ `
         period
         amountKes
         baselineYear
+        baselineStartDate
+        baselineEndDate
         marginPercent
         startDate
         endDate
@@ -9628,6 +9632,8 @@ export const businessPerformanceTargetsByBusiness = /* GraphQL */ `
         period
         amountKes
         baselineYear
+        baselineStartDate
+        baselineEndDate
         marginPercent
         startDate
         endDate
@@ -9668,6 +9674,8 @@ export const businessPerformanceTargetsByOrganization = /* GraphQL */ `
         period
         amountKes
         baselineYear
+        baselineStartDate
+        baselineEndDate
         marginPercent
         startDate
         endDate

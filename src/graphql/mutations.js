@@ -7052,6 +7052,8 @@ export const createBusinessPerformanceTarget = /* GraphQL */ `
       period
       amountKes
       baselineYear
+      baselineStartDate
+      baselineEndDate
       marginPercent
       startDate
       endDate
@@ -7077,6 +7079,8 @@ export const updateBusinessPerformanceTarget = /* GraphQL */ `
       period
       amountKes
       baselineYear
+      baselineStartDate
+      baselineEndDate
       marginPercent
       startDate
       endDate
@@ -7102,6 +7106,8 @@ export const deleteBusinessPerformanceTarget = /* GraphQL */ `
       period
       amountKes
       baselineYear
+      baselineStartDate
+      baselineEndDate
       marginPercent
       startDate
       endDate

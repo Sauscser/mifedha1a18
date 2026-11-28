@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, Modal, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
-import Svg, { Line, Polyline, Text as SvgText } from 'react-native-svg';
+import Svg, { Circle, Line, Polyline, Text as SvgText } from 'react-native-svg';
 import { generateClient } from 'aws-amplify/api';
 import {
   createBusinessPerformanceTarget,
@@ -31,6 +31,8 @@ type Target = {
   period: Period;
   amountKes?: number | null;
   baselineYear?: number | null;
+  baselineStartDate?: string | null;
+  baselineEndDate?: string | null;
   marginPercent?: number | null;
   startDate: string;
   endDate: string;
@@ -85,6 +87,65 @@ const dateForYear = (date: Date, year: number) => {
   return new Date(year, month, day);
 };
 
+const getBaselineRange = (target: Target) => {
+  const targetStart = parseDateInput(target.startDate);
+  const targetEnd = parseDateInput(target.endDate);
+  const start = target.baselineStartDate
+    ? parseDateInput(target.baselineStartDate)
+    : target.baselineYear != null && targetStart
+      ? dateForYear(targetStart, target.baselineYear)
+      : null;
+  const end = target.baselineEndDate
+    ? parseDateInput(target.baselineEndDate)
+    : target.baselineYear != null && targetEnd
+      ? dateForYear(targetEnd, target.baselineYear)
+      : null;
+  return start && end ? { start, end } : null;
+};
+
+const defaultBaselineDates = (startValue: string, endValue: string) => {
+  const today = startOfDay(new Date());
+  const targetStart = parseDateInput(startValue) || today;
+  const targetEnd = parseDateInput(endValue) || targetStart;
+  let start = dateForYear(targetStart, targetStart.getFullYear() - 1);
+  let end = dateForYear(targetEnd, targetEnd.getFullYear() - 1);
+  if (start > today) start = today;
+  if (end > today) end = today;
+  if (start > end) start = end;
+  return { start: localDateString(start), end: localDateString(end) };
+};
+
+const periodEnd = (date: Date, period: Period) => {
+  if (period === 'DAILY') return new Date(date);
+  if (period === 'WEEKLY') return new Date(date.getTime() + 6 * DAY_MS);
+  return new Date(date.getFullYear(), date.getMonth() + 1, 0);
+};
+
+const daysBetween = (start: Date, end: Date) => {
+  const startUtc = Date.UTC(start.getFullYear(), start.getMonth(), start.getDate());
+  const endUtc = Date.UTC(end.getFullYear(), end.getMonth(), end.getDate());
+  return Math.floor((endUtc - startUtc) / DAY_MS) + 1;
+};
+
+const periodOffsetForDate = (baselineStart: Date, offset: number, daysPerBucket: number) => {
+  const start = new Date(baselineStart);
+  start.setDate(start.getDate() + offset);
+  const end = new Date(start);
+  end.setDate(end.getDate() + daysPerBucket - 1);
+  return { start, end };
+};
+
+const countPeriodsInRange = (start: Date, end: Date, period: Period) => {
+  let count = 0;
+  for (let cursor = normalizePeriod(start, period); cursor <= end; ) {
+    count += 1;
+    if (period === 'DAILY') cursor.setDate(cursor.getDate() + 1);
+    else if (period === 'WEEKLY') cursor.setDate(cursor.getDate() + 7);
+    else cursor = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1);
+  }
+  return count;
+};
+
 const metrics: Array<{ value: Metric; label: string }> = [
   { value: 'PROFIT', label: '' },
   { value: 'REVENUE', label: '' },
@@ -122,80 +183,259 @@ const TargetSeriesChart = ({
   formatMoney: (amount: number) => string;
 }) => {
   const t = useBusinessPerformanceTranslation();
+  const targetRangeStart = parseDateInput(target.startDate);
+  const targetRangeEnd = parseDateInput(target.endDate);
+  const baselineRange = target.method === 'HISTORICAL' ? getBaselineRange(target) : null;
+  const baselineStart = baselineRange?.start || null;
+  const baselineEnd = baselineRange?.end || null;
   const historicalDataAvailable = target.method !== 'HISTORICAL'
-    || records.some(record => new Date(record.occurredAt).getFullYear() === target.baselineYear);
-  const points = useMemo(() => {
-    const from = startOfDay(fromDate);
-    const through = startOfDay(toDate);
-    if (from > through) return [];
-    const rangeStart = parseDateInput(target.startDate);
-    const rangeEnd = parseDateInput(target.endDate);
-    if (!rangeStart || !rangeEnd) return [];
+    || (!!baselineStart && !!baselineEnd && records.some(record => {
+      const time = new Date(record.occurredAt).getTime();
+      return Number.isFinite(time)
+        && time >= baselineStart.getTime()
+        && time < baselineEnd.getTime() + DAY_MS;
+    }));
+  useEffect(() => {
+    if (target.method !== 'HISTORICAL') return;
 
-    const buckets: Array<{ label: string; actual: number; target?: number }> = [];
-    for (let cursor = normalizePeriod(from, target.period); cursor <= through; ) {
-      const periodStart = new Date(cursor);
-      const periodEnd = target.period === 'DAILY'
-        ? new Date(periodStart)
-        : target.period === 'WEEKLY'
-          ? new Date(periodStart.getTime() + 6 * DAY_MS)
-          : new Date(periodStart.getFullYear(), periodStart.getMonth() + 1, 0);
-      const clippedStart = periodStart < from ? from : periodStart;
-      const clippedEnd = periodEnd > through ? through : periodEnd;
-      const applies = clippedEnd >= rangeStart && clippedStart <= rangeEnd;
-      const currentRecords = records.filter(record => {
+    const summarizeRange = (start: Date | null, end: Date | null) => {
+      if (!start || !end || start > end) {
+        return { valid: false, recordCount: 0, revenueCount: 0, expenseCount: 0, otherCount: 0, accountCount: 0 };
+      }
+      const startTime = startOfDay(start).getTime();
+      const endTime = startOfDay(end).getTime() + DAY_MS;
+      const matchingRecords = records.filter(record => {
         const time = new Date(record.occurredAt).getTime();
-        return Number.isFinite(time) && time >= clippedStart.getTime() && time < clippedEnd.getTime() + DAY_MS;
+        return Number.isFinite(time) && time >= startTime && time < endTime;
+      });
+      return {
+        valid: true,
+        recordCount: matchingRecords.length,
+        revenueCount: matchingRecords.filter(record => record.recordType === 'REVENUE').length,
+        expenseCount: matchingRecords.filter(record => record.recordType === 'EXPENSE').length,
+        otherCount: matchingRecords.filter(
+          record => record.recordType !== 'REVENUE' && record.recordType !== 'EXPENSE'
+        ).length,
+        accountCount: new Set(matchingRecords.map(record => record.businessAccount)).size,
+      };
+    };
+
+    const selectedFrom = startOfDay(fromDate);
+    const selectedThrough = startOfDay(toDate);
+    const targetFrom = targetRangeStart;
+    const targetThrough = targetRangeEnd;
+    const actualFrom = targetFrom && selectedFrom > targetFrom ? selectedFrom : targetFrom;
+    const actualThrough = targetThrough && selectedThrough < targetThrough ? selectedThrough : targetThrough;
+    const baselineSummary = summarizeRange(baselineStart, baselineEnd);
+    const selectedDateSummary = summarizeRange(selectedFrom, selectedThrough);
+    const selectedSummary = summarizeRange(actualFrom, actualThrough);
+
+    console.info('[BusinessTargets] Historical target record diagnostic', {
+      targetId: target.id,
+      targetName: target.name,
+      metric: target.metric,
+      period: target.period,
+      targetStartDate: target.startDate,
+      targetEndDate: target.endDate,
+      selectedChartStartDate: localDateString(fromDate),
+      selectedChartEndDate: localDateString(toDate),
+      actualCheckStartDate: actualFrom ? localDateString(actualFrom) : null,
+      actualCheckEndDate: actualThrough ? localDateString(actualThrough) : null,
+      targetOverlapsSelectedChart: !!actualFrom && !!actualThrough && actualFrom <= actualThrough,
+      baselineStartDate: baselineStart ? localDateString(baselineStart) : null,
+      baselineEndDate: baselineEnd ? localDateString(baselineEnd) : null,
+      selectedDateRecords: selectedDateSummary,
+      selectedActualRecords: selectedSummary,
+      baselineRecords: baselineSummary,
+      recordsReceived: records.length,
+      historicalDataAvailable,
+    });
+  }, [
+    target.id,
+    target.name,
+    target.method,
+    target.metric,
+    target.period,
+    target.startDate,
+    target.endDate,
+    target.baselineYear,
+    target.baselineStartDate,
+    target.baselineEndDate,
+    records,
+    fromDate.getTime(),
+    toDate.getTime(),
+    historicalDataAvailable,
+  ]);
+  const [selectedPointIndex, setSelectedPointIndex] = useState<number | null>(null);
+  const points = useMemo(() => {
+    if (!targetRangeStart || !targetRangeEnd) return [];
+    const selectedFrom = startOfDay(fromDate);
+    const selectedThrough = startOfDay(toDate);
+    const targetThrough = new Date(targetRangeEnd.getTime() + DAY_MS - 1);
+    const from = selectedFrom > targetRangeStart ? selectedFrom : targetRangeStart;
+    const through = selectedThrough < targetThrough ? selectedThrough : targetThrough;
+    const rangeStart = targetRangeStart;
+    const rangeEnd = targetRangeEnd;
+    if (from > through) return [];
+
+    const spanDays = daysBetween(from, through);
+    const buckets: Array<{
+      label: string;
+      date: Date;
+      endDate: Date;
+      actual: number;
+      target?: number;
+      hourly?: boolean;
+    }> = [];
+    if (spanDays === 1) {
+      return Array.from({ length: 24 }, (_, hour) => {
+        const date = new Date(from);
+        date.setHours(hour, 0, 0, 0);
+        const endDate = new Date(date.getTime() + 60 * 60 * 1000 - 1);
+        const actualRecords = records.filter(record => {
+          const time = new Date(record.occurredAt).getTime();
+          return Number.isFinite(time) && time >= date.getTime() && time <= endDate.getTime();
+        });
+        const actual = target.method === 'FORMULA'
+          ? metricValue(actualRecords, 'REVENUE')
+          : metricValue(actualRecords, target.metric);
+        const rangeEndInclusive = new Date(rangeEnd.getTime() + DAY_MS - 1);
+        const applies = date <= rangeEndInclusive && endDate >= rangeStart;
+        let targetValue: number | undefined;
+        if (applies && target.method === 'FIXED') {
+          const hoursPerPeriod = target.period === 'DAILY'
+            ? 24
+            : target.period === 'WEEKLY'
+              ? 24 * 7
+              : new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate() * 24;
+          targetValue = Number(target.amountKes) / hoursPerPeriod;
+        }
+        if (applies && target.method === 'FORMULA') {
+          const expenses = metricValue(actualRecords, 'EXPENSES');
+          targetValue = expenses * (1 + Number(target.marginPercent || 0) / 100);
+        }
+        if (
+          applies
+          && historicalDataAvailable
+          && target.method === 'HISTORICAL'
+          && baselineStart
+          && baselineEnd
+          && rangeStart
+        ) {
+          const comparisonStart = new Date(baselineStart);
+          comparisonStart.setDate(comparisonStart.getDate() + daysBetween(rangeStart, date) - 1);
+          comparisonStart.setHours(hour, 0, 0, 0);
+          const comparisonEnd = new Date(comparisonStart.getTime() + 60 * 60 * 1000 - 1);
+          const baselineThrough = new Date(baselineEnd.getTime() + DAY_MS - 1);
+          if (comparisonStart <= baselineThrough && comparisonEnd >= baselineStart) {
+            const baselineRecords = records.filter(record => {
+              const time = new Date(record.occurredAt).getTime();
+              return Number.isFinite(time)
+                && time >= comparisonStart.getTime()
+                && time <= Math.min(comparisonEnd.getTime(), baselineThrough.getTime());
+            });
+            targetValue = metricValue(baselineRecords, target.metric);
+          }
+        }
+        return {
+          date,
+          endDate,
+          label: date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }),
+          actual,
+          target: targetValue,
+          hourly: true,
+        };
+      });
+    }
+
+    const daysPerBucket = Math.max(1, Math.ceil(spanDays / 30));
+    for (let index = 0; index < Math.ceil(spanDays / daysPerBucket); index += 1) {
+      const date = new Date(from.getFullYear(), from.getMonth(), from.getDate() + index * daysPerBucket);
+      const bucketLastDay = new Date(
+        date.getFullYear(),
+        date.getMonth(),
+        date.getDate() + daysPerBucket - 1
+      );
+      const endDate = bucketLastDay > through ? through : bucketLastDay;
+      const clippedStart = date < rangeStart ? rangeStart : date;
+      const clippedEnd = endDate > rangeEnd ? rangeEnd : endDate;
+      const applies = clippedStart <= clippedEnd;
+      const actualRecords = records.filter(record => {
+        const time = new Date(record.occurredAt).getTime();
+        return Number.isFinite(time) && time >= date.getTime() && time < endDate.getTime() + DAY_MS;
+      });
+      const targetRecords = records.filter(record => {
+        const time = new Date(record.occurredAt).getTime();
+        return Number.isFinite(time)
+          && time >= clippedStart.getTime()
+          && time < clippedEnd.getTime() + DAY_MS;
       });
       const actual = target.method === 'FORMULA'
-        ? metricValue(currentRecords, 'REVENUE')
-        : metricValue(currentRecords, target.metric);
+        ? metricValue(actualRecords, 'REVENUE')
+        : metricValue(actualRecords, target.metric);
       let targetValue: number | undefined;
-      if (applies && target.method === 'FIXED') targetValue = Number(target.amountKes);
+      if (applies && target.method === 'FIXED') {
+        targetValue = Number(target.amountKes) * countPeriodsInRange(clippedStart, clippedEnd, target.period);
+      }
       if (applies && target.method === 'FORMULA') {
-        targetValue = metricValue(currentRecords, 'EXPENSES') * (1 + Number(target.marginPercent || 0) / 100);
+        const formulaTarget = metricValue(targetRecords, 'EXPENSES')
+          * (1 + Number(target.marginPercent || 0) / 100);
+        targetValue = targetValue === undefined ? formulaTarget : targetValue + formulaTarget;
       }
-      if (applies && historicalDataAvailable && target.method === 'HISTORICAL' && target.baselineYear) {
-        const comparisonStart = normalizePeriod(
-          dateForYear(periodStart, target.baselineYear),
-          target.period
+      if (applies && historicalDataAvailable && target.method === 'HISTORICAL' && baselineStart && baselineEnd) {
+        const bucketOffset = daysBetween(rangeStart, clippedStart) - 1;
+        const baselineOffset = periodOffsetForDate(
+          baselineStart,
+          bucketOffset,
+          daysBetween(clippedStart, clippedEnd)
         );
-        const comparisonEnd = target.period === 'DAILY'
-          ? comparisonStart
-          : target.period === 'WEEKLY'
-            ? new Date(comparisonStart.getTime() + 6 * DAY_MS)
-            : new Date(comparisonStart.getFullYear(), comparisonStart.getMonth() + 1, 0);
-        const baselineRecords = records.filter(record => {
-          const time = new Date(record.occurredAt).getTime();
-          return Number.isFinite(time)
-            && time >= comparisonStart.getTime()
-            && time < comparisonEnd.getTime() + DAY_MS;
-        });
-        targetValue = metricValue(baselineRecords, target.metric);
+        const comparisonStart = new Date(baselineOffset.start);
+        const comparisonEnd = new Date(baselineOffset.end);
+        const clippedComparisonStart = comparisonStart < baselineStart ? baselineStart : comparisonStart;
+        const clippedComparisonEnd = comparisonEnd > baselineEnd ? baselineEnd : comparisonEnd;
+        if (clippedComparisonStart > clippedComparisonEnd) {
+          targetValue = undefined;
+        } else {
+          const baselineRecords = records.filter(record => {
+            const time = new Date(record.occurredAt).getTime();
+            return Number.isFinite(time)
+              && time >= clippedComparisonStart.getTime()
+              && time < clippedComparisonEnd.getTime() + DAY_MS;
+          });
+          targetValue = metricValue(baselineRecords, target.metric);
+        }
       }
-      const label = target.period === 'MONTHLY'
-        ? periodStart.toLocaleDateString(undefined, { month: 'short', year: '2-digit' })
-        : periodStart.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-      buckets.push({ label, actual, target: targetValue });
-
-      if (target.period === 'DAILY') cursor.setDate(cursor.getDate() + 1);
-      else if (target.period === 'WEEKLY') cursor.setDate(cursor.getDate() + 7);
-      else cursor = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1);
+      const startLabel = date.toLocaleDateString(undefined, { month: 'numeric', day: 'numeric' });
+      const endLabel = endDate.toLocaleDateString(undefined, { month: 'numeric', day: 'numeric' });
+      buckets.push({
+        date,
+        endDate,
+        label: daysPerBucket === 1 ? startLabel : `${startLabel}–${endLabel}`,
+        actual,
+        target: targetValue,
+        hourly: false,
+      });
     }
+
     return buckets;
-  }, [target, records, fromDate, toDate, historicalDataAvailable]);
+  }, [target, records, fromDate, toDate, historicalDataAvailable, baselineStart, baselineEnd, targetRangeStart, targetRangeEnd]);
 
   if (!points.length) return null;
+  const selectedPoint = points[selectedPointIndex == null ? points.length - 1 : Math.min(selectedPointIndex, points.length - 1)];
 
-  const width = Math.max(320, points.length * 52);
+  const width = Math.max(360, points.length * 68);
   const height = 190;
-  const padding = { top: 16, right: 12, bottom: 36, left: 12 };
+  const padding = { top: 16, right: 16, bottom: 36, left: 76 };
   const values = points.flatMap(point => [point.actual, ...(point.target === undefined ? [] : [point.target])]);
   const min = Math.min(0, ...values);
   const max = Math.max(1, ...values);
+  const tickValues = Array.from({ length: 5 }, (_, index) =>
+    max - ((max - min) * index) / 4
+  );
   const scaleY = (value: number) =>
     padding.top + ((max - value) / (max - min || 1)) * (height - padding.top - padding.bottom);
-  const x = (index: number) => padding.left + index * ((width - padding.left - padding.right) / Math.max(1, points.length - 1));
+  const x = (index: number) =>
+    padding.left + index * ((width - padding.left - padding.right) / Math.max(1, points.length - 1));
   const actualPoints = points.map((point, index) => `${x(index)},${scaleY(point.actual)}`).join(' ');
   const targetPoints = points
     .map((point, index) => point.target === undefined ? null : `${x(index)},${scaleY(point.target)}`)
@@ -217,18 +457,28 @@ const TargetSeriesChart = ({
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator>
         <Svg width={width} height={height}>
-          {[0, 0.5, 1].map(fraction => {
-            const y = padding.top + fraction * (height - padding.top - padding.bottom);
+          {tickValues.map((value, index) => {
+            const y = scaleY(value);
             return (
-              <Line
-                key={fraction}
-                x1={padding.left}
-                x2={width - padding.right}
-                y1={y}
-                y2={y}
-                stroke="#dce4e9"
-                strokeWidth={1}
-              />
+              <React.Fragment key={`y-tick-${index}`}>
+                <Line
+                  x1={padding.left}
+                  x2={width - padding.right}
+                  y1={y}
+                  y2={y}
+                  stroke={value === 0 ? '#758795' : '#dce4e9'}
+                  strokeWidth={value === 0 ? 1.2 : 1}
+                />
+                <SvgText
+                  x={padding.left - 7}
+                  y={y + 4}
+                  fill="#63727d"
+                  fontSize="10"
+                  textAnchor="end"
+                >
+                  {formatMoney(value)}
+                </SvgText>
+              </React.Fragment>
             );
           })}
           <Polyline points={actualPoints} fill="none" stroke="#1769aa" strokeWidth={2.5} />
@@ -242,30 +492,74 @@ const TargetSeriesChart = ({
             />
           )}
           {points.map((point, index) => (
-            <SvgText
-              key={`${point.label}-${index}`}
-              x={x(index)}
-              y={height - 12}
-              fill="#63727d"
-              fontSize="9"
-              textAnchor="middle"
-            >
-              {point.label}
-            </SvgText>
+            <React.Fragment key={`${point.label}-${index}`}>
+              <SvgText
+                x={x(index)}
+                y={height - 12}
+                fill="#63727d"
+                fontSize="9"
+                textAnchor="middle"
+              >
+                {point.label}
+              </SvgText>
+              <Circle
+                cx={x(index)}
+                cy={scaleY(point.actual)}
+                r={selectedPoint === point ? 5 : 3}
+                fill="#1769aa"
+              />
+              <Circle
+                cx={x(index)}
+                cy={scaleY(point.actual)}
+                r={12}
+                fill="transparent"
+                onPress={() => setSelectedPointIndex(index)}
+              />
+              {point.target !== undefined && (
+                <>
+                  <Circle
+                    cx={x(index)}
+                    cy={scaleY(point.target)}
+                    r={selectedPoint === point ? 5 : 3}
+                    fill="#b42318"
+                  />
+                  <Circle
+                    cx={x(index)}
+                    cy={scaleY(point.target)}
+                    r={12}
+                    fill="transparent"
+                    onPress={() => setSelectedPointIndex(index)}
+                  />
+                </>
+              )}
+            </React.Fragment>
           ))}
         </Svg>
       </ScrollView>
-      {points.length > 0 && (
-        <Text style={{ color: '#63727d', fontSize: 12, marginTop: 4 }}>
-          {t('latestActual', { amount: formatMoney(points[points.length - 1].actual) })}
-          {points[points.length - 1].target === undefined
-            ? ''
-            : ` · ${t('target')}: ${formatMoney(points[points.length - 1].target as number)}`}
-        </Text>
-      )}
+      <Text style={{ color: '#344955', fontSize: 12, marginTop: 4, fontWeight: '700' }}>
+        {t('transactionDate', {
+          date: selectedPoint.hourly
+              ? `${selectedPoint.date.toLocaleDateString()} ${selectedPoint.date.toLocaleTimeString(undefined, { hour: 'numeric' })}–${new Date(selectedPoint.endDate.getTime() + 1).toLocaleTimeString(undefined, { hour: 'numeric' })}`
+            : selectedPoint.date.toLocaleDateString() === selectedPoint.endDate.toLocaleDateString()
+              ? selectedPoint.date.toLocaleDateString()
+              : `${selectedPoint.date.toLocaleDateString()} – ${selectedPoint.endDate.toLocaleDateString()}`,
+        })}
+      </Text>
+      <Text style={{ color: '#63727d', fontSize: 12, marginTop: 2 }}>
+        {t('targetActualLabel', {
+          metric: t(target.method === 'FORMULA' ? 'revenue' : target.metric.toLowerCase() as 'profit' | 'revenue' | 'expenses'),
+        })}: {formatMoney(selectedPoint.actual)}
+        {selectedPoint.target === undefined
+          ? ''
+          : ` · ${historical ? t('targetBaselineLabel') : t('targetGoalLabel')}: ${formatMoney(selectedPoint.target)}`}
+      </Text>
       {!historicalDataAvailable && (
         <Text style={{ color: '#a15c00', fontSize: 12, marginTop: 5 }}>
-          {t('noHistoricalRecords', { year: target.baselineYear })}
+          {t('noHistoricalRecords', {
+            year: baselineStart && baselineEnd
+              ? `${localDateString(baselineStart)} – ${localDateString(baselineEnd)}`
+              : '',
+          })}
         </Text>
       )}
     </View>
@@ -284,11 +578,18 @@ const BusinessTargets = ({ business, organizationId, records, fromDate, toDate, 
   const [metric, setMetric] = useState<Metric>('PROFIT');
   const [period, setPeriod] = useState<Period>('DAILY');
   const [amount, setAmount] = useState('');
-  const [baselineYear, setBaselineYear] = useState(String(new Date().getFullYear() - 1));
+  const [baselineStartDate, setBaselineStartDate] = useState(() =>
+    defaultBaselineDates(localDateString(fromDate), localDateString(toDate)).start
+  );
+  const [baselineEndDate, setBaselineEndDate] = useState(() =>
+    defaultBaselineDates(localDateString(fromDate), localDateString(toDate)).end
+  );
   const [marginPercent, setMarginPercent] = useState('25');
   const [startDate, setStartDate] = useState(localDateString(fromDate));
   const [endDate, setEndDate] = useState(localDateString(toDate));
-  const [datePickerTarget, setDatePickerTarget] = useState<'start' | 'end' | null>(null);
+  const [datePickerTarget, setDatePickerTarget] = useState<
+    'start' | 'end' | 'baselineStart' | 'baselineEnd' | null
+  >(null);
 
   const loadTargets = useCallback(async () => {
     let allTargets: Target[] = [];
@@ -337,7 +638,9 @@ const BusinessTargets = ({ business, organizationId, records, fromDate, toDate, 
     setMetric('PROFIT');
     setPeriod('DAILY');
     setAmount('');
-    setBaselineYear(String(new Date().getFullYear() - 1));
+    const baseline = defaultBaselineDates(localDateString(fromDate), localDateString(toDate));
+    setBaselineStartDate(baseline.start);
+    setBaselineEndDate(baseline.end);
     setMarginPercent('25');
     setStartDate(localDateString(fromDate));
     setEndDate(localDateString(toDate));
@@ -346,15 +649,23 @@ const BusinessTargets = ({ business, organizationId, records, fromDate, toDate, 
   const saveTarget = async () => {
     const starts = parseDateInput(startDate);
     const ends = parseDateInput(endDate);
+    const baselineStarts = parseDateInput(baselineStartDate);
+    const baselineEnds = parseDateInput(baselineEndDate);
     const amountValue = Number(amount);
-    const yearValue = Number(baselineYear);
     const marginValue = Number(marginPercent);
+    const today = startOfDay(new Date());
     if (!name.trim()) return Alert.alert(t('enterTargetName'));
     if (!starts || !ends || starts > ends) return Alert.alert(t('validTargetRange'));
     if (method === 'FIXED' && (!Number.isFinite(amountValue) || amountValue <= 0)) {
       return Alert.alert(t('validTargetAmount'));
     }
-    if (method === 'HISTORICAL' && (!Number.isInteger(yearValue) || yearValue < 1900 || yearValue >= starts.getFullYear())) {
+    if (method === 'HISTORICAL' && (
+      !baselineStarts
+      || !baselineEnds
+      || baselineStarts > baselineEnds
+      || baselineEnds >= starts
+      || baselineEnds > today
+    )) {
       return Alert.alert(t('baselineBeforeStart'));
     }
     if (method === 'FORMULA' && (!Number.isFinite(marginValue) || marginValue < 0 || marginValue > 10000)) {
@@ -371,7 +682,9 @@ const BusinessTargets = ({ business, organizationId, records, fromDate, toDate, 
         metric: method === 'FORMULA' ? 'REVENUE' : metric,
         period,
         amountKes: method === 'FIXED' ? amountValue : null,
-        baselineYear: method === 'HISTORICAL' ? yearValue : null,
+        baselineYear: null,
+        baselineStartDate: method === 'HISTORICAL' ? baselineStartDate : null,
+        baselineEndDate: method === 'HISTORICAL' ? baselineEndDate : null,
         marginPercent: method === 'FORMULA' ? marginValue : null,
         startDate,
         endDate,
@@ -411,7 +724,15 @@ const BusinessTargets = ({ business, organizationId, records, fromDate, toDate, 
     setMetric(selectedTarget.metric);
     setPeriod(selectedTarget.period);
     setAmount(selectedTarget.amountKes == null ? '' : String(selectedTarget.amountKes));
-    setBaselineYear(selectedTarget.baselineYear == null ? '' : String(selectedTarget.baselineYear));
+    const baselineRange = getBaselineRange(selectedTarget);
+    setBaselineStartDate(
+      selectedTarget.baselineStartDate || (baselineRange && localDateString(baselineRange.start))
+      || defaultBaselineDates(selectedTarget.startDate, selectedTarget.endDate).start
+    );
+    setBaselineEndDate(
+      selectedTarget.baselineEndDate || (baselineRange && localDateString(baselineRange.end))
+      || defaultBaselineDates(selectedTarget.startDate, selectedTarget.endDate).end
+    );
     setMarginPercent(selectedTarget.marginPercent == null ? '25' : String(selectedTarget.marginPercent));
     setStartDate(selectedTarget.startDate);
     setEndDate(selectedTarget.endDate);
@@ -419,15 +740,29 @@ const BusinessTargets = ({ business, organizationId, records, fromDate, toDate, 
     setVisible(true);
   };
 
-  const openNewTarget = () => {
+  const prepareNewTarget = () => {
     setEditingTargetId('');
     setStartDate(localDateString(fromDate));
     setEndDate(localDateString(toDate));
+    const baseline = defaultBaselineDates(localDateString(fromDate), localDateString(toDate));
+    setBaselineStartDate(baseline.start);
+    setBaselineEndDate(baseline.end);
     setDatePickerTarget(null);
     setVisible(true);
   };
 
-  const dateButton = (label: string, value: string, target: 'start' | 'end') => {
+  const openNewTarget = () => {
+    Alert.alert(t('setTarget'), t('targetDateHelp'), [
+      { text: t('cancel'), style: 'cancel' },
+      { text: t('setTarget'), onPress: prepareNewTarget },
+    ]);
+  };
+
+  const dateButton = (
+    label: string,
+    value: string,
+    target: 'start' | 'end' | 'baselineStart' | 'baselineEnd'
+  ) => {
     const date = parseDateInput(value);
     return (
       <TouchableOpacity
@@ -437,11 +772,20 @@ const BusinessTargets = ({ business, organizationId, records, fromDate, toDate, 
         style={[inputStyle, { justifyContent: 'center', minHeight: 44 }]}
       >
         <Text style={{ color: date ? '#243a4a' : '#63727d' }}>
-          {date ? date.toLocaleDateString() : 'Select date'}
+          {date ? date.toLocaleDateString() : t('selectDate')}
         </Text>
       </TouchableOpacity>
     );
   };
+  const today = startOfDay(new Date());
+  const dayBeforeTargetStart = parseDateInput(startDate)
+    ? new Date((parseDateInput(startDate) as Date).getTime() - DAY_MS)
+    : today;
+  const baselineLatestDate = dayBeforeTargetStart < today ? dayBeforeTargetStart : today;
+  const baselineEnd = parseDateInput(baselineEndDate);
+  const baselineStartMaximum = baselineEnd && baselineEnd < baselineLatestDate
+    ? baselineEnd
+    : baselineLatestDate;
 
   const removeSelectedTarget = () => {
     if (!selectedTarget) return;
@@ -528,7 +872,12 @@ const BusinessTargets = ({ business, organizationId, records, fromDate, toDate, 
             {selectedTarget.method === 'HISTORICAL'
               ? t('historicalComparedWith', {
                 metric: t(selectedTarget.metric.toLowerCase() as 'profit' | 'revenue' | 'expenses'),
-                year: selectedTarget.baselineYear || '',
+                year: (() => {
+                  const range = getBaselineRange(selectedTarget);
+                  return range
+                    ? `${localDateString(range.start)} – ${localDateString(range.end)}`
+                    : '';
+                })(),
               })
               : selectedTarget.method === 'FIXED'
                 ? t('fixedTargetPer', {
@@ -608,13 +957,16 @@ const BusinessTargets = ({ business, organizationId, records, fromDate, toDate, 
             {method === 'HISTORICAL' && (
               <>
                 <Text style={fieldLabel}>{t('baselineYear')}</Text>
-                <TextInput
-                  value={baselineYear}
-                  onChangeText={setBaselineYear}
-                  keyboardType="number-pad"
-                  placeholder="2024"
-                  style={inputStyle}
-                />
+                <View style={{ flexDirection: 'row' }}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ color: '#63727d', fontSize: 12, marginBottom: 4 }}>{t('from')}</Text>
+                    {dateButton(t('from'), baselineStartDate, 'baselineStart')}
+                  </View>
+                  <View style={{ flex: 1, marginLeft: 8 }}>
+                    <Text style={{ color: '#63727d', fontSize: 12, marginBottom: 4 }}>{t('to')}</Text>
+                    {dateButton(t('to'), baselineEndDate, 'baselineEnd')}
+                  </View>
+                </View>
               </>
             )}
             {method === 'FIXED' && (
@@ -651,15 +1003,51 @@ const BusinessTargets = ({ business, organizationId, records, fromDate, toDate, 
             {dateButton(t('targetEndDate'), endDate, 'end')}
             {datePickerTarget && (
               <DateTimePicker
-                value={parseDateInput(datePickerTarget === 'start' ? startDate : endDate) || new Date()}
+                value={parseDateInput(
+                  datePickerTarget === 'start' ? startDate
+                    : datePickerTarget === 'end' ? endDate
+                      : datePickerTarget === 'baselineStart' ? baselineStartDate
+                        : baselineEndDate
+                ) || new Date()}
                 mode="date"
                 display="default"
-                minimumDate={datePickerTarget === 'end' ? parseDateInput(startDate) || undefined : undefined}
-                maximumDate={datePickerTarget === 'start' ? parseDateInput(endDate) || undefined : undefined}
+                minimumDate={
+                  datePickerTarget === 'end'
+                    ? parseDateInput(startDate) || undefined
+                    : datePickerTarget === 'baselineEnd'
+                      ? parseDateInput(baselineStartDate) || undefined
+                      : undefined
+                }
+                maximumDate={
+                  datePickerTarget === 'start'
+                    ? parseDateInput(endDate) || undefined
+                    : datePickerTarget === 'baselineStart'
+                      ? baselineStartMaximum
+                      : datePickerTarget === 'baselineEnd'
+                        ? baselineLatestDate
+                        : undefined
+                }
                 onChange={(_, selectedDate) => {
                   if (selectedDate) {
-                    if (datePickerTarget === 'start') setStartDate(localDateString(selectedDate));
-                    else setEndDate(localDateString(selectedDate));
+                    if (datePickerTarget === 'start') {
+                      setStartDate(localDateString(selectedDate));
+                      const previousDay = new Date(startOfDay(selectedDate).getTime() - DAY_MS);
+                      const latestBaselineDate = previousDay < today ? previousDay : today;
+                      const currentBaselineEnd = parseDateInput(baselineEndDate);
+                      const nextBaselineEnd = currentBaselineEnd && currentBaselineEnd <= latestBaselineDate
+                        ? currentBaselineEnd
+                        : latestBaselineDate;
+                      const currentBaselineStart = parseDateInput(baselineStartDate);
+                      if (currentBaselineEnd !== nextBaselineEnd) {
+                        setBaselineEndDate(localDateString(nextBaselineEnd));
+                      }
+                      if (!currentBaselineStart || currentBaselineStart > nextBaselineEnd) {
+                        setBaselineStartDate(localDateString(nextBaselineEnd));
+                      }
+                    }
+                    else if (datePickerTarget === 'end') setEndDate(localDateString(selectedDate));
+                    else if (datePickerTarget === 'baselineStart') setBaselineStartDate(localDateString(selectedDate));
+                    else setBaselineEndDate(localDateString(selectedDate));
                   }
                   setDatePickerTarget(null);
                 }}
