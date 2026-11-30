@@ -1,0 +1,191 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Private report-view history resources for the existing Mifedha dev AppSync API.
+Parameters:
+  GraphQLApiId:
+    Type: String
+  EnvironmentName:
+    Type: String
+    Default: dev
+Resources:
+  ReportViewTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub BusinessPerformanceReportView-${EnvironmentName}
+      BillingMode: PAY_PER_REQUEST
+      SSESpecification:
+        SSEEnabled: true
+      AttributeDefinitions:
+        - AttributeName: viewerSub
+          AttributeType: S
+        - AttributeName: viewKey
+          AttributeType: S
+      KeySchema:
+        - AttributeName: viewerSub
+          KeyType: HASH
+        - AttributeName: viewKey
+          KeyType: RANGE
+      Tags:
+        - Key: Environment
+          Value: !Ref EnvironmentName
+        - Key: Purpose
+          Value: BusinessPerformanceReportView
+
+  ReportViewDataSourceRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: appsync.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: ReportViewTableAccess
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - dynamodb:PutItem
+                  - dynamodb:Query
+                  - dynamodb:DeleteItem
+                Resource: !GetAtt ReportViewTable.Arn
+
+  ReportViewDataSource:
+    Type: AWS::AppSync::DataSource
+    Properties:
+      ApiId: !Ref GraphQLApiId
+      Name: BusinessPerformanceReportViewTable
+      Type: AMAZON_DYNAMODB
+      ServiceRoleArn: !GetAtt ReportViewDataSourceRole.Arn
+      DynamoDBConfig:
+        AwsRegion: !Ref AWS::Region
+        TableName: !Ref ReportViewTable
+        UseCallerCredentials: false
+
+  ListMyReportViewsResolver:
+    Type: AWS::AppSync::Resolver
+    DependsOn: ReportViewDataSource
+    Properties:
+      ApiId: !Ref GraphQLApiId
+      TypeName: Query
+      FieldName: myBusinessPerformanceReportViews
+      DataSourceName: !GetAtt ReportViewDataSource.Name
+      Kind: UNIT
+      RequestMappingTemplate: |
+        #set($viewerSub = $ctx.identity.sub)
+        #if(!$viewerSub)
+          $util.unauthorized()
+        #end
+        #set($limit = $util.defaultIfNull($ctx.args.limit, 20))
+        #if($limit > 50)
+          #set($limit = 50)
+        #end
+        {
+          "version": "2018-05-29",
+          "operation": "Query",
+          "query": {
+            "expression": "#viewerSub = :viewerSub",
+            "expressionNames": {
+              "#viewerSub": "viewerSub"
+            },
+            "expressionValues": {
+              ":viewerSub": $util.dynamodb.toDynamoDBJson($viewerSub)
+            }
+          },
+          "limit": $limit,
+          "nextToken": $util.toJson($ctx.args.nextToken),
+          "scanIndexForward": false,
+          "consistentRead": true
+        }
+      ResponseMappingTemplate: |
+        #if($ctx.error)
+          $util.error($ctx.error.message, $ctx.error.type)
+        #end
+        $util.toJson($ctx.result)
+
+  RecordReportViewResolver:
+    Type: AWS::AppSync::Resolver
+    DependsOn: ReportViewDataSource
+    Properties:
+      ApiId: !Ref GraphQLApiId
+      TypeName: Mutation
+      FieldName: recordBusinessPerformanceReportView
+      DataSourceName: !GetAtt ReportViewDataSource.Name
+      Kind: UNIT
+      RequestMappingTemplate: |
+        #set($viewerSub = $ctx.identity.sub)
+        #if(!$viewerSub)
+          $util.unauthorized()
+        #end
+        #set($viewedAt = $util.time.nowISO8601())
+        #set($id = $util.autoId())
+        #set($viewKey = "${viewedAt}#${id}")
+        {
+          "version": "2018-05-29",
+          "operation": "PutItem",
+          "key": {
+            "viewerSub": $util.dynamodb.toDynamoDBJson($viewerSub),
+            "viewKey": $util.dynamodb.toDynamoDBJson($viewKey)
+          },
+          "attributeValues": {
+            "id": $util.dynamodb.toDynamoDBJson($id),
+            "businessName": $util.dynamodb.toDynamoDBJson($ctx.args.input.businessName),
+            "fromDate": $util.dynamodb.toDynamoDBJson($ctx.args.input.fromDate),
+            "toDate": $util.dynamodb.toDynamoDBJson($ctx.args.input.toDate),
+            "viewedAt": $util.dynamodb.toDynamoDBJson($viewedAt)
+          },
+          "condition": {
+            "expression": "attribute_not_exists(#viewerSub) AND attribute_not_exists(#viewKey)",
+            "expressionNames": {
+              "#viewerSub": "viewerSub",
+              "#viewKey": "viewKey"
+            }
+          }
+        }
+      ResponseMappingTemplate: |
+        #if($ctx.error)
+          $util.error($ctx.error.message, $ctx.error.type)
+        #end
+        $util.toJson($ctx.result)
+
+  DeleteReportViewResolver:
+    Type: AWS::AppSync::Resolver
+    DependsOn: ReportViewDataSource
+    Properties:
+      ApiId: !Ref GraphQLApiId
+      TypeName: Mutation
+      FieldName: deleteBusinessPerformanceReportView
+      DataSourceName: !GetAtt ReportViewDataSource.Name
+      Kind: UNIT
+      RequestMappingTemplate: |
+        #set($viewerSub = $ctx.identity.sub)
+        #if(!$viewerSub)
+          $util.unauthorized()
+        #end
+        {
+          "version": "2018-05-29",
+          "operation": "DeleteItem",
+          "key": {
+            "viewerSub": $util.dynamodb.toDynamoDBJson($viewerSub),
+            "viewKey": $util.dynamodb.toDynamoDBJson($ctx.args.viewKey)
+          },
+          "condition": {
+            "expression": "#id = :id",
+            "expressionNames": {
+              "#id": "id"
+            },
+            "expressionValues": {
+              ":id": $util.dynamodb.toDynamoDBJson($ctx.args.id)
+            }
+          }
+        }
+      ResponseMappingTemplate: |
+        #if($ctx.error)
+          $util.error($ctx.error.message, $ctx.error.type)
+        #end
+        $util.toJson($ctx.args.id)
+Outputs:
+  ReportViewTableName:
+    Value: !Ref ReportViewTable

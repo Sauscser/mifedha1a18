@@ -1,6 +1,52 @@
 /* eslint-disable */
 // this is an auto generated file. This will be overwritten
 
+export const getLaonRepaymentNotification = /* GraphQL */ `
+  query GetLaonRepaymentNotification($id: ID!) {
+    getLaonRepaymentNotification(id: $id) {
+      id
+      loanId
+      userId
+      dueDate
+      sent
+      notificationType
+      loanType
+      fcmToken
+      createdAt
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const listLaonRepaymentNotifications = /* GraphQL */ `
+  query ListLaonRepaymentNotifications(
+    $filter: ModelLaonRepaymentNotificationFilterInput
+    $limit: Int
+    $nextToken: String
+  ) {
+    listLaonRepaymentNotifications(
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+    ) {
+      items {
+        id
+        loanId
+        userId
+        dueDate
+        sent
+        notificationType
+        loanType
+        fcmToken
+        createdAt
+        updatedAt
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
 export const getSMAccount = /* GraphQL */ `
   query GetSMAccount($awsemail: String!) {
     getSMAccount(awsemail: $awsemail) {
@@ -583,318 +629,6 @@ export const listBizPartners2s = /* GraphQL */ `
     }
   }
 `;
-export const getSMLoansCovered = /* GraphQL */ `
-  query GetSMLoansCovered($loanID: String!) {
-    getSMLoansCovered(loanID: $loanID) {
-      loanID
-      loaneeid
-      loaneePhn
-      loanerLoanee
-      loanerLoaneeAdv
-      loanerPhn
-      advregnu
-      loanerId
-      amountgiven
-      clearanceAmt
-      clearanceAmt2
-      amountexpected
-      amountExpectedBackWthClrnc
-      dfltUpdate
-      dfltDeadLn
-      amountrepaid
-      lonBala
-      interest
-      lnType
-      loaneename
-      loanername
-      loanerEmail
-      repaymentPeriod
-      DefaultPenaltySM
-      DefaultPenaltySM2
-      timeExpBack
-      crtnDate
-      loaneeEmail
-      timeExpBack2
-      description
-      status
-      owner
-      createdAt
-      blOfficer
-      advEmail
-      installmentAmount
-      paymentFrequency
-      updatedAt
-      __typename
-    }
-  }
-`;
-export const listSMLoansCovereds = /* GraphQL */ `
-  query ListSMLoansCovereds(
-    $loanID: String
-    $filter: ModelSMLoansCoveredFilterInput
-    $limit: Int
-    $nextToken: String
-    $sortDirection: ModelSortDirection
-  ) {
-    listSMLoansCovereds(
-      loanID: $loanID
-      filter: $filter
-      limit: $limit
-      nextToken: $nextToken
-      sortDirection: $sortDirection
-    ) {
-      items {
-        loanID
-        loaneeid
-        loaneePhn
-        loanerLoanee
-        loanerLoaneeAdv
-        loanerPhn
-        advregnu
-        loanerId
-        amountgiven
-        clearanceAmt
-        clearanceAmt2
-        amountexpected
-        amountExpectedBackWthClrnc
-        dfltUpdate
-        dfltDeadLn
-        amountrepaid
-        lonBala
-        interest
-        lnType
-        loaneename
-        loanername
-        loanerEmail
-        repaymentPeriod
-        DefaultPenaltySM
-        DefaultPenaltySM2
-        timeExpBack
-        crtnDate
-        loaneeEmail
-        timeExpBack2
-        description
-        status
-        owner
-        createdAt
-        blOfficer
-        advEmail
-        installmentAmount
-        paymentFrequency
-        updatedAt
-        __typename
-      }
-      nextToken
-      __typename
-    }
-  }
-`;
-export const getCovCreditSeller = /* GraphQL */ `
-  query GetCovCreditSeller($loanID: String!) {
-    getCovCreditSeller(loanID: $loanID) {
-      loanID
-      itemName
-      interest
-      loanerLoanee
-      loanerLoaneeAdv
-      buyerContact
-      sellerContact
-      buyerID
-      advEmail
-      buyerName
-      SellerName
-      sellerID
-      amountSold
-      dfltUpdate
-      lnType
-      dfltDeadLn
-      amountexpectedBack
-      amountExpectedBackWthClrnc
-      amountRepaid
-      repaymentPeriod
-      clearanceAmt
-      clearanceAmt2
-      giverStatus
-      timeExpBack
-      timeExpBack2
-      lonBala
-      crtnDate
-      description
-      status
-      advregnu
-      DefaultPenaltyCredSl
-      DefaultPenaltyCredSl2
-      owner
-      createdAt
-      blOfficer
-      installmentAmount
-      paymentFrequency
-      updatedAt
-      __typename
-    }
-  }
-`;
-export const listCovCreditSellers = /* GraphQL */ `
-  query ListCovCreditSellers(
-    $loanID: String
-    $filter: ModelCovCreditSellerFilterInput
-    $limit: Int
-    $nextToken: String
-    $sortDirection: ModelSortDirection
-  ) {
-    listCovCreditSellers(
-      loanID: $loanID
-      filter: $filter
-      limit: $limit
-      nextToken: $nextToken
-      sortDirection: $sortDirection
-    ) {
-      items {
-        loanID
-        itemName
-        interest
-        loanerLoanee
-        loanerLoaneeAdv
-        buyerContact
-        sellerContact
-        buyerID
-        advEmail
-        buyerName
-        SellerName
-        sellerID
-        amountSold
-        dfltUpdate
-        lnType
-        dfltDeadLn
-        amountexpectedBack
-        amountExpectedBackWthClrnc
-        amountRepaid
-        repaymentPeriod
-        clearanceAmt
-        clearanceAmt2
-        giverStatus
-        timeExpBack
-        timeExpBack2
-        lonBala
-        crtnDate
-        description
-        status
-        advregnu
-        DefaultPenaltyCredSl
-        DefaultPenaltyCredSl2
-        owner
-        createdAt
-        blOfficer
-        installmentAmount
-        paymentFrequency
-        updatedAt
-        __typename
-      }
-      nextToken
-      __typename
-    }
-  }
-`;
-export const getCvrdGroupLoans = /* GraphQL */ `
-  query GetCvrdGroupLoans($loanID: String!) {
-    getCvrdGroupLoans(loanID: $loanID) {
-      loanID
-      grpContact
-      loaneePhn
-      repaymentPeriod
-      loanerLoanee
-      loanerLoaneeAdv
-      amountGiven
-      interest
-      advEmail
-      amountExpectedBack
-      amountExpectedBackWthClrnc
-      clearanceAmt
-      clearanceAmt2
-      amountRepaid
-      description
-      dfltUpdate
-      dfltDeadLn
-      lonBala
-      lnType
-      memberId
-      advRegNu
-      loaneeName
-      LoanerName
-      timeExpBack
-      timeExpBack2
-      crtnDate
-      status
-      owner
-      DefaultPenaltyChm
-      DefaultPenaltyChm2
-      createdAt
-      blOfficer
-      installmentAmount
-      paymentFrequency
-      updatedAt
-      __typename
-    }
-  }
-`;
-export const listCvrdGroupLoans = /* GraphQL */ `
-  query ListCvrdGroupLoans(
-    $loanID: String
-    $filter: ModelCvrdGroupLoansFilterInput
-    $limit: Int
-    $nextToken: String
-    $sortDirection: ModelSortDirection
-  ) {
-    listCvrdGroupLoans(
-      loanID: $loanID
-      filter: $filter
-      limit: $limit
-      nextToken: $nextToken
-      sortDirection: $sortDirection
-    ) {
-      items {
-        loanID
-        grpContact
-        loaneePhn
-        repaymentPeriod
-        loanerLoanee
-        loanerLoaneeAdv
-        amountGiven
-        interest
-        advEmail
-        amountExpectedBack
-        amountExpectedBackWthClrnc
-        clearanceAmt
-        clearanceAmt2
-        amountRepaid
-        description
-        dfltUpdate
-        dfltDeadLn
-        lonBala
-        lnType
-        memberId
-        advRegNu
-        loaneeName
-        LoanerName
-        timeExpBack
-        timeExpBack2
-        crtnDate
-        status
-        owner
-        DefaultPenaltyChm
-        DefaultPenaltyChm2
-        createdAt
-        blOfficer
-        installmentAmount
-        paymentFrequency
-        updatedAt
-        __typename
-      }
-      nextToken
-      __typename
-    }
-  }
-`;
 export const getNonLoans = /* GraphQL */ `
   query GetNonLoans($id: ID!) {
     getNonLoans(id: $id) {
@@ -904,6 +638,7 @@ export const getNonLoans = /* GraphQL */ `
       RecName
       SenderName
       amount
+      fees
       description
       status
       owner
@@ -927,6 +662,7 @@ export const listNonLoans = /* GraphQL */ `
         RecName
         SenderName
         amount
+        fees
         description
         status
         owner
@@ -1091,6 +827,136 @@ export const listLoanRepayments = /* GraphQL */ `
     }
   }
 `;
+export const getPartialPay = /* GraphQL */ `
+  query GetPartialPay($id: ID!) {
+    getPartialPay(id: $id) {
+      id
+      sellerEmail
+      sellerAccount
+      buyerEmail
+      buyerAccount
+      sellerName
+      buyerName
+      buyerType
+      sellerType
+      itemCost
+      amountPaid
+      validityPeriod
+      itemDesc
+      itemName
+      itemPhoto
+      itemUrl
+      owner
+      createdAt
+      saleStatus
+      partialfees
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const listPartialPays = /* GraphQL */ `
+  query ListPartialPays(
+    $filter: ModelPartialPayFilterInput
+    $limit: Int
+    $nextToken: String
+  ) {
+    listPartialPays(filter: $filter, limit: $limit, nextToken: $nextToken) {
+      items {
+        id
+        sellerEmail
+        sellerAccount
+        buyerEmail
+        buyerAccount
+        sellerName
+        buyerName
+        buyerType
+        sellerType
+        itemCost
+        amountPaid
+        validityPeriod
+        itemDesc
+        itemName
+        itemPhoto
+        itemUrl
+        owner
+        createdAt
+        saleStatus
+        partialfees
+        updatedAt
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const getPartialPayContributions = /* GraphQL */ `
+  query GetPartialPayContributions($id: ID!) {
+    getPartialPayContributions(id: $id) {
+      id
+      sellerEmail
+      sellerAccount
+      buyerEmail
+      buyerAccount
+      sellerName
+      buyerName
+      buyerType
+      sellerType
+      itemCost
+      amountPaid
+      validityPeriod
+      itemDesc
+      itemName
+      itemPhoto
+      itemUrl
+      owner
+      createdAt
+      saleStatus
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const listPartialPayContributions = /* GraphQL */ `
+  query ListPartialPayContributions(
+    $filter: ModelPartialPayContributionsFilterInput
+    $limit: Int
+    $nextToken: String
+  ) {
+    listPartialPayContributions(
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+    ) {
+      items {
+        id
+        sellerEmail
+        sellerAccount
+        buyerEmail
+        buyerAccount
+        sellerName
+        buyerName
+        buyerType
+        sellerType
+        itemCost
+        amountPaid
+        validityPeriod
+        itemDesc
+        itemName
+        itemPhoto
+        itemUrl
+        owner
+        createdAt
+        saleStatus
+        updatedAt
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
 export const getSokoAd = /* GraphQL */ `
   query GetSokoAd($id: ID!) {
     getSokoAd(id: $id) {
@@ -1116,6 +982,7 @@ export const getSokoAd = /* GraphQL */ `
       bizName
       bizContact
       Nationality
+      purchaseType
       updatedAt
       __typename
     }
@@ -1151,6 +1018,59 @@ export const listSokoAds = /* GraphQL */ `
         bizName
         bizContact
         Nationality
+        purchaseType
+        updatedAt
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const getTransportBizna = /* GraphQL */ `
+  query GetTransportBizna($BizAc: String!) {
+    getTransportBizna(BizAc: $BizAc) {
+      BizAc
+      transportRate
+      transportdesc
+      owner
+      createdAt
+      shareRates
+      transportName
+      biznaOwnerEmail
+      Earnings
+      bizFund
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const listTransportBiznas = /* GraphQL */ `
+  query ListTransportBiznas(
+    $BizAc: String
+    $filter: ModelTransportBiznaFilterInput
+    $limit: Int
+    $nextToken: String
+    $sortDirection: ModelSortDirection
+  ) {
+    listTransportBiznas(
+      BizAc: $BizAc
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+      sortDirection: $sortDirection
+    ) {
+      items {
+        BizAc
+        transportRate
+        transportdesc
+        owner
+        createdAt
+        shareRates
+        transportName
+        biznaOwnerEmail
+        Earnings
+        bizFund
         updatedAt
         __typename
       }
@@ -1164,6 +1084,8 @@ export const getTransportRegister = /* GraphQL */ `
     getTransportRegister(id: $id) {
       id
       transportkntct
+      ownerShipType
+      transportOwnerAc
       transportRate
       transportdesc
       transportPhoto
@@ -1223,6 +1145,8 @@ export const listTransportRegisters = /* GraphQL */ `
       items {
         id
         transportkntct
+        ownerShipType
+        transportOwnerAc
         transportRate
         transportdesc
         transportPhoto
@@ -1276,6 +1200,10 @@ export const getTransportOrder = /* GraphQL */ `
     getTransportOrder(id: $id) {
       id
       transportkntct
+      ownerShipType
+      transportOwnerAc
+      purchaseType
+      buyerOfficerEmail
       transportRate
       transportdesc
       transportPhoto
@@ -1337,6 +1265,10 @@ export const listTransportOrders = /* GraphQL */ `
       items {
         id
         transportkntct
+        ownerShipType
+        transportOwnerAc
+        purchaseType
+        buyerOfficerEmail
         transportRate
         transportdesc
         transportPhoto
@@ -1451,6 +1383,8 @@ export const getAgent = /* GraphQL */ `
       ttlEarnings
       pw
       email
+      groupFloatStatus
+      groupFloatAmount
       TtlFltIn
       TtlFltOut
       floatBal
@@ -1492,6 +1426,8 @@ export const listAgents = /* GraphQL */ `
         ttlEarnings
         pw
         email
+        groupFloatStatus
+        groupFloatAmount
         TtlFltIn
         TtlFltOut
         floatBal
@@ -1881,6 +1817,7 @@ export const getBizna = /* GraphQL */ `
       benefitsAmount
       owner2email
       email
+      organizationId
       licenseNo
       bizType
       bankType
@@ -2005,6 +1942,7 @@ export const listBiznas = /* GraphQL */ `
         benefitsAmount
         owner2email
         email
+        organizationId
         licenseNo
         bizType
         bankType
@@ -2686,6 +2624,8 @@ export const getCompany = /* GraphQL */ `
       pw1
       pw2
       agentwithdrawalFee
+      performanceReadFee
+      performanceDownloadFee
       agentCom
       sagentCom
       companyCom
@@ -2712,6 +2652,7 @@ export const getCompany = /* GraphQL */ `
       EmploymentFee
       userClearanceFee
       CoverageFee
+      cascadePaymentFee
       vat
       ttlvat
       enquiryFee
@@ -2866,6 +2807,8 @@ export const listCompanies = /* GraphQL */ `
         pw1
         pw2
         agentwithdrawalFee
+        performanceReadFee
+        performanceDownloadFee
         agentCom
         sagentCom
         companyCom
@@ -2892,6 +2835,7 @@ export const listCompanies = /* GraphQL */ `
         EmploymentFee
         userClearanceFee
         CoverageFee
+        cascadePaymentFee
         vat
         ttlvat
         enquiryFee
@@ -3263,6 +3207,11 @@ export const getGroup = /* GraphQL */ `
   query GetGroup($grpContact: String!) {
     getGroup(grpContact: $grpContact) {
       grpContact
+      transportShareRates
+      groupFloatLoan
+      groupRedeemedLoan
+      grpLatitude
+      grpLongitude
       regNo
       signitoryContact
       SignitoryNatid
@@ -3369,6 +3318,11 @@ export const listGroups = /* GraphQL */ `
     ) {
       items {
         grpContact
+        transportShareRates
+        groupFloatLoan
+        groupRedeemedLoan
+        grpLatitude
+        grpLongitude
         regNo
         signitoryContact
         SignitoryNatid
@@ -3467,6 +3421,7 @@ export const getChamaMembers = /* GraphQL */ `
       MembaId
       groupContact
       regNo
+      groupRedeemedLoan
       ChamaNMember
       groupName
       memberContact
@@ -3516,6 +3471,7 @@ export const listChamaMembers = /* GraphQL */ `
         MembaId
         groupContact
         regNo
+        groupRedeemedLoan
         ChamaNMember
         groupName
         memberContact
@@ -4164,6 +4120,7 @@ export const getChamaAdminLnApply = /* GraphQL */ `
       grpMinutes
       status
       createdAt
+      loanInterest
       updatedAt
       owner
       __typename
@@ -4190,6 +4147,7 @@ export const listChamaAdminLnApplies = /* GraphQL */ `
         grpMinutes
         status
         createdAt
+        loanInterest
         updatedAt
         owner
         __typename
@@ -4210,6 +4168,8 @@ export const getChamaApply2 = /* GraphQL */ `
       status
       ChamaAcNu
       createdAt
+      latitude
+      longitude
       updatedAt
       owner
       __typename
@@ -4232,6 +4192,8 @@ export const listChamaApply2s = /* GraphQL */ `
         status
         ChamaAcNu
         createdAt
+        latitude
+        longitude
         updatedAt
         owner
         __typename
@@ -4355,6 +4317,8 @@ export const getRideRequest = /* GraphQL */ `
   query GetRideRequest($id: ID!) {
     getRideRequest(id: $id) {
       id
+      ownerShipType
+      transportOwnerAc
       passengerEmail
       passengerName
       passengerContact
@@ -4391,6 +4355,8 @@ export const listRideRequests = /* GraphQL */ `
     listRideRequests(filter: $filter, limit: $limit, nextToken: $nextToken) {
       items {
         id
+        ownerShipType
+        transportOwnerAc
         passengerEmail
         passengerName
         passengerContact
@@ -4414,6 +4380,128 @@ export const listRideRequests = /* GraphQL */ `
         createdAt
         updatedAt
         owner
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const getCascadePaymentFlow = /* GraphQL */ `
+  query GetCascadePaymentFlow($id: ID!) {
+    getCascadePaymentFlow(id: $id) {
+      id
+      owner
+      title
+      description
+      senderAccountRef
+      senderAccountName
+      recipientAccountRef
+      recipientAccountName
+      recipientType
+      amount
+      currency
+      status
+      currentLevel
+      totalDisbursed
+      totalAllocated
+      rootNodeId
+      createdAt
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const listCascadePaymentFlows = /* GraphQL */ `
+  query ListCascadePaymentFlows(
+    $filter: ModelCascadePaymentFlowFilterInput
+    $limit: Int
+    $nextToken: String
+  ) {
+    listCascadePaymentFlows(
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+    ) {
+      items {
+        id
+        owner
+        title
+        description
+        senderAccountRef
+        senderAccountName
+        recipientAccountRef
+        recipientAccountName
+        recipientType
+        amount
+        currency
+        status
+        currentLevel
+        totalDisbursed
+        totalAllocated
+        rootNodeId
+        createdAt
+        updatedAt
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const getCascadePaymentNode = /* GraphQL */ `
+  query GetCascadePaymentNode($id: ID!) {
+    getCascadePaymentNode(id: $id) {
+      id
+      owner
+      flowId
+      parentNodeId
+      level
+      senderAccountRef
+      senderAccountName
+      recipientAccountRef
+      recipientAccountName
+      recipientType
+      amount
+      description
+      isLeaf
+      childCount
+      subtotal
+      createdAt
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const listCascadePaymentNodes = /* GraphQL */ `
+  query ListCascadePaymentNodes(
+    $filter: ModelCascadePaymentNodeFilterInput
+    $limit: Int
+    $nextToken: String
+  ) {
+    listCascadePaymentNodes(
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+    ) {
+      items {
+        id
+        owner
+        flowId
+        parentNodeId
+        level
+        senderAccountRef
+        senderAccountName
+        recipientAccountRef
+        recipientAccountName
+        recipientType
+        amount
+        description
+        isLeaf
+        childCount
+        subtotal
+        createdAt
+        updatedAt
         __typename
       }
       nextToken
@@ -4505,38 +4593,6 @@ export const listNotifications = /* GraphQL */ `
     }
   }
 `;
-export const getMessages = /* GraphQL */ `
-  query GetMessages($id: ID!) {
-    getMessages(id: $id) {
-      id
-      senderEmail
-      messageBody
-      createdAt
-      updatedAt
-      __typename
-    }
-  }
-`;
-export const listMessages = /* GraphQL */ `
-  query ListMessages(
-    $filter: ModelMessagesFilterInput
-    $limit: Int
-    $nextToken: String
-  ) {
-    listMessages(filter: $filter, limit: $limit, nextToken: $nextToken) {
-      items {
-        id
-        senderEmail
-        messageBody
-        createdAt
-        updatedAt
-        __typename
-      }
-      nextToken
-      __typename
-    }
-  }
-`;
 export const getAveragePrices = /* GraphQL */ `
   query GetAveragePrices($id: ID!) {
     getAveragePrices(id: $id) {
@@ -4588,6 +4644,10 @@ export const getCombContractVoucher = /* GraphQL */ `
       sellerAccount
       consumerContact
       funderContact
+      sellerLatitude
+      sellerLongitude
+      buyerLatitude
+      buyerLongitude
       sellerName
       consumerName
       funderName
@@ -4653,6 +4713,10 @@ export const listCombContractVouchers = /* GraphQL */ `
         sellerAccount
         consumerContact
         funderContact
+        sellerLatitude
+        sellerLongitude
+        buyerLatitude
+        buyerLongitude
         sellerName
         consumerName
         funderName
@@ -4857,6 +4921,170 @@ export const listMarketConsumptions = /* GraphQL */ `
         itemSpecifications
         createdAt
         Nationality
+        updatedAt
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const getBusinessPerformanceRecord = /* GraphQL */ `
+  query GetBusinessPerformanceRecord($id: ID!) {
+    getBusinessPerformanceRecord(id: $id) {
+      id
+      ownerSub
+      businessAccount
+      recordType
+      amountKes
+      feesKes
+      originalAmount
+      currency
+      exchangeRateToKes
+      occurredAt
+      source
+      sourceReference
+      itemName
+      category
+      quantity
+      fulfillmentType
+      latitude
+      longitude
+      description
+      createdAt
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const listBusinessPerformanceRecords = /* GraphQL */ `
+  query ListBusinessPerformanceRecords(
+    $filter: ModelBusinessPerformanceRecordFilterInput
+    $limit: Int
+    $nextToken: String
+  ) {
+    listBusinessPerformanceRecords(
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+    ) {
+      items {
+        id
+        ownerSub
+        businessAccount
+        recordType
+        amountKes
+        feesKes
+        originalAmount
+        currency
+        exchangeRateToKes
+        occurredAt
+        source
+        sourceReference
+        itemName
+        category
+        quantity
+        fulfillmentType
+        latitude
+        longitude
+        description
+        createdAt
+        updatedAt
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const getBusinessPerformanceTarget = /* GraphQL */ `
+  query GetBusinessPerformanceTarget($id: ID!) {
+    getBusinessPerformanceTarget(id: $id) {
+      id
+      businessAccount
+      organizationId
+      name
+      method
+      metric
+      period
+      amountKes
+      baselineYear
+      baselineStartDate
+      baselineEndDate
+      marginPercent
+      startDate
+      endDate
+      createdByEmail
+      createdAt
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const listBusinessPerformanceTargets = /* GraphQL */ `
+  query ListBusinessPerformanceTargets(
+    $filter: ModelBusinessPerformanceTargetFilterInput
+    $limit: Int
+    $nextToken: String
+  ) {
+    listBusinessPerformanceTargets(
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+    ) {
+      items {
+        id
+        businessAccount
+        organizationId
+        name
+        method
+        metric
+        period
+        amountKes
+        baselineYear
+        baselineStartDate
+        baselineEndDate
+        marginPercent
+        startDate
+        endDate
+        createdByEmail
+        createdAt
+        updatedAt
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const getBusinessOrganization = /* GraphQL */ `
+  query GetBusinessOrganization($id: ID!) {
+    getBusinessOrganization(id: $id) {
+      id
+      name
+      createdByEmail
+      createdAt
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const listBusinessOrganizations = /* GraphQL */ `
+  query ListBusinessOrganizations(
+    $filter: ModelBusinessOrganizationFilterInput
+    $limit: Int
+    $nextToken: String
+  ) {
+    listBusinessOrganizations(
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+    ) {
+      items {
+        id
+        name
+        createdByEmail
+        createdAt
         updatedAt
         __typename
       }
@@ -5371,627 +5599,6 @@ export const VwPnCntct = /* GraphQL */ `
     }
   }
 `;
-export const VwMyDebts7 = /* GraphQL */ `
-  query VwMyDebts7(
-    $loaneePhn: String!
-    $createdAt: ModelStringKeyConditionInput
-    $sortDirection: ModelSortDirection
-    $filter: ModelSMLoansCoveredFilterInput
-    $limit: Int
-    $nextToken: String
-  ) {
-    VwMyDebts7(
-      loaneePhn: $loaneePhn
-      createdAt: $createdAt
-      sortDirection: $sortDirection
-      filter: $filter
-      limit: $limit
-      nextToken: $nextToken
-    ) {
-      items {
-        loanID
-        loaneeid
-        loaneePhn
-        loanerLoanee
-        loanerLoaneeAdv
-        loanerPhn
-        advregnu
-        loanerId
-        amountgiven
-        clearanceAmt
-        clearanceAmt2
-        amountexpected
-        amountExpectedBackWthClrnc
-        dfltUpdate
-        dfltDeadLn
-        amountrepaid
-        lonBala
-        interest
-        lnType
-        loaneename
-        loanername
-        loanerEmail
-        repaymentPeriod
-        DefaultPenaltySM
-        DefaultPenaltySM2
-        timeExpBack
-        crtnDate
-        loaneeEmail
-        timeExpBack2
-        description
-        status
-        owner
-        createdAt
-        blOfficer
-        advEmail
-        installmentAmount
-        paymentFrequency
-        updatedAt
-        __typename
-      }
-      nextToken
-      __typename
-    }
-  }
-`;
-export const VwLnrNLneesssss7 = /* GraphQL */ `
-  query VwLnrNLneesssss7(
-    $loanerLoanee: String!
-    $createdAt: ModelStringKeyConditionInput
-    $sortDirection: ModelSortDirection
-    $filter: ModelSMLoansCoveredFilterInput
-    $limit: Int
-    $nextToken: String
-  ) {
-    VwLnrNLneesssss7(
-      loanerLoanee: $loanerLoanee
-      createdAt: $createdAt
-      sortDirection: $sortDirection
-      filter: $filter
-      limit: $limit
-      nextToken: $nextToken
-    ) {
-      items {
-        loanID
-        loaneeid
-        loaneePhn
-        loanerLoanee
-        loanerLoaneeAdv
-        loanerPhn
-        advregnu
-        loanerId
-        amountgiven
-        clearanceAmt
-        clearanceAmt2
-        amountexpected
-        amountExpectedBackWthClrnc
-        dfltUpdate
-        dfltDeadLn
-        amountrepaid
-        lonBala
-        interest
-        lnType
-        loaneename
-        loanername
-        loanerEmail
-        repaymentPeriod
-        DefaultPenaltySM
-        DefaultPenaltySM2
-        timeExpBack
-        crtnDate
-        loaneeEmail
-        timeExpBack2
-        description
-        status
-        owner
-        createdAt
-        blOfficer
-        advEmail
-        installmentAmount
-        paymentFrequency
-        updatedAt
-        __typename
-      }
-      nextToken
-      __typename
-    }
-  }
-`;
-export const VwMyDebtors7 = /* GraphQL */ `
-  query VwMyDebtors7(
-    $loanerPhn: String!
-    $createdAt: ModelStringKeyConditionInput
-    $sortDirection: ModelSortDirection
-    $filter: ModelSMLoansCoveredFilterInput
-    $limit: Int
-    $nextToken: String
-  ) {
-    VwMyDebtors7(
-      loanerPhn: $loanerPhn
-      createdAt: $createdAt
-      sortDirection: $sortDirection
-      filter: $filter
-      limit: $limit
-      nextToken: $nextToken
-    ) {
-      items {
-        loanID
-        loaneeid
-        loaneePhn
-        loanerLoanee
-        loanerLoaneeAdv
-        loanerPhn
-        advregnu
-        loanerId
-        amountgiven
-        clearanceAmt
-        clearanceAmt2
-        amountexpected
-        amountExpectedBackWthClrnc
-        dfltUpdate
-        dfltDeadLn
-        amountrepaid
-        lonBala
-        interest
-        lnType
-        loaneename
-        loanername
-        loanerEmail
-        repaymentPeriod
-        DefaultPenaltySM
-        DefaultPenaltySM2
-        timeExpBack
-        crtnDate
-        loaneeEmail
-        timeExpBack2
-        description
-        status
-        owner
-        createdAt
-        blOfficer
-        advEmail
-        installmentAmount
-        paymentFrequency
-        updatedAt
-        __typename
-      }
-      nextToken
-      __typename
-    }
-  }
-`;
-export const VwMyLenders7 = /* GraphQL */ `
-  query VwMyLenders7(
-    $loaneeEmail: String!
-    $createdAt: ModelStringKeyConditionInput
-    $sortDirection: ModelSortDirection
-    $filter: ModelSMLoansCoveredFilterInput
-    $limit: Int
-    $nextToken: String
-  ) {
-    VwMyLenders7(
-      loaneeEmail: $loaneeEmail
-      createdAt: $createdAt
-      sortDirection: $sortDirection
-      filter: $filter
-      limit: $limit
-      nextToken: $nextToken
-    ) {
-      items {
-        loanID
-        loaneeid
-        loaneePhn
-        loanerLoanee
-        loanerLoaneeAdv
-        loanerPhn
-        advregnu
-        loanerId
-        amountgiven
-        clearanceAmt
-        clearanceAmt2
-        amountexpected
-        amountExpectedBackWthClrnc
-        dfltUpdate
-        dfltDeadLn
-        amountrepaid
-        lonBala
-        interest
-        lnType
-        loaneename
-        loanername
-        loanerEmail
-        repaymentPeriod
-        DefaultPenaltySM
-        DefaultPenaltySM2
-        timeExpBack
-        crtnDate
-        loaneeEmail
-        timeExpBack2
-        description
-        status
-        owner
-        createdAt
-        blOfficer
-        advEmail
-        installmentAmount
-        paymentFrequency
-        updatedAt
-        __typename
-      }
-      nextToken
-      __typename
-    }
-  }
-`;
-export const VwLnrNLneesss7 = /* GraphQL */ `
-  query VwLnrNLneesss7(
-    $loanerLoanee: String!
-    $createdAt: ModelStringKeyConditionInput
-    $sortDirection: ModelSortDirection
-    $filter: ModelCovCreditSellerFilterInput
-    $limit: Int
-    $nextToken: String
-  ) {
-    VwLnrNLneesss7(
-      loanerLoanee: $loanerLoanee
-      createdAt: $createdAt
-      sortDirection: $sortDirection
-      filter: $filter
-      limit: $limit
-      nextToken: $nextToken
-    ) {
-      items {
-        loanID
-        itemName
-        interest
-        loanerLoanee
-        loanerLoaneeAdv
-        buyerContact
-        sellerContact
-        buyerID
-        advEmail
-        buyerName
-        SellerName
-        sellerID
-        amountSold
-        dfltUpdate
-        lnType
-        dfltDeadLn
-        amountexpectedBack
-        amountExpectedBackWthClrnc
-        amountRepaid
-        repaymentPeriod
-        clearanceAmt
-        clearanceAmt2
-        giverStatus
-        timeExpBack
-        timeExpBack2
-        lonBala
-        crtnDate
-        description
-        status
-        advregnu
-        DefaultPenaltyCredSl
-        DefaultPenaltyCredSl2
-        owner
-        createdAt
-        blOfficer
-        installmentAmount
-        paymentFrequency
-        updatedAt
-        __typename
-      }
-      nextToken
-      __typename
-    }
-  }
-`;
-export const VwMyCrdBys7 = /* GraphQL */ `
-  query VwMyCrdBys7(
-    $buyerContact: String!
-    $createdAt: ModelStringKeyConditionInput
-    $sortDirection: ModelSortDirection
-    $filter: ModelCovCreditSellerFilterInput
-    $limit: Int
-    $nextToken: String
-  ) {
-    VwMyCrdBys7(
-      buyerContact: $buyerContact
-      createdAt: $createdAt
-      sortDirection: $sortDirection
-      filter: $filter
-      limit: $limit
-      nextToken: $nextToken
-    ) {
-      items {
-        loanID
-        itemName
-        interest
-        loanerLoanee
-        loanerLoaneeAdv
-        buyerContact
-        sellerContact
-        buyerID
-        advEmail
-        buyerName
-        SellerName
-        sellerID
-        amountSold
-        dfltUpdate
-        lnType
-        dfltDeadLn
-        amountexpectedBack
-        amountExpectedBackWthClrnc
-        amountRepaid
-        repaymentPeriod
-        clearanceAmt
-        clearanceAmt2
-        giverStatus
-        timeExpBack
-        timeExpBack2
-        lonBala
-        crtnDate
-        description
-        status
-        advregnu
-        DefaultPenaltyCredSl
-        DefaultPenaltyCredSl2
-        owner
-        createdAt
-        blOfficer
-        installmentAmount
-        paymentFrequency
-        updatedAt
-        __typename
-      }
-      nextToken
-      __typename
-    }
-  }
-`;
-export const VwMySales7 = /* GraphQL */ `
-  query VwMySales7(
-    $sellerContact: String!
-    $createdAt: ModelStringKeyConditionInput
-    $sortDirection: ModelSortDirection
-    $filter: ModelCovCreditSellerFilterInput
-    $limit: Int
-    $nextToken: String
-  ) {
-    VwMySales7(
-      sellerContact: $sellerContact
-      createdAt: $createdAt
-      sortDirection: $sortDirection
-      filter: $filter
-      limit: $limit
-      nextToken: $nextToken
-    ) {
-      items {
-        loanID
-        itemName
-        interest
-        loanerLoanee
-        loanerLoaneeAdv
-        buyerContact
-        sellerContact
-        buyerID
-        advEmail
-        buyerName
-        SellerName
-        sellerID
-        amountSold
-        dfltUpdate
-        lnType
-        dfltDeadLn
-        amountexpectedBack
-        amountExpectedBackWthClrnc
-        amountRepaid
-        repaymentPeriod
-        clearanceAmt
-        clearanceAmt2
-        giverStatus
-        timeExpBack
-        timeExpBack2
-        lonBala
-        crtnDate
-        description
-        status
-        advregnu
-        DefaultPenaltyCredSl
-        DefaultPenaltyCredSl2
-        owner
-        createdAt
-        blOfficer
-        installmentAmount
-        paymentFrequency
-        updatedAt
-        __typename
-      }
-      nextToken
-      __typename
-    }
-  }
-`;
-export const VwChamaMemberss7 = /* GraphQL */ `
-  query VwChamaMemberss7(
-    $grpContact: String!
-    $createdAt: ModelStringKeyConditionInput
-    $sortDirection: ModelSortDirection
-    $filter: ModelCvrdGroupLoansFilterInput
-    $limit: Int
-    $nextToken: String
-  ) {
-    VwChamaMemberss7(
-      grpContact: $grpContact
-      createdAt: $createdAt
-      sortDirection: $sortDirection
-      filter: $filter
-      limit: $limit
-      nextToken: $nextToken
-    ) {
-      items {
-        loanID
-        grpContact
-        loaneePhn
-        repaymentPeriod
-        loanerLoanee
-        loanerLoaneeAdv
-        amountGiven
-        interest
-        advEmail
-        amountExpectedBack
-        amountExpectedBackWthClrnc
-        clearanceAmt
-        clearanceAmt2
-        amountRepaid
-        description
-        dfltUpdate
-        dfltDeadLn
-        lonBala
-        lnType
-        memberId
-        advRegNu
-        loaneeName
-        LoanerName
-        timeExpBack
-        timeExpBack2
-        crtnDate
-        status
-        owner
-        DefaultPenaltyChm
-        DefaultPenaltyChm2
-        createdAt
-        blOfficer
-        installmentAmount
-        paymentFrequency
-        updatedAt
-        __typename
-      }
-      nextToken
-      __typename
-    }
-  }
-`;
-export const VwMyChamass7 = /* GraphQL */ `
-  query VwMyChamass7(
-    $loaneePhn: String!
-    $createdAt: ModelStringKeyConditionInput
-    $sortDirection: ModelSortDirection
-    $filter: ModelCvrdGroupLoansFilterInput
-    $limit: Int
-    $nextToken: String
-  ) {
-    VwMyChamass7(
-      loaneePhn: $loaneePhn
-      createdAt: $createdAt
-      sortDirection: $sortDirection
-      filter: $filter
-      limit: $limit
-      nextToken: $nextToken
-    ) {
-      items {
-        loanID
-        grpContact
-        loaneePhn
-        repaymentPeriod
-        loanerLoanee
-        loanerLoaneeAdv
-        amountGiven
-        interest
-        advEmail
-        amountExpectedBack
-        amountExpectedBackWthClrnc
-        clearanceAmt
-        clearanceAmt2
-        amountRepaid
-        description
-        dfltUpdate
-        dfltDeadLn
-        lonBala
-        lnType
-        memberId
-        advRegNu
-        loaneeName
-        LoanerName
-        timeExpBack
-        timeExpBack2
-        crtnDate
-        status
-        owner
-        DefaultPenaltyChm
-        DefaultPenaltyChm2
-        createdAt
-        blOfficer
-        installmentAmount
-        paymentFrequency
-        updatedAt
-        __typename
-      }
-      nextToken
-      __typename
-    }
-  }
-`;
-export const VwLnrNLnee7 = /* GraphQL */ `
-  query VwLnrNLnee7(
-    $loanerLoanee: String!
-    $createdAt: ModelStringKeyConditionInput
-    $sortDirection: ModelSortDirection
-    $filter: ModelCvrdGroupLoansFilterInput
-    $limit: Int
-    $nextToken: String
-  ) {
-    VwLnrNLnee7(
-      loanerLoanee: $loanerLoanee
-      createdAt: $createdAt
-      sortDirection: $sortDirection
-      filter: $filter
-      limit: $limit
-      nextToken: $nextToken
-    ) {
-      items {
-        loanID
-        grpContact
-        loaneePhn
-        repaymentPeriod
-        loanerLoanee
-        loanerLoaneeAdv
-        amountGiven
-        interest
-        advEmail
-        amountExpectedBack
-        amountExpectedBackWthClrnc
-        clearanceAmt
-        clearanceAmt2
-        amountRepaid
-        description
-        dfltUpdate
-        dfltDeadLn
-        lonBala
-        lnType
-        memberId
-        advRegNu
-        loaneeName
-        LoanerName
-        timeExpBack
-        timeExpBack2
-        crtnDate
-        status
-        owner
-        DefaultPenaltyChm
-        DefaultPenaltyChm2
-        createdAt
-        blOfficer
-        installmentAmount
-        paymentFrequency
-        updatedAt
-        __typename
-      }
-      nextToken
-      __typename
-    }
-  }
-`;
 export const VwMySntMny = /* GraphQL */ `
   query VwMySntMny(
     $senderPhn: String!
@@ -6016,6 +5623,7 @@ export const VwMySntMny = /* GraphQL */ `
         RecName
         SenderName
         amount
+        fees
         description
         status
         owner
@@ -6052,6 +5660,7 @@ export const VwMyRecMny = /* GraphQL */ `
         RecName
         SenderName
         amount
+        fees
         description
         status
         owner
@@ -6292,6 +5901,370 @@ export const VwMyRecMnysxz = /* GraphQL */ `
     }
   }
 `;
+export const sellerByEmail = /* GraphQL */ `
+  query SellerByEmail(
+    $sellerEmail: String!
+    $createdAt: ModelStringKeyConditionInput
+    $sortDirection: ModelSortDirection
+    $filter: ModelPartialPayFilterInput
+    $limit: Int
+    $nextToken: String
+  ) {
+    sellerByEmail(
+      sellerEmail: $sellerEmail
+      createdAt: $createdAt
+      sortDirection: $sortDirection
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+    ) {
+      items {
+        id
+        sellerEmail
+        sellerAccount
+        buyerEmail
+        buyerAccount
+        sellerName
+        buyerName
+        buyerType
+        sellerType
+        itemCost
+        amountPaid
+        validityPeriod
+        itemDesc
+        itemName
+        itemPhoto
+        itemUrl
+        owner
+        createdAt
+        saleStatus
+        partialfees
+        updatedAt
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const sellerByAccount = /* GraphQL */ `
+  query SellerByAccount(
+    $sellerAccount: String!
+    $createdAt: ModelStringKeyConditionInput
+    $sortDirection: ModelSortDirection
+    $filter: ModelPartialPayFilterInput
+    $limit: Int
+    $nextToken: String
+  ) {
+    sellerByAccount(
+      sellerAccount: $sellerAccount
+      createdAt: $createdAt
+      sortDirection: $sortDirection
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+    ) {
+      items {
+        id
+        sellerEmail
+        sellerAccount
+        buyerEmail
+        buyerAccount
+        sellerName
+        buyerName
+        buyerType
+        sellerType
+        itemCost
+        amountPaid
+        validityPeriod
+        itemDesc
+        itemName
+        itemPhoto
+        itemUrl
+        owner
+        createdAt
+        saleStatus
+        partialfees
+        updatedAt
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const buyerByEmail = /* GraphQL */ `
+  query BuyerByEmail(
+    $buyerEmail: String!
+    $createdAt: ModelStringKeyConditionInput
+    $sortDirection: ModelSortDirection
+    $filter: ModelPartialPayFilterInput
+    $limit: Int
+    $nextToken: String
+  ) {
+    buyerByEmail(
+      buyerEmail: $buyerEmail
+      createdAt: $createdAt
+      sortDirection: $sortDirection
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+    ) {
+      items {
+        id
+        sellerEmail
+        sellerAccount
+        buyerEmail
+        buyerAccount
+        sellerName
+        buyerName
+        buyerType
+        sellerType
+        itemCost
+        amountPaid
+        validityPeriod
+        itemDesc
+        itemName
+        itemPhoto
+        itemUrl
+        owner
+        createdAt
+        saleStatus
+        partialfees
+        updatedAt
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const buyerByAccount = /* GraphQL */ `
+  query BuyerByAccount(
+    $buyerAccount: String!
+    $createdAt: ModelStringKeyConditionInput
+    $sortDirection: ModelSortDirection
+    $filter: ModelPartialPayFilterInput
+    $limit: Int
+    $nextToken: String
+  ) {
+    buyerByAccount(
+      buyerAccount: $buyerAccount
+      createdAt: $createdAt
+      sortDirection: $sortDirection
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+    ) {
+      items {
+        id
+        sellerEmail
+        sellerAccount
+        buyerEmail
+        buyerAccount
+        sellerName
+        buyerName
+        buyerType
+        sellerType
+        itemCost
+        amountPaid
+        validityPeriod
+        itemDesc
+        itemName
+        itemPhoto
+        itemUrl
+        owner
+        createdAt
+        saleStatus
+        partialfees
+        updatedAt
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const sellerByEmailContributions = /* GraphQL */ `
+  query SellerByEmailContributions(
+    $sellerEmail: String!
+    $createdAt: ModelStringKeyConditionInput
+    $sortDirection: ModelSortDirection
+    $filter: ModelPartialPayContributionsFilterInput
+    $limit: Int
+    $nextToken: String
+  ) {
+    sellerByEmailContributions(
+      sellerEmail: $sellerEmail
+      createdAt: $createdAt
+      sortDirection: $sortDirection
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+    ) {
+      items {
+        id
+        sellerEmail
+        sellerAccount
+        buyerEmail
+        buyerAccount
+        sellerName
+        buyerName
+        buyerType
+        sellerType
+        itemCost
+        amountPaid
+        validityPeriod
+        itemDesc
+        itemName
+        itemPhoto
+        itemUrl
+        owner
+        createdAt
+        saleStatus
+        updatedAt
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const sellerByAccountContributions = /* GraphQL */ `
+  query SellerByAccountContributions(
+    $sellerAccount: String!
+    $createdAt: ModelStringKeyConditionInput
+    $sortDirection: ModelSortDirection
+    $filter: ModelPartialPayContributionsFilterInput
+    $limit: Int
+    $nextToken: String
+  ) {
+    sellerByAccountContributions(
+      sellerAccount: $sellerAccount
+      createdAt: $createdAt
+      sortDirection: $sortDirection
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+    ) {
+      items {
+        id
+        sellerEmail
+        sellerAccount
+        buyerEmail
+        buyerAccount
+        sellerName
+        buyerName
+        buyerType
+        sellerType
+        itemCost
+        amountPaid
+        validityPeriod
+        itemDesc
+        itemName
+        itemPhoto
+        itemUrl
+        owner
+        createdAt
+        saleStatus
+        updatedAt
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const buyerByEmailContributions = /* GraphQL */ `
+  query BuyerByEmailContributions(
+    $buyerEmail: String!
+    $createdAt: ModelStringKeyConditionInput
+    $sortDirection: ModelSortDirection
+    $filter: ModelPartialPayContributionsFilterInput
+    $limit: Int
+    $nextToken: String
+  ) {
+    buyerByEmailContributions(
+      buyerEmail: $buyerEmail
+      createdAt: $createdAt
+      sortDirection: $sortDirection
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+    ) {
+      items {
+        id
+        sellerEmail
+        sellerAccount
+        buyerEmail
+        buyerAccount
+        sellerName
+        buyerName
+        buyerType
+        sellerType
+        itemCost
+        amountPaid
+        validityPeriod
+        itemDesc
+        itemName
+        itemPhoto
+        itemUrl
+        owner
+        createdAt
+        saleStatus
+        updatedAt
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const buyerByAccountContributions = /* GraphQL */ `
+  query BuyerByAccountContributions(
+    $buyerAccount: String!
+    $createdAt: ModelStringKeyConditionInput
+    $sortDirection: ModelSortDirection
+    $filter: ModelPartialPayContributionsFilterInput
+    $limit: Int
+    $nextToken: String
+  ) {
+    buyerByAccountContributions(
+      buyerAccount: $buyerAccount
+      createdAt: $createdAt
+      sortDirection: $sortDirection
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+    ) {
+      items {
+        id
+        sellerEmail
+        sellerAccount
+        buyerEmail
+        buyerAccount
+        sellerName
+        buyerName
+        buyerType
+        sellerType
+        itemCost
+        amountPaid
+        validityPeriod
+        itemDesc
+        itemName
+        itemPhoto
+        itemUrl
+        owner
+        createdAt
+        saleStatus
+        updatedAt
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
 export const DakaByName = /* GraphQL */ `
   query DakaByName(
     $sokoname: String!
@@ -6332,6 +6305,43 @@ export const DakaByName = /* GraphQL */ `
         bizName
         bizContact
         Nationality
+        purchaseType
+        updatedAt
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const transportByName = /* GraphQL */ `
+  query TransportByName(
+    $transportName: String!
+    $createdAt: ModelStringKeyConditionInput
+    $sortDirection: ModelSortDirection
+    $filter: ModelTransportBiznaFilterInput
+    $limit: Int
+    $nextToken: String
+  ) {
+    transportByName(
+      transportName: $transportName
+      createdAt: $createdAt
+      sortDirection: $sortDirection
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+    ) {
+      items {
+        BizAc
+        transportRate
+        transportdesc
+        owner
+        createdAt
+        shareRates
+        transportName
+        biznaOwnerEmail
+        Earnings
+        bizFund
         updatedAt
         __typename
       }
@@ -6360,6 +6370,8 @@ export const Daka2ByName = /* GraphQL */ `
       items {
         id
         transportkntct
+        ownerShipType
+        transportOwnerAc
         transportRate
         transportdesc
         transportPhoto
@@ -6428,6 +6440,10 @@ export const BytransprtOwnrEmail = /* GraphQL */ `
       items {
         id
         transportkntct
+        ownerShipType
+        transportOwnerAc
+        purchaseType
+        buyerOfficerEmail
         transportRate
         transportdesc
         transportPhoto
@@ -6502,6 +6518,10 @@ export const ByBuyerEmail = /* GraphQL */ `
       items {
         id
         transportkntct
+        ownerShipType
+        transportOwnerAc
+        purchaseType
+        buyerOfficerEmail
         transportRate
         transportdesc
         transportPhoto
@@ -6576,6 +6596,10 @@ export const BySellerAccount = /* GraphQL */ `
       items {
         id
         transportkntct
+        ownerShipType
+        transportOwnerAc
+        purchaseType
+        buyerOfficerEmail
         transportRate
         transportdesc
         transportPhoto
@@ -6694,6 +6718,8 @@ export const MFKVwMFN = /* GraphQL */ `
         ttlEarnings
         pw
         email
+        groupFloatStatus
+        groupFloatAmount
         TtlFltIn
         TtlFltOut
         floatBal
@@ -6740,6 +6766,8 @@ export const VwNatIdentitys = /* GraphQL */ `
         ttlEarnings
         pw
         email
+        groupFloatStatus
+        groupFloatAmount
         TtlFltIn
         TtlFltOut
         floatBal
@@ -7197,6 +7225,265 @@ export const BiznaVwws = /* GraphQL */ `
         benefitsAmount
         owner2email
         email
+        organizationId
+        licenseNo
+        bizType
+        bankType
+        bankAccount
+        status
+        owner
+        description
+        createdAt
+        noBL
+        latitude
+        longitude
+        businessType
+        bizContact
+        TtlActvLonsTmsLnrCredSlsB2B
+        TtlActvLonsAmtLnrCredSlsB2B
+        TtlBLLonsTmsLnrCredSlsB2B
+        TtlBLLonsAmtLnrCredSlsB2B
+        TtlClrdLonsTmsLnrCredSlsB2B
+        TtlClrdLonsAmtLnrCredSlsB2B
+        TtlActvLonsTmsLneeCredSlsB2B
+        TtlActvLonsAmtLneeCredSlsB2B
+        TtlBLLonsTmsLneeCredSlsB2B
+        TtlBLLonsAmtLneeCredSlsB2B
+        TtlClrdLonsTmsLneeCredSlsB2B
+        TtlClrdLonsAmtLneeCredSlsB2B
+        TtlActvLonsTmsLnrCredSlsB2P
+        TtlActvLonsAmtLnrCredSlsB2P
+        TtlBLLonsTmsLnrCredSlsB2P
+        TtlBLLonsAmtLnrCredSlsB2P
+        TtlClrdLonsTmsLnrCredSlsB2P
+        TtlClrdLonsAmtLnrCredSlsB2P
+        TtlActvLonsTmsLneeCredSlsP2B
+        TtlActvLonsAmtLneeCredSlsP2B
+        TtlBLLonsTmsLneeCredSlsP2B
+        TtlBLLonsAmtLneeCredSlsP2B
+        TtlClrdLonsTmsLneeCredSlsP2B
+        TtlClrdLonsAmtLneeCredSlsP2B
+        objectionStatus
+        objOfficer
+        objReason
+        AdminNo
+        Admin1
+        Admin2
+        Admin3
+        Admin4
+        Admin5
+        Admin6
+        Admin7
+        Admin8
+        Admin9
+        Admin10
+        Admin11
+        Admin12
+        Admin13
+        Admin14
+        Admin15
+        Admin16
+        Admin17
+        Admin18
+        Admin19
+        Admin20
+        Admin21
+        Admin22
+        Admin23
+        Admin24
+        Admin25
+        Admin26
+        Admin27
+        Admin28
+        Admin29
+        Admin30
+        Admin31
+        Admin32
+        Admin33
+        Admin34
+        Admin35
+        Admin36
+        Admin37
+        Admin38
+        Admin39
+        Admin40
+        Admin41
+        Admin42
+        Admin43
+        Admin44
+        Admin45
+        Admin46
+        Admin47
+        Admin48
+        Admin49
+        Admin50
+        Nationality
+        updatedAt
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const biznasByCreatorEmail = /* GraphQL */ `
+  query BiznasByCreatorEmail(
+    $email: String!
+    $busName: ModelStringKeyConditionInput
+    $sortDirection: ModelSortDirection
+    $filter: ModelBiznaFilterInput
+    $limit: Int
+    $nextToken: String
+  ) {
+    biznasByCreatorEmail(
+      email: $email
+      busName: $busName
+      sortDirection: $sortDirection
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+    ) {
+      items {
+        BusKntct
+        busName
+        pw
+        TtlEarnings
+        earningsBal
+        bizBeneficiary
+        netEarnings
+        beneficiaryType
+        benefitsAmount
+        owner2email
+        email
+        organizationId
+        licenseNo
+        bizType
+        bankType
+        bankAccount
+        status
+        owner
+        description
+        createdAt
+        noBL
+        latitude
+        longitude
+        businessType
+        bizContact
+        TtlActvLonsTmsLnrCredSlsB2B
+        TtlActvLonsAmtLnrCredSlsB2B
+        TtlBLLonsTmsLnrCredSlsB2B
+        TtlBLLonsAmtLnrCredSlsB2B
+        TtlClrdLonsTmsLnrCredSlsB2B
+        TtlClrdLonsAmtLnrCredSlsB2B
+        TtlActvLonsTmsLneeCredSlsB2B
+        TtlActvLonsAmtLneeCredSlsB2B
+        TtlBLLonsTmsLneeCredSlsB2B
+        TtlBLLonsAmtLneeCredSlsB2B
+        TtlClrdLonsTmsLneeCredSlsB2B
+        TtlClrdLonsAmtLneeCredSlsB2B
+        TtlActvLonsTmsLnrCredSlsB2P
+        TtlActvLonsAmtLnrCredSlsB2P
+        TtlBLLonsTmsLnrCredSlsB2P
+        TtlBLLonsAmtLnrCredSlsB2P
+        TtlClrdLonsTmsLnrCredSlsB2P
+        TtlClrdLonsAmtLnrCredSlsB2P
+        TtlActvLonsTmsLneeCredSlsP2B
+        TtlActvLonsAmtLneeCredSlsP2B
+        TtlBLLonsTmsLneeCredSlsP2B
+        TtlBLLonsAmtLneeCredSlsP2B
+        TtlClrdLonsTmsLneeCredSlsP2B
+        TtlClrdLonsAmtLneeCredSlsP2B
+        objectionStatus
+        objOfficer
+        objReason
+        AdminNo
+        Admin1
+        Admin2
+        Admin3
+        Admin4
+        Admin5
+        Admin6
+        Admin7
+        Admin8
+        Admin9
+        Admin10
+        Admin11
+        Admin12
+        Admin13
+        Admin14
+        Admin15
+        Admin16
+        Admin17
+        Admin18
+        Admin19
+        Admin20
+        Admin21
+        Admin22
+        Admin23
+        Admin24
+        Admin25
+        Admin26
+        Admin27
+        Admin28
+        Admin29
+        Admin30
+        Admin31
+        Admin32
+        Admin33
+        Admin34
+        Admin35
+        Admin36
+        Admin37
+        Admin38
+        Admin39
+        Admin40
+        Admin41
+        Admin42
+        Admin43
+        Admin44
+        Admin45
+        Admin46
+        Admin47
+        Admin48
+        Admin49
+        Admin50
+        Nationality
+        updatedAt
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const businessesByOrganization = /* GraphQL */ `
+  query BusinessesByOrganization(
+    $organizationId: ID!
+    $sortDirection: ModelSortDirection
+    $filter: ModelBiznaFilterInput
+    $limit: Int
+    $nextToken: String
+  ) {
+    businessesByOrganization(
+      organizationId: $organizationId
+      sortDirection: $sortDirection
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+    ) {
+      items {
+        BusKntct
+        busName
+        pw
+        TtlEarnings
+        earningsBal
+        bizBeneficiary
+        netEarnings
+        beneficiaryType
+        benefitsAmount
+        owner2email
+        email
+        organizationId
         licenseNo
         bizType
         bankType
@@ -7391,6 +7678,11 @@ export const VwNatIdentitysz = /* GraphQL */ `
     ) {
       items {
         grpContact
+        transportShareRates
+        groupFloatLoan
+        groupRedeemedLoan
+        grpLatitude
+        grpLongitude
         regNo
         signitoryContact
         SignitoryNatid
@@ -7502,6 +7794,11 @@ export const ViaChmArea = /* GraphQL */ `
     ) {
       items {
         grpContact
+        transportShareRates
+        groupFloatLoan
+        groupRedeemedLoan
+        grpLatitude
+        grpLongitude
         regNo
         signitoryContact
         SignitoryNatid
@@ -7613,6 +7910,11 @@ export const ViaChmVenture = /* GraphQL */ `
     ) {
       items {
         grpContact
+        transportShareRates
+        groupFloatLoan
+        groupRedeemedLoan
+        grpLatitude
+        grpLongitude
         regNo
         signitoryContact
         SignitoryNatid
@@ -7726,6 +8028,7 @@ export const ViaChmNMmbr = /* GraphQL */ `
         MembaId
         groupContact
         regNo
+        groupRedeemedLoan
         ChamaNMember
         groupName
         memberContact
@@ -7780,6 +8083,7 @@ export const VwChamaMembers = /* GraphQL */ `
         MembaId
         groupContact
         regNo
+        groupRedeemedLoan
         ChamaNMember
         groupName
         memberContact
@@ -7834,6 +8138,7 @@ export const VwMyChamas = /* GraphQL */ `
         MembaId
         groupContact
         regNo
+        groupRedeemedLoan
         ChamaNMember
         groupName
         memberContact
@@ -8525,6 +8830,8 @@ export const rideRequestsByPassenger = /* GraphQL */ `
     ) {
       items {
         id
+        ownerShipType
+        transportOwnerAc
         passengerEmail
         passengerName
         passengerContact
@@ -8572,6 +8879,8 @@ export const rideRequestsByRider = /* GraphQL */ `
     ) {
       items {
         id
+        ownerShipType
+        transportOwnerAc
         passengerEmail
         passengerName
         passengerContact
@@ -8595,6 +8904,133 @@ export const rideRequestsByRider = /* GraphQL */ `
         createdAt
         updatedAt
         owner
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const cascadePaymentFlowsByOwner = /* GraphQL */ `
+  query CascadePaymentFlowsByOwner(
+    $owner: String!
+    $createdAt: ModelStringKeyConditionInput
+    $sortDirection: ModelSortDirection
+    $filter: ModelCascadePaymentFlowFilterInput
+    $limit: Int
+    $nextToken: String
+  ) {
+    cascadePaymentFlowsByOwner(
+      owner: $owner
+      createdAt: $createdAt
+      sortDirection: $sortDirection
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+    ) {
+      items {
+        id
+        owner
+        title
+        description
+        senderAccountRef
+        senderAccountName
+        recipientAccountRef
+        recipientAccountName
+        recipientType
+        amount
+        currency
+        status
+        currentLevel
+        totalDisbursed
+        totalAllocated
+        rootNodeId
+        createdAt
+        updatedAt
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const cascadePaymentNodesByOwner = /* GraphQL */ `
+  query CascadePaymentNodesByOwner(
+    $owner: String!
+    $createdAt: ModelStringKeyConditionInput
+    $sortDirection: ModelSortDirection
+    $filter: ModelCascadePaymentNodeFilterInput
+    $limit: Int
+    $nextToken: String
+  ) {
+    cascadePaymentNodesByOwner(
+      owner: $owner
+      createdAt: $createdAt
+      sortDirection: $sortDirection
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+    ) {
+      items {
+        id
+        owner
+        flowId
+        parentNodeId
+        level
+        senderAccountRef
+        senderAccountName
+        recipientAccountRef
+        recipientAccountName
+        recipientType
+        amount
+        description
+        isLeaf
+        childCount
+        subtotal
+        createdAt
+        updatedAt
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const cascadePaymentNodesByFlow = /* GraphQL */ `
+  query CascadePaymentNodesByFlow(
+    $flowId: ID!
+    $level: ModelIntKeyConditionInput
+    $sortDirection: ModelSortDirection
+    $filter: ModelCascadePaymentNodeFilterInput
+    $limit: Int
+    $nextToken: String
+  ) {
+    cascadePaymentNodesByFlow(
+      flowId: $flowId
+      level: $level
+      sortDirection: $sortDirection
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+    ) {
+      items {
+        id
+        owner
+        flowId
+        parentNodeId
+        level
+        senderAccountRef
+        senderAccountName
+        recipientAccountRef
+        recipientAccountName
+        recipientType
+        amount
+        description
+        isLeaf
+        childCount
+        subtotal
+        createdAt
+        updatedAt
         __typename
       }
       nextToken
@@ -8636,36 +9072,6 @@ export const paymentsByRide = /* GraphQL */ `
     }
   }
 `;
-export const fetchMessages = /* GraphQL */ `
-  query FetchMessages(
-    $senderEmail: ID!
-    $createdAt: ModelStringKeyConditionInput
-    $sortDirection: ModelSortDirection
-    $filter: ModelMessagesFilterInput
-    $limit: Int
-    $nextToken: String
-  ) {
-    fetchMessages(
-      senderEmail: $senderEmail
-      createdAt: $createdAt
-      sortDirection: $sortDirection
-      filter: $filter
-      limit: $limit
-      nextToken: $nextToken
-    ) {
-      items {
-        id
-        senderEmail
-        messageBody
-        createdAt
-        updatedAt
-        __typename
-      }
-      nextToken
-      __typename
-    }
-  }
-`;
 export const byCOMBConsumer2 = /* GraphQL */ `
   query ByCOMBConsumer2(
     $consumerEmail: String!
@@ -8694,6 +9100,10 @@ export const byCOMBConsumer2 = /* GraphQL */ `
         sellerAccount
         consumerContact
         funderContact
+        sellerLatitude
+        sellerLongitude
+        buyerLatitude
+        buyerLongitude
         sellerName
         consumerName
         funderName
@@ -8768,6 +9178,10 @@ export const byCOMBFunder2 = /* GraphQL */ `
         sellerAccount
         consumerContact
         funderContact
+        sellerLatitude
+        sellerLongitude
+        buyerLatitude
+        buyerLongitude
         sellerName
         consumerName
         funderName
@@ -8842,6 +9256,10 @@ export const byCOMBSeller2 = /* GraphQL */ `
         sellerAccount
         consumerContact
         funderContact
+        sellerLatitude
+        sellerLongitude
+        buyerLatitude
+        buyerLongitude
         sellerName
         consumerName
         funderName
@@ -9141,6 +9559,166 @@ export const byMarketItem2 = /* GraphQL */ `
     }
   }
 `;
+export const businessPerformanceRecordsByOwnerAndTime = /* GraphQL */ `
+  query BusinessPerformanceRecordsByOwnerAndTime(
+    $ownerSub: String!
+    $occurredAt: ModelStringKeyConditionInput
+    $sortDirection: ModelSortDirection
+    $filter: ModelBusinessPerformanceRecordFilterInput
+    $limit: Int
+    $nextToken: String
+  ) {
+    businessPerformanceRecordsByOwnerAndTime(
+      ownerSub: $ownerSub
+      occurredAt: $occurredAt
+      sortDirection: $sortDirection
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+    ) {
+      items {
+        id
+        ownerSub
+        businessAccount
+        recordType
+        amountKes
+        feesKes
+        originalAmount
+        currency
+        exchangeRateToKes
+        occurredAt
+        source
+        sourceReference
+        itemName
+        category
+        quantity
+        fulfillmentType
+        latitude
+        longitude
+        description
+        createdAt
+        updatedAt
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const businessPerformanceTargetsByBusiness = /* GraphQL */ `
+  query BusinessPerformanceTargetsByBusiness(
+    $businessAccount: String!
+    $name: ModelStringKeyConditionInput
+    $sortDirection: ModelSortDirection
+    $filter: ModelBusinessPerformanceTargetFilterInput
+    $limit: Int
+    $nextToken: String
+  ) {
+    businessPerformanceTargetsByBusiness(
+      businessAccount: $businessAccount
+      name: $name
+      sortDirection: $sortDirection
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+    ) {
+      items {
+        id
+        businessAccount
+        organizationId
+        name
+        method
+        metric
+        period
+        amountKes
+        baselineYear
+        baselineStartDate
+        baselineEndDate
+        marginPercent
+        startDate
+        endDate
+        createdByEmail
+        createdAt
+        updatedAt
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const businessPerformanceTargetsByOrganization = /* GraphQL */ `
+  query BusinessPerformanceTargetsByOrganization(
+    $organizationId: ID!
+    $name: ModelStringKeyConditionInput
+    $sortDirection: ModelSortDirection
+    $filter: ModelBusinessPerformanceTargetFilterInput
+    $limit: Int
+    $nextToken: String
+  ) {
+    businessPerformanceTargetsByOrganization(
+      organizationId: $organizationId
+      name: $name
+      sortDirection: $sortDirection
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+    ) {
+      items {
+        id
+        businessAccount
+        organizationId
+        name
+        method
+        metric
+        period
+        amountKes
+        baselineYear
+        baselineStartDate
+        baselineEndDate
+        marginPercent
+        startDate
+        endDate
+        createdByEmail
+        createdAt
+        updatedAt
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const businessOrganizationsByCreator = /* GraphQL */ `
+  query BusinessOrganizationsByCreator(
+    $createdByEmail: String!
+    $name: ModelStringKeyConditionInput
+    $sortDirection: ModelSortDirection
+    $filter: ModelBusinessOrganizationFilterInput
+    $limit: Int
+    $nextToken: String
+  ) {
+    businessOrganizationsByCreator(
+      createdByEmail: $createdByEmail
+      name: $name
+      sortDirection: $sortDirection
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+    ) {
+      items {
+        id
+        name
+        createdByEmail
+        createdAt
+        updatedAt
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
 export const WrkrsVww2 = /* GraphQL */ `
   query WrkrsVww2(
     $phoneKontact: String!
@@ -9313,6 +9891,1086 @@ export const listAttendanceByMinutes = /* GraphQL */ `
         markedAt
         createdAt
         updatedAt
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const getSMLoansCovered = /* GraphQL */ `
+  query GetSMLoansCovered($loanID: String!) {
+    getSMLoansCovered(loanID: $loanID) {
+      loanID
+      loaneeid
+      loaneePhn
+      loanerLoanee
+      loanerLoaneeAdv
+      loanerPhn
+      advregnu
+      loanerId
+      amountgiven
+      clearanceAmt
+      clearanceAmt2
+      amountexpected
+      amountExpectedBackWthClrnc
+      dfltUpdate
+      dfltDeadLn
+      amountrepaid
+      lonBala
+      interest
+      lnType
+      loaneename
+      loanername
+      loanerEmail
+      repaymentPeriod
+      DefaultPenaltySM
+      DefaultPenaltySM2
+      timeExpBack
+      crtnDate
+      loaneeEmail
+      timeExpBack2
+      description
+      status
+      owner
+      createdAt
+      blOfficer
+      advEmail
+      installmentAmount
+      paymentFrequency
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const listSMLoansCovereds = /* GraphQL */ `
+  query ListSMLoansCovereds(
+    $loanID: String
+    $filter: ModelSMLoansCoveredFilterInput
+    $limit: Int
+    $nextToken: String
+    $sortDirection: ModelSortDirection
+  ) {
+    listSMLoansCovereds(
+      loanID: $loanID
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+      sortDirection: $sortDirection
+    ) {
+      items {
+        loanID
+        loaneeid
+        loaneePhn
+        loanerLoanee
+        loanerLoaneeAdv
+        loanerPhn
+        advregnu
+        loanerId
+        amountgiven
+        clearanceAmt
+        clearanceAmt2
+        amountexpected
+        amountExpectedBackWthClrnc
+        dfltUpdate
+        dfltDeadLn
+        amountrepaid
+        lonBala
+        interest
+        lnType
+        loaneename
+        loanername
+        loanerEmail
+        repaymentPeriod
+        DefaultPenaltySM
+        DefaultPenaltySM2
+        timeExpBack
+        crtnDate
+        loaneeEmail
+        timeExpBack2
+        description
+        status
+        owner
+        createdAt
+        blOfficer
+        advEmail
+        installmentAmount
+        paymentFrequency
+        updatedAt
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const VwMyDebts7 = /* GraphQL */ `
+  query VwMyDebts7(
+    $loaneePhn: String!
+    $createdAt: ModelStringKeyConditionInput
+    $sortDirection: ModelSortDirection
+    $filter: ModelSMLoansCoveredFilterInput
+    $limit: Int
+    $nextToken: String
+  ) {
+    VwMyDebts7(
+      loaneePhn: $loaneePhn
+      createdAt: $createdAt
+      sortDirection: $sortDirection
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+    ) {
+      items {
+        loanID
+        loaneeid
+        loaneePhn
+        loanerLoanee
+        loanerLoaneeAdv
+        loanerPhn
+        advregnu
+        loanerId
+        amountgiven
+        clearanceAmt
+        clearanceAmt2
+        amountexpected
+        amountExpectedBackWthClrnc
+        dfltUpdate
+        dfltDeadLn
+        amountrepaid
+        lonBala
+        interest
+        lnType
+        loaneename
+        loanername
+        loanerEmail
+        repaymentPeriod
+        DefaultPenaltySM
+        DefaultPenaltySM2
+        timeExpBack
+        crtnDate
+        loaneeEmail
+        timeExpBack2
+        description
+        status
+        owner
+        createdAt
+        blOfficer
+        advEmail
+        installmentAmount
+        paymentFrequency
+        updatedAt
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const VwLnrNLneesssss7 = /* GraphQL */ `
+  query VwLnrNLneesssss7(
+    $loanerLoanee: String!
+    $createdAt: ModelStringKeyConditionInput
+    $sortDirection: ModelSortDirection
+    $filter: ModelSMLoansCoveredFilterInput
+    $limit: Int
+    $nextToken: String
+  ) {
+    VwLnrNLneesssss7(
+      loanerLoanee: $loanerLoanee
+      createdAt: $createdAt
+      sortDirection: $sortDirection
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+    ) {
+      items {
+        loanID
+        loaneeid
+        loaneePhn
+        loanerLoanee
+        loanerLoaneeAdv
+        loanerPhn
+        advregnu
+        loanerId
+        amountgiven
+        clearanceAmt
+        clearanceAmt2
+        amountexpected
+        amountExpectedBackWthClrnc
+        dfltUpdate
+        dfltDeadLn
+        amountrepaid
+        lonBala
+        interest
+        lnType
+        loaneename
+        loanername
+        loanerEmail
+        repaymentPeriod
+        DefaultPenaltySM
+        DefaultPenaltySM2
+        timeExpBack
+        crtnDate
+        loaneeEmail
+        timeExpBack2
+        description
+        status
+        owner
+        createdAt
+        blOfficer
+        advEmail
+        installmentAmount
+        paymentFrequency
+        updatedAt
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const VwMyDebtors7 = /* GraphQL */ `
+  query VwMyDebtors7(
+    $loanerPhn: String!
+    $createdAt: ModelStringKeyConditionInput
+    $sortDirection: ModelSortDirection
+    $filter: ModelSMLoansCoveredFilterInput
+    $limit: Int
+    $nextToken: String
+  ) {
+    VwMyDebtors7(
+      loanerPhn: $loanerPhn
+      createdAt: $createdAt
+      sortDirection: $sortDirection
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+    ) {
+      items {
+        loanID
+        loaneeid
+        loaneePhn
+        loanerLoanee
+        loanerLoaneeAdv
+        loanerPhn
+        advregnu
+        loanerId
+        amountgiven
+        clearanceAmt
+        clearanceAmt2
+        amountexpected
+        amountExpectedBackWthClrnc
+        dfltUpdate
+        dfltDeadLn
+        amountrepaid
+        lonBala
+        interest
+        lnType
+        loaneename
+        loanername
+        loanerEmail
+        repaymentPeriod
+        DefaultPenaltySM
+        DefaultPenaltySM2
+        timeExpBack
+        crtnDate
+        loaneeEmail
+        timeExpBack2
+        description
+        status
+        owner
+        createdAt
+        blOfficer
+        advEmail
+        installmentAmount
+        paymentFrequency
+        updatedAt
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const VwMyLenders7 = /* GraphQL */ `
+  query VwMyLenders7(
+    $loaneeEmail: String!
+    $createdAt: ModelStringKeyConditionInput
+    $sortDirection: ModelSortDirection
+    $filter: ModelSMLoansCoveredFilterInput
+    $limit: Int
+    $nextToken: String
+  ) {
+    VwMyLenders7(
+      loaneeEmail: $loaneeEmail
+      createdAt: $createdAt
+      sortDirection: $sortDirection
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+    ) {
+      items {
+        loanID
+        loaneeid
+        loaneePhn
+        loanerLoanee
+        loanerLoaneeAdv
+        loanerPhn
+        advregnu
+        loanerId
+        amountgiven
+        clearanceAmt
+        clearanceAmt2
+        amountexpected
+        amountExpectedBackWthClrnc
+        dfltUpdate
+        dfltDeadLn
+        amountrepaid
+        lonBala
+        interest
+        lnType
+        loaneename
+        loanername
+        loanerEmail
+        repaymentPeriod
+        DefaultPenaltySM
+        DefaultPenaltySM2
+        timeExpBack
+        crtnDate
+        loaneeEmail
+        timeExpBack2
+        description
+        status
+        owner
+        createdAt
+        blOfficer
+        advEmail
+        installmentAmount
+        paymentFrequency
+        updatedAt
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const getCovCreditSeller = /* GraphQL */ `
+  query GetCovCreditSeller($loanID: String!) {
+    getCovCreditSeller(loanID: $loanID) {
+      loanID
+      itemName
+      interest
+      loanerLoanee
+      loanerLoaneeAdv
+      buyerContact
+      sellerContact
+      buyerID
+      advEmail
+      buyerName
+      SellerName
+      sellerID
+      amountSold
+      dfltUpdate
+      lnType
+      dfltDeadLn
+      amountexpectedBack
+      amountExpectedBackWthClrnc
+      amountRepaid
+      repaymentPeriod
+      clearanceAmt
+      clearanceAmt2
+      giverStatus
+      timeExpBack
+      timeExpBack2
+      lonBala
+      crtnDate
+      description
+      status
+      advregnu
+      DefaultPenaltyCredSl
+      DefaultPenaltyCredSl2
+      owner
+      createdAt
+      blOfficer
+      installmentAmount
+      paymentFrequency
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const listCovCreditSellers = /* GraphQL */ `
+  query ListCovCreditSellers(
+    $loanID: String
+    $filter: ModelCovCreditSellerFilterInput
+    $limit: Int
+    $nextToken: String
+    $sortDirection: ModelSortDirection
+  ) {
+    listCovCreditSellers(
+      loanID: $loanID
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+      sortDirection: $sortDirection
+    ) {
+      items {
+        loanID
+        itemName
+        interest
+        loanerLoanee
+        loanerLoaneeAdv
+        buyerContact
+        sellerContact
+        buyerID
+        advEmail
+        buyerName
+        SellerName
+        sellerID
+        amountSold
+        dfltUpdate
+        lnType
+        dfltDeadLn
+        amountexpectedBack
+        amountExpectedBackWthClrnc
+        amountRepaid
+        repaymentPeriod
+        clearanceAmt
+        clearanceAmt2
+        giverStatus
+        timeExpBack
+        timeExpBack2
+        lonBala
+        crtnDate
+        description
+        status
+        advregnu
+        DefaultPenaltyCredSl
+        DefaultPenaltyCredSl2
+        owner
+        createdAt
+        blOfficer
+        installmentAmount
+        paymentFrequency
+        updatedAt
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const VwLnrNLneesss7 = /* GraphQL */ `
+  query VwLnrNLneesss7(
+    $loanerLoanee: String!
+    $createdAt: ModelStringKeyConditionInput
+    $sortDirection: ModelSortDirection
+    $filter: ModelCovCreditSellerFilterInput
+    $limit: Int
+    $nextToken: String
+  ) {
+    VwLnrNLneesss7(
+      loanerLoanee: $loanerLoanee
+      createdAt: $createdAt
+      sortDirection: $sortDirection
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+    ) {
+      items {
+        loanID
+        itemName
+        interest
+        loanerLoanee
+        loanerLoaneeAdv
+        buyerContact
+        sellerContact
+        buyerID
+        advEmail
+        buyerName
+        SellerName
+        sellerID
+        amountSold
+        dfltUpdate
+        lnType
+        dfltDeadLn
+        amountexpectedBack
+        amountExpectedBackWthClrnc
+        amountRepaid
+        repaymentPeriod
+        clearanceAmt
+        clearanceAmt2
+        giverStatus
+        timeExpBack
+        timeExpBack2
+        lonBala
+        crtnDate
+        description
+        status
+        advregnu
+        DefaultPenaltyCredSl
+        DefaultPenaltyCredSl2
+        owner
+        createdAt
+        blOfficer
+        installmentAmount
+        paymentFrequency
+        updatedAt
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const VwMyCrdBys7 = /* GraphQL */ `
+  query VwMyCrdBys7(
+    $buyerContact: String!
+    $createdAt: ModelStringKeyConditionInput
+    $sortDirection: ModelSortDirection
+    $filter: ModelCovCreditSellerFilterInput
+    $limit: Int
+    $nextToken: String
+  ) {
+    VwMyCrdBys7(
+      buyerContact: $buyerContact
+      createdAt: $createdAt
+      sortDirection: $sortDirection
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+    ) {
+      items {
+        loanID
+        itemName
+        interest
+        loanerLoanee
+        loanerLoaneeAdv
+        buyerContact
+        sellerContact
+        buyerID
+        advEmail
+        buyerName
+        SellerName
+        sellerID
+        amountSold
+        dfltUpdate
+        lnType
+        dfltDeadLn
+        amountexpectedBack
+        amountExpectedBackWthClrnc
+        amountRepaid
+        repaymentPeriod
+        clearanceAmt
+        clearanceAmt2
+        giverStatus
+        timeExpBack
+        timeExpBack2
+        lonBala
+        crtnDate
+        description
+        status
+        advregnu
+        DefaultPenaltyCredSl
+        DefaultPenaltyCredSl2
+        owner
+        createdAt
+        blOfficer
+        installmentAmount
+        paymentFrequency
+        updatedAt
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const VwMySales7 = /* GraphQL */ `
+  query VwMySales7(
+    $sellerContact: String!
+    $createdAt: ModelStringKeyConditionInput
+    $sortDirection: ModelSortDirection
+    $filter: ModelCovCreditSellerFilterInput
+    $limit: Int
+    $nextToken: String
+  ) {
+    VwMySales7(
+      sellerContact: $sellerContact
+      createdAt: $createdAt
+      sortDirection: $sortDirection
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+    ) {
+      items {
+        loanID
+        itemName
+        interest
+        loanerLoanee
+        loanerLoaneeAdv
+        buyerContact
+        sellerContact
+        buyerID
+        advEmail
+        buyerName
+        SellerName
+        sellerID
+        amountSold
+        dfltUpdate
+        lnType
+        dfltDeadLn
+        amountexpectedBack
+        amountExpectedBackWthClrnc
+        amountRepaid
+        repaymentPeriod
+        clearanceAmt
+        clearanceAmt2
+        giverStatus
+        timeExpBack
+        timeExpBack2
+        lonBala
+        crtnDate
+        description
+        status
+        advregnu
+        DefaultPenaltyCredSl
+        DefaultPenaltyCredSl2
+        owner
+        createdAt
+        blOfficer
+        installmentAmount
+        paymentFrequency
+        updatedAt
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const getCvrdGroupLoans = /* GraphQL */ `
+  query GetCvrdGroupLoans($loanID: String!) {
+    getCvrdGroupLoans(loanID: $loanID) {
+      loanID
+      grpContact
+      loaneePhn
+      repaymentPeriod
+      loanerLoanee
+      loanerLoaneeAdv
+      amountGiven
+      interest
+      advEmail
+      amountExpectedBack
+      amountExpectedBackWthClrnc
+      groupRedeemedLoan
+      clearanceAmt
+      clearanceAmt2
+      amountRepaid
+      description
+      dfltUpdate
+      dfltDeadLn
+      lonBala
+      lnType
+      memberId
+      advRegNu
+      loaneeName
+      LoanerName
+      timeExpBack
+      timeExpBack2
+      crtnDate
+      status
+      owner
+      DefaultPenaltyChm
+      DefaultPenaltyChm2
+      createdAt
+      blOfficer
+      installmentAmount
+      paymentFrequency
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const listCvrdGroupLoans = /* GraphQL */ `
+  query ListCvrdGroupLoans(
+    $loanID: String
+    $filter: ModelCvrdGroupLoansFilterInput
+    $limit: Int
+    $nextToken: String
+    $sortDirection: ModelSortDirection
+  ) {
+    listCvrdGroupLoans(
+      loanID: $loanID
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+      sortDirection: $sortDirection
+    ) {
+      items {
+        loanID
+        grpContact
+        loaneePhn
+        repaymentPeriod
+        loanerLoanee
+        loanerLoaneeAdv
+        amountGiven
+        interest
+        advEmail
+        amountExpectedBack
+        amountExpectedBackWthClrnc
+        groupRedeemedLoan
+        clearanceAmt
+        clearanceAmt2
+        amountRepaid
+        description
+        dfltUpdate
+        dfltDeadLn
+        lonBala
+        lnType
+        memberId
+        advRegNu
+        loaneeName
+        LoanerName
+        timeExpBack
+        timeExpBack2
+        crtnDate
+        status
+        owner
+        DefaultPenaltyChm
+        DefaultPenaltyChm2
+        createdAt
+        blOfficer
+        installmentAmount
+        paymentFrequency
+        updatedAt
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const VwChamaMemberss7 = /* GraphQL */ `
+  query VwChamaMemberss7(
+    $grpContact: String!
+    $createdAt: ModelStringKeyConditionInput
+    $sortDirection: ModelSortDirection
+    $filter: ModelCvrdGroupLoansFilterInput
+    $limit: Int
+    $nextToken: String
+  ) {
+    VwChamaMemberss7(
+      grpContact: $grpContact
+      createdAt: $createdAt
+      sortDirection: $sortDirection
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+    ) {
+      items {
+        loanID
+        grpContact
+        loaneePhn
+        repaymentPeriod
+        loanerLoanee
+        loanerLoaneeAdv
+        amountGiven
+        interest
+        advEmail
+        amountExpectedBack
+        amountExpectedBackWthClrnc
+        groupRedeemedLoan
+        clearanceAmt
+        clearanceAmt2
+        amountRepaid
+        description
+        dfltUpdate
+        dfltDeadLn
+        lonBala
+        lnType
+        memberId
+        advRegNu
+        loaneeName
+        LoanerName
+        timeExpBack
+        timeExpBack2
+        crtnDate
+        status
+        owner
+        DefaultPenaltyChm
+        DefaultPenaltyChm2
+        createdAt
+        blOfficer
+        installmentAmount
+        paymentFrequency
+        updatedAt
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const VwMyChamass7 = /* GraphQL */ `
+  query VwMyChamass7(
+    $loaneePhn: String!
+    $createdAt: ModelStringKeyConditionInput
+    $sortDirection: ModelSortDirection
+    $filter: ModelCvrdGroupLoansFilterInput
+    $limit: Int
+    $nextToken: String
+  ) {
+    VwMyChamass7(
+      loaneePhn: $loaneePhn
+      createdAt: $createdAt
+      sortDirection: $sortDirection
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+    ) {
+      items {
+        loanID
+        grpContact
+        loaneePhn
+        repaymentPeriod
+        loanerLoanee
+        loanerLoaneeAdv
+        amountGiven
+        interest
+        advEmail
+        amountExpectedBack
+        amountExpectedBackWthClrnc
+        groupRedeemedLoan
+        clearanceAmt
+        clearanceAmt2
+        amountRepaid
+        description
+        dfltUpdate
+        dfltDeadLn
+        lonBala
+        lnType
+        memberId
+        advRegNu
+        loaneeName
+        LoanerName
+        timeExpBack
+        timeExpBack2
+        crtnDate
+        status
+        owner
+        DefaultPenaltyChm
+        DefaultPenaltyChm2
+        createdAt
+        blOfficer
+        installmentAmount
+        paymentFrequency
+        updatedAt
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const VwLnrNLnee7 = /* GraphQL */ `
+  query VwLnrNLnee7(
+    $loanerLoanee: String!
+    $createdAt: ModelStringKeyConditionInput
+    $sortDirection: ModelSortDirection
+    $filter: ModelCvrdGroupLoansFilterInput
+    $limit: Int
+    $nextToken: String
+  ) {
+    VwLnrNLnee7(
+      loanerLoanee: $loanerLoanee
+      createdAt: $createdAt
+      sortDirection: $sortDirection
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+    ) {
+      items {
+        loanID
+        grpContact
+        loaneePhn
+        repaymentPeriod
+        loanerLoanee
+        loanerLoaneeAdv
+        amountGiven
+        interest
+        advEmail
+        amountExpectedBack
+        amountExpectedBackWthClrnc
+        groupRedeemedLoan
+        clearanceAmt
+        clearanceAmt2
+        amountRepaid
+        description
+        dfltUpdate
+        dfltDeadLn
+        lonBala
+        lnType
+        memberId
+        advRegNu
+        loaneeName
+        LoanerName
+        timeExpBack
+        timeExpBack2
+        crtnDate
+        status
+        owner
+        DefaultPenaltyChm
+        DefaultPenaltyChm2
+        createdAt
+        blOfficer
+        installmentAmount
+        paymentFrequency
+        updatedAt
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const getMessages = /* GraphQL */ `
+  query GetMessages($id: ID!) {
+    getMessages(id: $id) {
+      id
+      senderEmail
+      messageBody
+      createdAt
+      readStatus
+      updatedAt
+      owner
+      __typename
+    }
+  }
+`;
+export const listMessages = /* GraphQL */ `
+  query ListMessages(
+    $filter: ModelMessagesFilterInput
+    $limit: Int
+    $nextToken: String
+  ) {
+    listMessages(filter: $filter, limit: $limit, nextToken: $nextToken) {
+      items {
+        id
+        senderEmail
+        messageBody
+        createdAt
+        readStatus
+        updatedAt
+        owner
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const fetchMessages = /* GraphQL */ `
+  query FetchMessages(
+    $senderEmail: ID!
+    $createdAt: ModelStringKeyConditionInput
+    $sortDirection: ModelSortDirection
+    $filter: ModelMessagesFilterInput
+    $limit: Int
+    $nextToken: String
+  ) {
+    fetchMessages(
+      senderEmail: $senderEmail
+      createdAt: $createdAt
+      sortDirection: $sortDirection
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+    ) {
+      items {
+        id
+        senderEmail
+        messageBody
+        createdAt
+        readStatus
+        updatedAt
+        owner
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const getInquiry = /* GraphQL */ `
+  query GetInquiry($id: ID!) {
+    getInquiry(id: $id) {
+      id
+      senderEmail
+      messageBody
+      senderName
+      senderPhone
+      createdAt
+      readStatus
+      updatedAt
+      owner
+      __typename
+    }
+  }
+`;
+export const listInquiries = /* GraphQL */ `
+  query ListInquiries(
+    $filter: ModelInquiryFilterInput
+    $limit: Int
+    $nextToken: String
+  ) {
+    listInquiries(filter: $filter, limit: $limit, nextToken: $nextToken) {
+      items {
+        id
+        senderEmail
+        messageBody
+        senderName
+        senderPhone
+        createdAt
+        readStatus
+        updatedAt
+        owner
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const fetchInquiry = /* GraphQL */ `
+  query FetchInquiry(
+    $senderEmail: ID!
+    $createdAt: ModelStringKeyConditionInput
+    $sortDirection: ModelSortDirection
+    $filter: ModelInquiryFilterInput
+    $limit: Int
+    $nextToken: String
+  ) {
+    fetchInquiry(
+      senderEmail: $senderEmail
+      createdAt: $createdAt
+      sortDirection: $sortDirection
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+    ) {
+      items {
+        id
+        senderEmail
+        messageBody
+        senderName
+        senderPhone
+        createdAt
+        readStatus
+        updatedAt
+        owner
         __typename
       }
       nextToken

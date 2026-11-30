@@ -1,0 +1,36 @@
+type BusinessPerformanceReportView {
+  id: ID!
+  viewKey: String!
+  businessName: String!
+  fromDate: AWSDate!
+  toDate: AWSDate!
+  viewedAt: AWSDateTime!
+}
+
+type BusinessPerformanceReportViewConnection {
+  items: [BusinessPerformanceReportView!]!
+  nextToken: String
+}
+
+input CreateBusinessPerformanceReportViewInput {
+  businessName: String!
+  fromDate: AWSDate!
+  toDate: AWSDate!
+}
+
+extend type Query {
+  myBusinessPerformanceReportViews(
+    limit: Int
+    nextToken: String
+  ): BusinessPerformanceReportViewConnection!
+}
+
+extend type Mutation {
+  recordBusinessPerformanceReportView(
+    input: CreateBusinessPerformanceReportViewInput!
+  ): BusinessPerformanceReportView!
+  deleteBusinessPerformanceReportView(
+    id: ID!
+    viewKey: String!
+  ): ID!
+}

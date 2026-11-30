@@ -92,6 +92,62 @@
     }
   },
   "parameters": {
+    "AMPLIFY_function_loanrepaymentnotificationlambda_deploymentBucketName": {
+      "usedBy": [
+        {
+          "category": "function",
+          "resourceName": "loanrepaymentnotificationlambda"
+        }
+      ]
+    },
+    "AMPLIFY_function_loanrepaymentnotificationlambda_s3Key": {
+      "usedBy": [
+        {
+          "category": "function",
+          "resourceName": "loanrepaymentnotificationlambda"
+        }
+      ]
+    },
+    "AMPLIFY_function_mifedhaJuuFullPayment_deploymentBucketName": {
+      "usedBy": [
+        {
+          "category": "function",
+          "resourceName": "mifedhaJuuFullPayment"
+        }
+      ]
+    },
+    "AMPLIFY_function_mifedhaJuuFullPayment_juuGroupProductId": {
+      "usedBy": [
+        {
+          "category": "function",
+          "resourceName": "mifedhaJuuFullPayment"
+        }
+      ]
+    },
+    "AMPLIFY_function_mifedhaJuuFullPayment_juuProductId": {
+      "usedBy": [
+        {
+          "category": "function",
+          "resourceName": "mifedhaJuuFullPayment"
+        }
+      ]
+    },
+    "AMPLIFY_function_mifedhaJuuFullPayment_s3Key": {
+      "usedBy": [
+        {
+          "category": "function",
+          "resourceName": "mifedhaJuuFullPayment"
+        }
+      ]
+    },
+    "AMPLIFY_function_mifedhaJuuFullPayment_secretsPathAmplifyAppId": {
+      "usedBy": [
+        {
+          "category": "function",
+          "resourceName": "mifedhaJuuFullPayment"
+        }
+      ]
+    },
     "AMPLIFY_function_mifedhaSendNotification_deploymentBucketName": {
       "usedBy": [
         {

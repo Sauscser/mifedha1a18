@@ -1,6 +1,63 @@
 /* eslint-disable */
 // this is an auto generated file. This will be overwritten
 
+export const onCreateLaonRepaymentNotification = /* GraphQL */ `
+  subscription OnCreateLaonRepaymentNotification(
+    $filter: ModelSubscriptionLaonRepaymentNotificationFilterInput
+  ) {
+    onCreateLaonRepaymentNotification(filter: $filter) {
+      id
+      loanId
+      userId
+      dueDate
+      sent
+      notificationType
+      loanType
+      fcmToken
+      createdAt
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const onUpdateLaonRepaymentNotification = /* GraphQL */ `
+  subscription OnUpdateLaonRepaymentNotification(
+    $filter: ModelSubscriptionLaonRepaymentNotificationFilterInput
+  ) {
+    onUpdateLaonRepaymentNotification(filter: $filter) {
+      id
+      loanId
+      userId
+      dueDate
+      sent
+      notificationType
+      loanType
+      fcmToken
+      createdAt
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const onDeleteLaonRepaymentNotification = /* GraphQL */ `
+  subscription OnDeleteLaonRepaymentNotification(
+    $filter: ModelSubscriptionLaonRepaymentNotificationFilterInput
+  ) {
+    onDeleteLaonRepaymentNotification(filter: $filter) {
+      id
+      loanId
+      userId
+      dueDate
+      sent
+      notificationType
+      loanType
+      fcmToken
+      createdAt
+      updatedAt
+      __typename
+    }
+  }
+`;
 export const onCreateSMAccount = /* GraphQL */ `
   subscription OnCreateSMAccount(
     $filter: ModelSubscriptionSMAccountFilterInput
@@ -826,429 +883,6 @@ export const onDeleteBizPartners2 = /* GraphQL */ `
     }
   }
 `;
-export const onCreateSMLoansCovered = /* GraphQL */ `
-  subscription OnCreateSMLoansCovered(
-    $filter: ModelSubscriptionSMLoansCoveredFilterInput
-    $owner: String
-  ) {
-    onCreateSMLoansCovered(filter: $filter, owner: $owner) {
-      loanID
-      loaneeid
-      loaneePhn
-      loanerLoanee
-      loanerLoaneeAdv
-      loanerPhn
-      advregnu
-      loanerId
-      amountgiven
-      clearanceAmt
-      clearanceAmt2
-      amountexpected
-      amountExpectedBackWthClrnc
-      dfltUpdate
-      dfltDeadLn
-      amountrepaid
-      lonBala
-      interest
-      lnType
-      loaneename
-      loanername
-      loanerEmail
-      repaymentPeriod
-      DefaultPenaltySM
-      DefaultPenaltySM2
-      timeExpBack
-      crtnDate
-      loaneeEmail
-      timeExpBack2
-      description
-      status
-      owner
-      createdAt
-      blOfficer
-      advEmail
-      installmentAmount
-      paymentFrequency
-      updatedAt
-      __typename
-    }
-  }
-`;
-export const onUpdateSMLoansCovered = /* GraphQL */ `
-  subscription OnUpdateSMLoansCovered(
-    $filter: ModelSubscriptionSMLoansCoveredFilterInput
-    $owner: String
-  ) {
-    onUpdateSMLoansCovered(filter: $filter, owner: $owner) {
-      loanID
-      loaneeid
-      loaneePhn
-      loanerLoanee
-      loanerLoaneeAdv
-      loanerPhn
-      advregnu
-      loanerId
-      amountgiven
-      clearanceAmt
-      clearanceAmt2
-      amountexpected
-      amountExpectedBackWthClrnc
-      dfltUpdate
-      dfltDeadLn
-      amountrepaid
-      lonBala
-      interest
-      lnType
-      loaneename
-      loanername
-      loanerEmail
-      repaymentPeriod
-      DefaultPenaltySM
-      DefaultPenaltySM2
-      timeExpBack
-      crtnDate
-      loaneeEmail
-      timeExpBack2
-      description
-      status
-      owner
-      createdAt
-      blOfficer
-      advEmail
-      installmentAmount
-      paymentFrequency
-      updatedAt
-      __typename
-    }
-  }
-`;
-export const onDeleteSMLoansCovered = /* GraphQL */ `
-  subscription OnDeleteSMLoansCovered(
-    $filter: ModelSubscriptionSMLoansCoveredFilterInput
-    $owner: String
-  ) {
-    onDeleteSMLoansCovered(filter: $filter, owner: $owner) {
-      loanID
-      loaneeid
-      loaneePhn
-      loanerLoanee
-      loanerLoaneeAdv
-      loanerPhn
-      advregnu
-      loanerId
-      amountgiven
-      clearanceAmt
-      clearanceAmt2
-      amountexpected
-      amountExpectedBackWthClrnc
-      dfltUpdate
-      dfltDeadLn
-      amountrepaid
-      lonBala
-      interest
-      lnType
-      loaneename
-      loanername
-      loanerEmail
-      repaymentPeriod
-      DefaultPenaltySM
-      DefaultPenaltySM2
-      timeExpBack
-      crtnDate
-      loaneeEmail
-      timeExpBack2
-      description
-      status
-      owner
-      createdAt
-      blOfficer
-      advEmail
-      installmentAmount
-      paymentFrequency
-      updatedAt
-      __typename
-    }
-  }
-`;
-export const onCreateCovCreditSeller = /* GraphQL */ `
-  subscription OnCreateCovCreditSeller(
-    $filter: ModelSubscriptionCovCreditSellerFilterInput
-    $owner: String
-  ) {
-    onCreateCovCreditSeller(filter: $filter, owner: $owner) {
-      loanID
-      itemName
-      interest
-      loanerLoanee
-      loanerLoaneeAdv
-      buyerContact
-      sellerContact
-      buyerID
-      advEmail
-      buyerName
-      SellerName
-      sellerID
-      amountSold
-      dfltUpdate
-      lnType
-      dfltDeadLn
-      amountexpectedBack
-      amountExpectedBackWthClrnc
-      amountRepaid
-      repaymentPeriod
-      clearanceAmt
-      clearanceAmt2
-      giverStatus
-      timeExpBack
-      timeExpBack2
-      lonBala
-      crtnDate
-      description
-      status
-      advregnu
-      DefaultPenaltyCredSl
-      DefaultPenaltyCredSl2
-      owner
-      createdAt
-      blOfficer
-      installmentAmount
-      paymentFrequency
-      updatedAt
-      __typename
-    }
-  }
-`;
-export const onUpdateCovCreditSeller = /* GraphQL */ `
-  subscription OnUpdateCovCreditSeller(
-    $filter: ModelSubscriptionCovCreditSellerFilterInput
-    $owner: String
-  ) {
-    onUpdateCovCreditSeller(filter: $filter, owner: $owner) {
-      loanID
-      itemName
-      interest
-      loanerLoanee
-      loanerLoaneeAdv
-      buyerContact
-      sellerContact
-      buyerID
-      advEmail
-      buyerName
-      SellerName
-      sellerID
-      amountSold
-      dfltUpdate
-      lnType
-      dfltDeadLn
-      amountexpectedBack
-      amountExpectedBackWthClrnc
-      amountRepaid
-      repaymentPeriod
-      clearanceAmt
-      clearanceAmt2
-      giverStatus
-      timeExpBack
-      timeExpBack2
-      lonBala
-      crtnDate
-      description
-      status
-      advregnu
-      DefaultPenaltyCredSl
-      DefaultPenaltyCredSl2
-      owner
-      createdAt
-      blOfficer
-      installmentAmount
-      paymentFrequency
-      updatedAt
-      __typename
-    }
-  }
-`;
-export const onDeleteCovCreditSeller = /* GraphQL */ `
-  subscription OnDeleteCovCreditSeller(
-    $filter: ModelSubscriptionCovCreditSellerFilterInput
-    $owner: String
-  ) {
-    onDeleteCovCreditSeller(filter: $filter, owner: $owner) {
-      loanID
-      itemName
-      interest
-      loanerLoanee
-      loanerLoaneeAdv
-      buyerContact
-      sellerContact
-      buyerID
-      advEmail
-      buyerName
-      SellerName
-      sellerID
-      amountSold
-      dfltUpdate
-      lnType
-      dfltDeadLn
-      amountexpectedBack
-      amountExpectedBackWthClrnc
-      amountRepaid
-      repaymentPeriod
-      clearanceAmt
-      clearanceAmt2
-      giverStatus
-      timeExpBack
-      timeExpBack2
-      lonBala
-      crtnDate
-      description
-      status
-      advregnu
-      DefaultPenaltyCredSl
-      DefaultPenaltyCredSl2
-      owner
-      createdAt
-      blOfficer
-      installmentAmount
-      paymentFrequency
-      updatedAt
-      __typename
-    }
-  }
-`;
-export const onCreateCvrdGroupLoans = /* GraphQL */ `
-  subscription OnCreateCvrdGroupLoans(
-    $filter: ModelSubscriptionCvrdGroupLoansFilterInput
-    $owner: String
-  ) {
-    onCreateCvrdGroupLoans(filter: $filter, owner: $owner) {
-      loanID
-      grpContact
-      loaneePhn
-      repaymentPeriod
-      loanerLoanee
-      loanerLoaneeAdv
-      amountGiven
-      interest
-      advEmail
-      amountExpectedBack
-      amountExpectedBackWthClrnc
-      clearanceAmt
-      clearanceAmt2
-      amountRepaid
-      description
-      dfltUpdate
-      dfltDeadLn
-      lonBala
-      lnType
-      memberId
-      advRegNu
-      loaneeName
-      LoanerName
-      timeExpBack
-      timeExpBack2
-      crtnDate
-      status
-      owner
-      DefaultPenaltyChm
-      DefaultPenaltyChm2
-      createdAt
-      blOfficer
-      installmentAmount
-      paymentFrequency
-      updatedAt
-      __typename
-    }
-  }
-`;
-export const onUpdateCvrdGroupLoans = /* GraphQL */ `
-  subscription OnUpdateCvrdGroupLoans(
-    $filter: ModelSubscriptionCvrdGroupLoansFilterInput
-    $owner: String
-  ) {
-    onUpdateCvrdGroupLoans(filter: $filter, owner: $owner) {
-      loanID
-      grpContact
-      loaneePhn
-      repaymentPeriod
-      loanerLoanee
-      loanerLoaneeAdv
-      amountGiven
-      interest
-      advEmail
-      amountExpectedBack
-      amountExpectedBackWthClrnc
-      clearanceAmt
-      clearanceAmt2
-      amountRepaid
-      description
-      dfltUpdate
-      dfltDeadLn
-      lonBala
-      lnType
-      memberId
-      advRegNu
-      loaneeName
-      LoanerName
-      timeExpBack
-      timeExpBack2
-      crtnDate
-      status
-      owner
-      DefaultPenaltyChm
-      DefaultPenaltyChm2
-      createdAt
-      blOfficer
-      installmentAmount
-      paymentFrequency
-      updatedAt
-      __typename
-    }
-  }
-`;
-export const onDeleteCvrdGroupLoans = /* GraphQL */ `
-  subscription OnDeleteCvrdGroupLoans(
-    $filter: ModelSubscriptionCvrdGroupLoansFilterInput
-    $owner: String
-  ) {
-    onDeleteCvrdGroupLoans(filter: $filter, owner: $owner) {
-      loanID
-      grpContact
-      loaneePhn
-      repaymentPeriod
-      loanerLoanee
-      loanerLoaneeAdv
-      amountGiven
-      interest
-      advEmail
-      amountExpectedBack
-      amountExpectedBackWthClrnc
-      clearanceAmt
-      clearanceAmt2
-      amountRepaid
-      description
-      dfltUpdate
-      dfltDeadLn
-      lonBala
-      lnType
-      memberId
-      advRegNu
-      loaneeName
-      LoanerName
-      timeExpBack
-      timeExpBack2
-      crtnDate
-      status
-      owner
-      DefaultPenaltyChm
-      DefaultPenaltyChm2
-      createdAt
-      blOfficer
-      installmentAmount
-      paymentFrequency
-      updatedAt
-      __typename
-    }
-  }
-`;
 export const onCreateNonLoans = /* GraphQL */ `
   subscription OnCreateNonLoans(
     $filter: ModelSubscriptionNonLoansFilterInput
@@ -1261,6 +895,7 @@ export const onCreateNonLoans = /* GraphQL */ `
       RecName
       SenderName
       amount
+      fees
       description
       status
       owner
@@ -1282,6 +917,7 @@ export const onUpdateNonLoans = /* GraphQL */ `
       RecName
       SenderName
       amount
+      fees
       description
       status
       owner
@@ -1303,6 +939,7 @@ export const onDeleteNonLoans = /* GraphQL */ `
       RecName
       SenderName
       amount
+      fees
       description
       status
       owner
@@ -1519,6 +1156,189 @@ export const onDeleteLoanRepayments = /* GraphQL */ `
     }
   }
 `;
+export const onCreatePartialPay = /* GraphQL */ `
+  subscription OnCreatePartialPay(
+    $filter: ModelSubscriptionPartialPayFilterInput
+    $owner: String
+  ) {
+    onCreatePartialPay(filter: $filter, owner: $owner) {
+      id
+      sellerEmail
+      sellerAccount
+      buyerEmail
+      buyerAccount
+      sellerName
+      buyerName
+      buyerType
+      sellerType
+      itemCost
+      amountPaid
+      validityPeriod
+      itemDesc
+      itemName
+      itemPhoto
+      itemUrl
+      owner
+      createdAt
+      saleStatus
+      partialfees
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const onUpdatePartialPay = /* GraphQL */ `
+  subscription OnUpdatePartialPay(
+    $filter: ModelSubscriptionPartialPayFilterInput
+    $owner: String
+  ) {
+    onUpdatePartialPay(filter: $filter, owner: $owner) {
+      id
+      sellerEmail
+      sellerAccount
+      buyerEmail
+      buyerAccount
+      sellerName
+      buyerName
+      buyerType
+      sellerType
+      itemCost
+      amountPaid
+      validityPeriod
+      itemDesc
+      itemName
+      itemPhoto
+      itemUrl
+      owner
+      createdAt
+      saleStatus
+      partialfees
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const onDeletePartialPay = /* GraphQL */ `
+  subscription OnDeletePartialPay(
+    $filter: ModelSubscriptionPartialPayFilterInput
+    $owner: String
+  ) {
+    onDeletePartialPay(filter: $filter, owner: $owner) {
+      id
+      sellerEmail
+      sellerAccount
+      buyerEmail
+      buyerAccount
+      sellerName
+      buyerName
+      buyerType
+      sellerType
+      itemCost
+      amountPaid
+      validityPeriod
+      itemDesc
+      itemName
+      itemPhoto
+      itemUrl
+      owner
+      createdAt
+      saleStatus
+      partialfees
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const onCreatePartialPayContributions = /* GraphQL */ `
+  subscription OnCreatePartialPayContributions(
+    $filter: ModelSubscriptionPartialPayContributionsFilterInput
+    $owner: String
+  ) {
+    onCreatePartialPayContributions(filter: $filter, owner: $owner) {
+      id
+      sellerEmail
+      sellerAccount
+      buyerEmail
+      buyerAccount
+      sellerName
+      buyerName
+      buyerType
+      sellerType
+      itemCost
+      amountPaid
+      validityPeriod
+      itemDesc
+      itemName
+      itemPhoto
+      itemUrl
+      owner
+      createdAt
+      saleStatus
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const onUpdatePartialPayContributions = /* GraphQL */ `
+  subscription OnUpdatePartialPayContributions(
+    $filter: ModelSubscriptionPartialPayContributionsFilterInput
+    $owner: String
+  ) {
+    onUpdatePartialPayContributions(filter: $filter, owner: $owner) {
+      id
+      sellerEmail
+      sellerAccount
+      buyerEmail
+      buyerAccount
+      sellerName
+      buyerName
+      buyerType
+      sellerType
+      itemCost
+      amountPaid
+      validityPeriod
+      itemDesc
+      itemName
+      itemPhoto
+      itemUrl
+      owner
+      createdAt
+      saleStatus
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const onDeletePartialPayContributions = /* GraphQL */ `
+  subscription OnDeletePartialPayContributions(
+    $filter: ModelSubscriptionPartialPayContributionsFilterInput
+    $owner: String
+  ) {
+    onDeletePartialPayContributions(filter: $filter, owner: $owner) {
+      id
+      sellerEmail
+      sellerAccount
+      buyerEmail
+      buyerAccount
+      sellerName
+      buyerName
+      buyerType
+      sellerType
+      itemCost
+      amountPaid
+      validityPeriod
+      itemDesc
+      itemName
+      itemPhoto
+      itemUrl
+      owner
+      createdAt
+      saleStatus
+      updatedAt
+      __typename
+    }
+  }
+`;
 export const onCreateSokoAd = /* GraphQL */ `
   subscription OnCreateSokoAd(
     $filter: ModelSubscriptionSokoAdFilterInput
@@ -1547,6 +1367,7 @@ export const onCreateSokoAd = /* GraphQL */ `
       bizName
       bizContact
       Nationality
+      purchaseType
       updatedAt
       __typename
     }
@@ -1580,6 +1401,7 @@ export const onUpdateSokoAd = /* GraphQL */ `
       bizName
       bizContact
       Nationality
+      purchaseType
       updatedAt
       __typename
     }
@@ -1613,6 +1435,70 @@ export const onDeleteSokoAd = /* GraphQL */ `
       bizName
       bizContact
       Nationality
+      purchaseType
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const onCreateTransportBizna = /* GraphQL */ `
+  subscription OnCreateTransportBizna(
+    $filter: ModelSubscriptionTransportBiznaFilterInput
+    $owner: String
+  ) {
+    onCreateTransportBizna(filter: $filter, owner: $owner) {
+      BizAc
+      transportRate
+      transportdesc
+      owner
+      createdAt
+      shareRates
+      transportName
+      biznaOwnerEmail
+      Earnings
+      bizFund
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const onUpdateTransportBizna = /* GraphQL */ `
+  subscription OnUpdateTransportBizna(
+    $filter: ModelSubscriptionTransportBiznaFilterInput
+    $owner: String
+  ) {
+    onUpdateTransportBizna(filter: $filter, owner: $owner) {
+      BizAc
+      transportRate
+      transportdesc
+      owner
+      createdAt
+      shareRates
+      transportName
+      biznaOwnerEmail
+      Earnings
+      bizFund
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const onDeleteTransportBizna = /* GraphQL */ `
+  subscription OnDeleteTransportBizna(
+    $filter: ModelSubscriptionTransportBiznaFilterInput
+    $owner: String
+  ) {
+    onDeleteTransportBizna(filter: $filter, owner: $owner) {
+      BizAc
+      transportRate
+      transportdesc
+      owner
+      createdAt
+      shareRates
+      transportName
+      biznaOwnerEmail
+      Earnings
+      bizFund
       updatedAt
       __typename
     }
@@ -1626,6 +1512,8 @@ export const onCreateTransportRegister = /* GraphQL */ `
     onCreateTransportRegister(filter: $filter, owner: $owner) {
       id
       transportkntct
+      ownerShipType
+      transportOwnerAc
       transportRate
       transportdesc
       transportPhoto
@@ -1679,6 +1567,8 @@ export const onUpdateTransportRegister = /* GraphQL */ `
     onUpdateTransportRegister(filter: $filter, owner: $owner) {
       id
       transportkntct
+      ownerShipType
+      transportOwnerAc
       transportRate
       transportdesc
       transportPhoto
@@ -1732,6 +1622,8 @@ export const onDeleteTransportRegister = /* GraphQL */ `
     onDeleteTransportRegister(filter: $filter, owner: $owner) {
       id
       transportkntct
+      ownerShipType
+      transportOwnerAc
       transportRate
       transportdesc
       transportPhoto
@@ -1785,6 +1677,10 @@ export const onCreateTransportOrder = /* GraphQL */ `
     onCreateTransportOrder(filter: $filter, owner: $owner) {
       id
       transportkntct
+      ownerShipType
+      transportOwnerAc
+      purchaseType
+      buyerOfficerEmail
       transportRate
       transportdesc
       transportPhoto
@@ -1844,6 +1740,10 @@ export const onUpdateTransportOrder = /* GraphQL */ `
     onUpdateTransportOrder(filter: $filter, owner: $owner) {
       id
       transportkntct
+      ownerShipType
+      transportOwnerAc
+      purchaseType
+      buyerOfficerEmail
       transportRate
       transportdesc
       transportPhoto
@@ -1903,6 +1803,10 @@ export const onDeleteTransportOrder = /* GraphQL */ `
     onDeleteTransportOrder(filter: $filter, owner: $owner) {
       id
       transportkntct
+      ownerShipType
+      transportOwnerAc
+      purchaseType
+      buyerOfficerEmail
       transportRate
       transportdesc
       transportPhoto
@@ -2039,6 +1943,8 @@ export const onCreateAgent = /* GraphQL */ `
       ttlEarnings
       pw
       email
+      groupFloatStatus
+      groupFloatAmount
       TtlFltIn
       TtlFltOut
       floatBal
@@ -2070,6 +1976,8 @@ export const onUpdateAgent = /* GraphQL */ `
       ttlEarnings
       pw
       email
+      groupFloatStatus
+      groupFloatAmount
       TtlFltIn
       TtlFltOut
       floatBal
@@ -2101,6 +2009,8 @@ export const onDeleteAgent = /* GraphQL */ `
       ttlEarnings
       pw
       email
+      groupFloatStatus
+      groupFloatAmount
       TtlFltIn
       TtlFltOut
       floatBal
@@ -2595,6 +2505,7 @@ export const onCreateBizna = /* GraphQL */ `
       benefitsAmount
       owner2email
       email
+      organizationId
       licenseNo
       bizType
       bankType
@@ -2706,6 +2617,7 @@ export const onUpdateBizna = /* GraphQL */ `
       benefitsAmount
       owner2email
       email
+      organizationId
       licenseNo
       bizType
       bankType
@@ -2817,6 +2729,7 @@ export const onDeleteBizna = /* GraphQL */ `
       benefitsAmount
       owner2email
       email
+      organizationId
       licenseNo
       bizType
       bankType
@@ -3670,6 +3583,8 @@ export const onCreateCompany = /* GraphQL */ `
       pw1
       pw2
       agentwithdrawalFee
+      performanceReadFee
+      performanceDownloadFee
       agentCom
       sagentCom
       companyCom
@@ -3696,6 +3611,7 @@ export const onCreateCompany = /* GraphQL */ `
       EmploymentFee
       userClearanceFee
       CoverageFee
+      cascadePaymentFee
       vat
       ttlvat
       enquiryFee
@@ -3840,6 +3756,8 @@ export const onUpdateCompany = /* GraphQL */ `
       pw1
       pw2
       agentwithdrawalFee
+      performanceReadFee
+      performanceDownloadFee
       agentCom
       sagentCom
       companyCom
@@ -3866,6 +3784,7 @@ export const onUpdateCompany = /* GraphQL */ `
       EmploymentFee
       userClearanceFee
       CoverageFee
+      cascadePaymentFee
       vat
       ttlvat
       enquiryFee
@@ -4010,6 +3929,8 @@ export const onDeleteCompany = /* GraphQL */ `
       pw1
       pw2
       agentwithdrawalFee
+      performanceReadFee
+      performanceDownloadFee
       agentCom
       sagentCom
       companyCom
@@ -4036,6 +3957,7 @@ export const onDeleteCompany = /* GraphQL */ `
       EmploymentFee
       userClearanceFee
       CoverageFee
+      cascadePaymentFee
       vat
       ttlvat
       enquiryFee
@@ -4511,6 +4433,11 @@ export const onCreateGroup = /* GraphQL */ `
   ) {
     onCreateGroup(filter: $filter, owner: $owner) {
       grpContact
+      transportShareRates
+      groupFloatLoan
+      groupRedeemedLoan
+      grpLatitude
+      grpLongitude
       regNo
       signitoryContact
       SignitoryNatid
@@ -4607,6 +4534,11 @@ export const onUpdateGroup = /* GraphQL */ `
   ) {
     onUpdateGroup(filter: $filter, owner: $owner) {
       grpContact
+      transportShareRates
+      groupFloatLoan
+      groupRedeemedLoan
+      grpLatitude
+      grpLongitude
       regNo
       signitoryContact
       SignitoryNatid
@@ -4703,6 +4635,11 @@ export const onDeleteGroup = /* GraphQL */ `
   ) {
     onDeleteGroup(filter: $filter, owner: $owner) {
       grpContact
+      transportShareRates
+      groupFloatLoan
+      groupRedeemedLoan
+      grpLatitude
+      grpLongitude
       regNo
       signitoryContact
       SignitoryNatid
@@ -4801,6 +4738,7 @@ export const onCreateChamaMembers = /* GraphQL */ `
       MembaId
       groupContact
       regNo
+      groupRedeemedLoan
       ChamaNMember
       groupName
       memberContact
@@ -4840,6 +4778,7 @@ export const onUpdateChamaMembers = /* GraphQL */ `
       MembaId
       groupContact
       regNo
+      groupRedeemedLoan
       ChamaNMember
       groupName
       memberContact
@@ -4879,6 +4818,7 @@ export const onDeleteChamaMembers = /* GraphQL */ `
       MembaId
       groupContact
       regNo
+      groupRedeemedLoan
       ChamaNMember
       groupName
       memberContact
@@ -5769,6 +5709,7 @@ export const onCreateChamaAdminLnApply = /* GraphQL */ `
       grpMinutes
       status
       createdAt
+      loanInterest
       updatedAt
       owner
       __typename
@@ -5789,6 +5730,7 @@ export const onUpdateChamaAdminLnApply = /* GraphQL */ `
       grpMinutes
       status
       createdAt
+      loanInterest
       updatedAt
       owner
       __typename
@@ -5809,6 +5751,7 @@ export const onDeleteChamaAdminLnApply = /* GraphQL */ `
       grpMinutes
       status
       createdAt
+      loanInterest
       updatedAt
       owner
       __typename
@@ -5829,6 +5772,8 @@ export const onCreateChamaApply2 = /* GraphQL */ `
       status
       ChamaAcNu
       createdAt
+      latitude
+      longitude
       updatedAt
       owner
       __typename
@@ -5849,6 +5794,8 @@ export const onUpdateChamaApply2 = /* GraphQL */ `
       status
       ChamaAcNu
       createdAt
+      latitude
+      longitude
       updatedAt
       owner
       __typename
@@ -5869,6 +5816,8 @@ export const onDeleteChamaApply2 = /* GraphQL */ `
       status
       ChamaAcNu
       createdAt
+      latitude
+      longitude
       updatedAt
       owner
       __typename
@@ -6026,6 +5975,8 @@ export const onCreateRideRequest = /* GraphQL */ `
   ) {
     onCreateRideRequest(filter: $filter, owner: $owner) {
       id
+      ownerShipType
+      transportOwnerAc
       passengerEmail
       passengerName
       passengerContact
@@ -6060,6 +6011,8 @@ export const onUpdateRideRequest = /* GraphQL */ `
   ) {
     onUpdateRideRequest(filter: $filter, owner: $owner) {
       id
+      ownerShipType
+      transportOwnerAc
       passengerEmail
       passengerName
       passengerContact
@@ -6094,6 +6047,8 @@ export const onDeleteRideRequest = /* GraphQL */ `
   ) {
     onDeleteRideRequest(filter: $filter, owner: $owner) {
       id
+      ownerShipType
+      transportOwnerAc
       passengerEmail
       passengerName
       passengerContact
@@ -6117,6 +6072,171 @@ export const onDeleteRideRequest = /* GraphQL */ `
       createdAt
       updatedAt
       owner
+      __typename
+    }
+  }
+`;
+export const onCreateCascadePaymentFlow = /* GraphQL */ `
+  subscription OnCreateCascadePaymentFlow(
+    $filter: ModelSubscriptionCascadePaymentFlowFilterInput
+    $owner: String
+  ) {
+    onCreateCascadePaymentFlow(filter: $filter, owner: $owner) {
+      id
+      owner
+      title
+      description
+      senderAccountRef
+      senderAccountName
+      recipientAccountRef
+      recipientAccountName
+      recipientType
+      amount
+      currency
+      status
+      currentLevel
+      totalDisbursed
+      totalAllocated
+      rootNodeId
+      createdAt
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const onUpdateCascadePaymentFlow = /* GraphQL */ `
+  subscription OnUpdateCascadePaymentFlow(
+    $filter: ModelSubscriptionCascadePaymentFlowFilterInput
+    $owner: String
+  ) {
+    onUpdateCascadePaymentFlow(filter: $filter, owner: $owner) {
+      id
+      owner
+      title
+      description
+      senderAccountRef
+      senderAccountName
+      recipientAccountRef
+      recipientAccountName
+      recipientType
+      amount
+      currency
+      status
+      currentLevel
+      totalDisbursed
+      totalAllocated
+      rootNodeId
+      createdAt
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const onDeleteCascadePaymentFlow = /* GraphQL */ `
+  subscription OnDeleteCascadePaymentFlow(
+    $filter: ModelSubscriptionCascadePaymentFlowFilterInput
+    $owner: String
+  ) {
+    onDeleteCascadePaymentFlow(filter: $filter, owner: $owner) {
+      id
+      owner
+      title
+      description
+      senderAccountRef
+      senderAccountName
+      recipientAccountRef
+      recipientAccountName
+      recipientType
+      amount
+      currency
+      status
+      currentLevel
+      totalDisbursed
+      totalAllocated
+      rootNodeId
+      createdAt
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const onCreateCascadePaymentNode = /* GraphQL */ `
+  subscription OnCreateCascadePaymentNode(
+    $filter: ModelSubscriptionCascadePaymentNodeFilterInput
+    $owner: String
+  ) {
+    onCreateCascadePaymentNode(filter: $filter, owner: $owner) {
+      id
+      owner
+      flowId
+      parentNodeId
+      level
+      senderAccountRef
+      senderAccountName
+      recipientAccountRef
+      recipientAccountName
+      recipientType
+      amount
+      description
+      isLeaf
+      childCount
+      subtotal
+      createdAt
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const onUpdateCascadePaymentNode = /* GraphQL */ `
+  subscription OnUpdateCascadePaymentNode(
+    $filter: ModelSubscriptionCascadePaymentNodeFilterInput
+    $owner: String
+  ) {
+    onUpdateCascadePaymentNode(filter: $filter, owner: $owner) {
+      id
+      owner
+      flowId
+      parentNodeId
+      level
+      senderAccountRef
+      senderAccountName
+      recipientAccountRef
+      recipientAccountName
+      recipientType
+      amount
+      description
+      isLeaf
+      childCount
+      subtotal
+      createdAt
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const onDeleteCascadePaymentNode = /* GraphQL */ `
+  subscription OnDeleteCascadePaymentNode(
+    $filter: ModelSubscriptionCascadePaymentNodeFilterInput
+    $owner: String
+  ) {
+    onDeleteCascadePaymentNode(filter: $filter, owner: $owner) {
+      id
+      owner
+      flowId
+      parentNodeId
+      level
+      senderAccountRef
+      senderAccountName
+      recipientAccountRef
+      recipientAccountName
+      recipientType
+      amount
+      description
+      isLeaf
+      childCount
+      subtotal
+      createdAt
+      updatedAt
       __typename
     }
   }
@@ -6277,42 +6397,6 @@ export const onDeleteRiderLocationUpdate = /* GraphQL */ `
     }
   }
 `;
-export const onCreateMessages = /* GraphQL */ `
-  subscription OnCreateMessages($filter: ModelSubscriptionMessagesFilterInput) {
-    onCreateMessages(filter: $filter) {
-      id
-      senderEmail
-      messageBody
-      createdAt
-      updatedAt
-      __typename
-    }
-  }
-`;
-export const onUpdateMessages = /* GraphQL */ `
-  subscription OnUpdateMessages($filter: ModelSubscriptionMessagesFilterInput) {
-    onUpdateMessages(filter: $filter) {
-      id
-      senderEmail
-      messageBody
-      createdAt
-      updatedAt
-      __typename
-    }
-  }
-`;
-export const onDeleteMessages = /* GraphQL */ `
-  subscription OnDeleteMessages($filter: ModelSubscriptionMessagesFilterInput) {
-    onDeleteMessages(filter: $filter) {
-      id
-      senderEmail
-      messageBody
-      createdAt
-      updatedAt
-      __typename
-    }
-  }
-`;
 export const onCreateAveragePrices = /* GraphQL */ `
   subscription OnCreateAveragePrices(
     $filter: ModelSubscriptionAveragePricesFilterInput
@@ -6380,6 +6464,10 @@ export const onCreateCombContractVoucher = /* GraphQL */ `
       sellerAccount
       consumerContact
       funderContact
+      sellerLatitude
+      sellerLongitude
+      buyerLatitude
+      buyerLongitude
       sellerName
       consumerName
       funderName
@@ -6439,6 +6527,10 @@ export const onUpdateCombContractVoucher = /* GraphQL */ `
       sellerAccount
       consumerContact
       funderContact
+      sellerLatitude
+      sellerLongitude
+      buyerLatitude
+      buyerLongitude
       sellerName
       consumerName
       funderName
@@ -6498,6 +6590,10 @@ export const onDeleteCombContractVoucher = /* GraphQL */ `
       sellerAccount
       consumerContact
       funderContact
+      sellerLatitude
+      sellerLongitude
+      buyerLatitude
+      buyerLongitude
       sellerName
       consumerName
       funderName
@@ -6775,6 +6871,219 @@ export const onDeleteMarketConsumption = /* GraphQL */ `
     }
   }
 `;
+export const onCreateBusinessPerformanceRecord = /* GraphQL */ `
+  subscription OnCreateBusinessPerformanceRecord(
+    $filter: ModelSubscriptionBusinessPerformanceRecordFilterInput
+    $ownerSub: String
+  ) {
+    onCreateBusinessPerformanceRecord(filter: $filter, ownerSub: $ownerSub) {
+      id
+      ownerSub
+      businessAccount
+      recordType
+      amountKes
+      feesKes
+      originalAmount
+      currency
+      exchangeRateToKes
+      occurredAt
+      source
+      sourceReference
+      itemName
+      category
+      quantity
+      fulfillmentType
+      latitude
+      longitude
+      description
+      createdAt
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const onUpdateBusinessPerformanceRecord = /* GraphQL */ `
+  subscription OnUpdateBusinessPerformanceRecord(
+    $filter: ModelSubscriptionBusinessPerformanceRecordFilterInput
+    $ownerSub: String
+  ) {
+    onUpdateBusinessPerformanceRecord(filter: $filter, ownerSub: $ownerSub) {
+      id
+      ownerSub
+      businessAccount
+      recordType
+      amountKes
+      feesKes
+      originalAmount
+      currency
+      exchangeRateToKes
+      occurredAt
+      source
+      sourceReference
+      itemName
+      category
+      quantity
+      fulfillmentType
+      latitude
+      longitude
+      description
+      createdAt
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const onDeleteBusinessPerformanceRecord = /* GraphQL */ `
+  subscription OnDeleteBusinessPerformanceRecord(
+    $filter: ModelSubscriptionBusinessPerformanceRecordFilterInput
+    $ownerSub: String
+  ) {
+    onDeleteBusinessPerformanceRecord(filter: $filter, ownerSub: $ownerSub) {
+      id
+      ownerSub
+      businessAccount
+      recordType
+      amountKes
+      feesKes
+      originalAmount
+      currency
+      exchangeRateToKes
+      occurredAt
+      source
+      sourceReference
+      itemName
+      category
+      quantity
+      fulfillmentType
+      latitude
+      longitude
+      description
+      createdAt
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const onCreateBusinessPerformanceTarget = /* GraphQL */ `
+  subscription OnCreateBusinessPerformanceTarget(
+    $filter: ModelSubscriptionBusinessPerformanceTargetFilterInput
+  ) {
+    onCreateBusinessPerformanceTarget(filter: $filter) {
+      id
+      businessAccount
+      organizationId
+      name
+      method
+      metric
+      period
+      amountKes
+      baselineYear
+      baselineStartDate
+      baselineEndDate
+      marginPercent
+      startDate
+      endDate
+      createdByEmail
+      createdAt
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const onUpdateBusinessPerformanceTarget = /* GraphQL */ `
+  subscription OnUpdateBusinessPerformanceTarget(
+    $filter: ModelSubscriptionBusinessPerformanceTargetFilterInput
+  ) {
+    onUpdateBusinessPerformanceTarget(filter: $filter) {
+      id
+      businessAccount
+      organizationId
+      name
+      method
+      metric
+      period
+      amountKes
+      baselineYear
+      baselineStartDate
+      baselineEndDate
+      marginPercent
+      startDate
+      endDate
+      createdByEmail
+      createdAt
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const onDeleteBusinessPerformanceTarget = /* GraphQL */ `
+  subscription OnDeleteBusinessPerformanceTarget(
+    $filter: ModelSubscriptionBusinessPerformanceTargetFilterInput
+  ) {
+    onDeleteBusinessPerformanceTarget(filter: $filter) {
+      id
+      businessAccount
+      organizationId
+      name
+      method
+      metric
+      period
+      amountKes
+      baselineYear
+      baselineStartDate
+      baselineEndDate
+      marginPercent
+      startDate
+      endDate
+      createdByEmail
+      createdAt
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const onCreateBusinessOrganization = /* GraphQL */ `
+  subscription OnCreateBusinessOrganization(
+    $filter: ModelSubscriptionBusinessOrganizationFilterInput
+  ) {
+    onCreateBusinessOrganization(filter: $filter) {
+      id
+      name
+      createdByEmail
+      createdAt
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const onUpdateBusinessOrganization = /* GraphQL */ `
+  subscription OnUpdateBusinessOrganization(
+    $filter: ModelSubscriptionBusinessOrganizationFilterInput
+  ) {
+    onUpdateBusinessOrganization(filter: $filter) {
+      id
+      name
+      createdByEmail
+      createdAt
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const onDeleteBusinessOrganization = /* GraphQL */ `
+  subscription OnDeleteBusinessOrganization(
+    $filter: ModelSubscriptionBusinessOrganizationFilterInput
+  ) {
+    onDeleteBusinessOrganization(filter: $filter) {
+      id
+      name
+      createdByEmail
+      createdAt
+      updatedAt
+      __typename
+    }
+  }
+`;
 export const onCreateCombPersonel = /* GraphQL */ `
   subscription OnCreateCombPersonel(
     $filter: ModelSubscriptionCombPersonelFilterInput
@@ -7008,6 +7317,540 @@ export const onDeleteChamaMeetingAttendance = /* GraphQL */ `
       markedAt
       createdAt
       updatedAt
+      __typename
+    }
+  }
+`;
+export const onCreateSMLoansCovered = /* GraphQL */ `
+  subscription OnCreateSMLoansCovered(
+    $filter: ModelSubscriptionSMLoansCoveredFilterInput
+    $owner: String
+  ) {
+    onCreateSMLoansCovered(filter: $filter, owner: $owner) {
+      loanID
+      loaneeid
+      loaneePhn
+      loanerLoanee
+      loanerLoaneeAdv
+      loanerPhn
+      advregnu
+      loanerId
+      amountgiven
+      clearanceAmt
+      clearanceAmt2
+      amountexpected
+      amountExpectedBackWthClrnc
+      dfltUpdate
+      dfltDeadLn
+      amountrepaid
+      lonBala
+      interest
+      lnType
+      loaneename
+      loanername
+      loanerEmail
+      repaymentPeriod
+      DefaultPenaltySM
+      DefaultPenaltySM2
+      timeExpBack
+      crtnDate
+      loaneeEmail
+      timeExpBack2
+      description
+      status
+      owner
+      createdAt
+      blOfficer
+      advEmail
+      installmentAmount
+      paymentFrequency
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const onUpdateSMLoansCovered = /* GraphQL */ `
+  subscription OnUpdateSMLoansCovered(
+    $filter: ModelSubscriptionSMLoansCoveredFilterInput
+    $owner: String
+  ) {
+    onUpdateSMLoansCovered(filter: $filter, owner: $owner) {
+      loanID
+      loaneeid
+      loaneePhn
+      loanerLoanee
+      loanerLoaneeAdv
+      loanerPhn
+      advregnu
+      loanerId
+      amountgiven
+      clearanceAmt
+      clearanceAmt2
+      amountexpected
+      amountExpectedBackWthClrnc
+      dfltUpdate
+      dfltDeadLn
+      amountrepaid
+      lonBala
+      interest
+      lnType
+      loaneename
+      loanername
+      loanerEmail
+      repaymentPeriod
+      DefaultPenaltySM
+      DefaultPenaltySM2
+      timeExpBack
+      crtnDate
+      loaneeEmail
+      timeExpBack2
+      description
+      status
+      owner
+      createdAt
+      blOfficer
+      advEmail
+      installmentAmount
+      paymentFrequency
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const onDeleteSMLoansCovered = /* GraphQL */ `
+  subscription OnDeleteSMLoansCovered(
+    $filter: ModelSubscriptionSMLoansCoveredFilterInput
+    $owner: String
+  ) {
+    onDeleteSMLoansCovered(filter: $filter, owner: $owner) {
+      loanID
+      loaneeid
+      loaneePhn
+      loanerLoanee
+      loanerLoaneeAdv
+      loanerPhn
+      advregnu
+      loanerId
+      amountgiven
+      clearanceAmt
+      clearanceAmt2
+      amountexpected
+      amountExpectedBackWthClrnc
+      dfltUpdate
+      dfltDeadLn
+      amountrepaid
+      lonBala
+      interest
+      lnType
+      loaneename
+      loanername
+      loanerEmail
+      repaymentPeriod
+      DefaultPenaltySM
+      DefaultPenaltySM2
+      timeExpBack
+      crtnDate
+      loaneeEmail
+      timeExpBack2
+      description
+      status
+      owner
+      createdAt
+      blOfficer
+      advEmail
+      installmentAmount
+      paymentFrequency
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const onCreateCovCreditSeller = /* GraphQL */ `
+  subscription OnCreateCovCreditSeller(
+    $filter: ModelSubscriptionCovCreditSellerFilterInput
+    $owner: String
+  ) {
+    onCreateCovCreditSeller(filter: $filter, owner: $owner) {
+      loanID
+      itemName
+      interest
+      loanerLoanee
+      loanerLoaneeAdv
+      buyerContact
+      sellerContact
+      buyerID
+      advEmail
+      buyerName
+      SellerName
+      sellerID
+      amountSold
+      dfltUpdate
+      lnType
+      dfltDeadLn
+      amountexpectedBack
+      amountExpectedBackWthClrnc
+      amountRepaid
+      repaymentPeriod
+      clearanceAmt
+      clearanceAmt2
+      giverStatus
+      timeExpBack
+      timeExpBack2
+      lonBala
+      crtnDate
+      description
+      status
+      advregnu
+      DefaultPenaltyCredSl
+      DefaultPenaltyCredSl2
+      owner
+      createdAt
+      blOfficer
+      installmentAmount
+      paymentFrequency
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const onUpdateCovCreditSeller = /* GraphQL */ `
+  subscription OnUpdateCovCreditSeller(
+    $filter: ModelSubscriptionCovCreditSellerFilterInput
+    $owner: String
+  ) {
+    onUpdateCovCreditSeller(filter: $filter, owner: $owner) {
+      loanID
+      itemName
+      interest
+      loanerLoanee
+      loanerLoaneeAdv
+      buyerContact
+      sellerContact
+      buyerID
+      advEmail
+      buyerName
+      SellerName
+      sellerID
+      amountSold
+      dfltUpdate
+      lnType
+      dfltDeadLn
+      amountexpectedBack
+      amountExpectedBackWthClrnc
+      amountRepaid
+      repaymentPeriod
+      clearanceAmt
+      clearanceAmt2
+      giverStatus
+      timeExpBack
+      timeExpBack2
+      lonBala
+      crtnDate
+      description
+      status
+      advregnu
+      DefaultPenaltyCredSl
+      DefaultPenaltyCredSl2
+      owner
+      createdAt
+      blOfficer
+      installmentAmount
+      paymentFrequency
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const onDeleteCovCreditSeller = /* GraphQL */ `
+  subscription OnDeleteCovCreditSeller(
+    $filter: ModelSubscriptionCovCreditSellerFilterInput
+    $owner: String
+  ) {
+    onDeleteCovCreditSeller(filter: $filter, owner: $owner) {
+      loanID
+      itemName
+      interest
+      loanerLoanee
+      loanerLoaneeAdv
+      buyerContact
+      sellerContact
+      buyerID
+      advEmail
+      buyerName
+      SellerName
+      sellerID
+      amountSold
+      dfltUpdate
+      lnType
+      dfltDeadLn
+      amountexpectedBack
+      amountExpectedBackWthClrnc
+      amountRepaid
+      repaymentPeriod
+      clearanceAmt
+      clearanceAmt2
+      giverStatus
+      timeExpBack
+      timeExpBack2
+      lonBala
+      crtnDate
+      description
+      status
+      advregnu
+      DefaultPenaltyCredSl
+      DefaultPenaltyCredSl2
+      owner
+      createdAt
+      blOfficer
+      installmentAmount
+      paymentFrequency
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const onCreateCvrdGroupLoans = /* GraphQL */ `
+  subscription OnCreateCvrdGroupLoans(
+    $filter: ModelSubscriptionCvrdGroupLoansFilterInput
+    $owner: String
+  ) {
+    onCreateCvrdGroupLoans(filter: $filter, owner: $owner) {
+      loanID
+      grpContact
+      loaneePhn
+      repaymentPeriod
+      loanerLoanee
+      loanerLoaneeAdv
+      amountGiven
+      interest
+      advEmail
+      amountExpectedBack
+      amountExpectedBackWthClrnc
+      groupRedeemedLoan
+      clearanceAmt
+      clearanceAmt2
+      amountRepaid
+      description
+      dfltUpdate
+      dfltDeadLn
+      lonBala
+      lnType
+      memberId
+      advRegNu
+      loaneeName
+      LoanerName
+      timeExpBack
+      timeExpBack2
+      crtnDate
+      status
+      owner
+      DefaultPenaltyChm
+      DefaultPenaltyChm2
+      createdAt
+      blOfficer
+      installmentAmount
+      paymentFrequency
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const onUpdateCvrdGroupLoans = /* GraphQL */ `
+  subscription OnUpdateCvrdGroupLoans(
+    $filter: ModelSubscriptionCvrdGroupLoansFilterInput
+    $owner: String
+  ) {
+    onUpdateCvrdGroupLoans(filter: $filter, owner: $owner) {
+      loanID
+      grpContact
+      loaneePhn
+      repaymentPeriod
+      loanerLoanee
+      loanerLoaneeAdv
+      amountGiven
+      interest
+      advEmail
+      amountExpectedBack
+      amountExpectedBackWthClrnc
+      groupRedeemedLoan
+      clearanceAmt
+      clearanceAmt2
+      amountRepaid
+      description
+      dfltUpdate
+      dfltDeadLn
+      lonBala
+      lnType
+      memberId
+      advRegNu
+      loaneeName
+      LoanerName
+      timeExpBack
+      timeExpBack2
+      crtnDate
+      status
+      owner
+      DefaultPenaltyChm
+      DefaultPenaltyChm2
+      createdAt
+      blOfficer
+      installmentAmount
+      paymentFrequency
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const onDeleteCvrdGroupLoans = /* GraphQL */ `
+  subscription OnDeleteCvrdGroupLoans(
+    $filter: ModelSubscriptionCvrdGroupLoansFilterInput
+    $owner: String
+  ) {
+    onDeleteCvrdGroupLoans(filter: $filter, owner: $owner) {
+      loanID
+      grpContact
+      loaneePhn
+      repaymentPeriod
+      loanerLoanee
+      loanerLoaneeAdv
+      amountGiven
+      interest
+      advEmail
+      amountExpectedBack
+      amountExpectedBackWthClrnc
+      groupRedeemedLoan
+      clearanceAmt
+      clearanceAmt2
+      amountRepaid
+      description
+      dfltUpdate
+      dfltDeadLn
+      lonBala
+      lnType
+      memberId
+      advRegNu
+      loaneeName
+      LoanerName
+      timeExpBack
+      timeExpBack2
+      crtnDate
+      status
+      owner
+      DefaultPenaltyChm
+      DefaultPenaltyChm2
+      createdAt
+      blOfficer
+      installmentAmount
+      paymentFrequency
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const onCreateMessages = /* GraphQL */ `
+  subscription OnCreateMessages(
+    $filter: ModelSubscriptionMessagesFilterInput
+    $owner: String
+  ) {
+    onCreateMessages(filter: $filter, owner: $owner) {
+      id
+      senderEmail
+      messageBody
+      createdAt
+      readStatus
+      updatedAt
+      owner
+      __typename
+    }
+  }
+`;
+export const onUpdateMessages = /* GraphQL */ `
+  subscription OnUpdateMessages(
+    $filter: ModelSubscriptionMessagesFilterInput
+    $owner: String
+  ) {
+    onUpdateMessages(filter: $filter, owner: $owner) {
+      id
+      senderEmail
+      messageBody
+      createdAt
+      readStatus
+      updatedAt
+      owner
+      __typename
+    }
+  }
+`;
+export const onDeleteMessages = /* GraphQL */ `
+  subscription OnDeleteMessages(
+    $filter: ModelSubscriptionMessagesFilterInput
+    $owner: String
+  ) {
+    onDeleteMessages(filter: $filter, owner: $owner) {
+      id
+      senderEmail
+      messageBody
+      createdAt
+      readStatus
+      updatedAt
+      owner
+      __typename
+    }
+  }
+`;
+export const onCreateInquiry = /* GraphQL */ `
+  subscription OnCreateInquiry(
+    $filter: ModelSubscriptionInquiryFilterInput
+    $owner: String
+  ) {
+    onCreateInquiry(filter: $filter, owner: $owner) {
+      id
+      senderEmail
+      messageBody
+      senderName
+      senderPhone
+      createdAt
+      readStatus
+      updatedAt
+      owner
+      __typename
+    }
+  }
+`;
+export const onUpdateInquiry = /* GraphQL */ `
+  subscription OnUpdateInquiry(
+    $filter: ModelSubscriptionInquiryFilterInput
+    $owner: String
+  ) {
+    onUpdateInquiry(filter: $filter, owner: $owner) {
+      id
+      senderEmail
+      messageBody
+      senderName
+      senderPhone
+      createdAt
+      readStatus
+      updatedAt
+      owner
+      __typename
+    }
+  }
+`;
+export const onDeleteInquiry = /* GraphQL */ `
+  subscription OnDeleteInquiry(
+    $filter: ModelSubscriptionInquiryFilterInput
+    $owner: String
+  ) {
+    onDeleteInquiry(filter: $filter, owner: $owner) {
+      id
+      senderEmail
+      messageBody
+      senderName
+      senderPhone
+      createdAt
+      readStatus
+      updatedAt
+      owner
       __typename
     }
   }

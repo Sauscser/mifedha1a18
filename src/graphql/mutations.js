@@ -14,6 +14,93 @@ export const sendNotification = /* GraphQL */ `
     }
   }
 `;
+export const recordJuuFullPaymentEvent = /* GraphQL */ `
+  mutation RecordJuuFullPaymentEvent(
+    $amount: Float!
+    $location: JuuEventLocationInput!
+  ) {
+    recordJuuFullPaymentEvent(amount: $amount, location: $location) {
+      success
+      message
+      __typename
+    }
+  }
+`;
+export const recordJuuGroupRegistrationEvent = /* GraphQL */ `
+  mutation RecordJuuGroupRegistrationEvent(
+    $numberOfGroups: Int!
+    $location: JuuEventLocationInput!
+  ) {
+    recordJuuGroupRegistrationEvent(
+      numberOfGroups: $numberOfGroups
+      location: $location
+    ) {
+      success
+      message
+      __typename
+    }
+  }
+`;
+export const createLaonRepaymentNotification = /* GraphQL */ `
+  mutation CreateLaonRepaymentNotification(
+    $input: CreateLaonRepaymentNotificationInput!
+    $condition: ModelLaonRepaymentNotificationConditionInput
+  ) {
+    createLaonRepaymentNotification(input: $input, condition: $condition) {
+      id
+      loanId
+      userId
+      dueDate
+      sent
+      notificationType
+      loanType
+      fcmToken
+      createdAt
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const updateLaonRepaymentNotification = /* GraphQL */ `
+  mutation UpdateLaonRepaymentNotification(
+    $input: UpdateLaonRepaymentNotificationInput!
+    $condition: ModelLaonRepaymentNotificationConditionInput
+  ) {
+    updateLaonRepaymentNotification(input: $input, condition: $condition) {
+      id
+      loanId
+      userId
+      dueDate
+      sent
+      notificationType
+      loanType
+      fcmToken
+      createdAt
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const deleteLaonRepaymentNotification = /* GraphQL */ `
+  mutation DeleteLaonRepaymentNotification(
+    $input: DeleteLaonRepaymentNotificationInput!
+    $condition: ModelLaonRepaymentNotificationConditionInput
+  ) {
+    deleteLaonRepaymentNotification(input: $input, condition: $condition) {
+      id
+      loanId
+      userId
+      dueDate
+      sent
+      notificationType
+      loanType
+      fcmToken
+      createdAt
+      updatedAt
+      __typename
+    }
+  }
+`;
 export const createSMAccount = /* GraphQL */ `
   mutation CreateSMAccount(
     $input: CreateSMAccountInput!
@@ -839,429 +926,6 @@ export const deleteBizPartners2 = /* GraphQL */ `
     }
   }
 `;
-export const createSMLoansCovered = /* GraphQL */ `
-  mutation CreateSMLoansCovered(
-    $input: CreateSMLoansCoveredInput!
-    $condition: ModelSMLoansCoveredConditionInput
-  ) {
-    createSMLoansCovered(input: $input, condition: $condition) {
-      loanID
-      loaneeid
-      loaneePhn
-      loanerLoanee
-      loanerLoaneeAdv
-      loanerPhn
-      advregnu
-      loanerId
-      amountgiven
-      clearanceAmt
-      clearanceAmt2
-      amountexpected
-      amountExpectedBackWthClrnc
-      dfltUpdate
-      dfltDeadLn
-      amountrepaid
-      lonBala
-      interest
-      lnType
-      loaneename
-      loanername
-      loanerEmail
-      repaymentPeriod
-      DefaultPenaltySM
-      DefaultPenaltySM2
-      timeExpBack
-      crtnDate
-      loaneeEmail
-      timeExpBack2
-      description
-      status
-      owner
-      createdAt
-      blOfficer
-      advEmail
-      installmentAmount
-      paymentFrequency
-      updatedAt
-      __typename
-    }
-  }
-`;
-export const updateSMLoansCovered = /* GraphQL */ `
-  mutation UpdateSMLoansCovered(
-    $input: UpdateSMLoansCoveredInput!
-    $condition: ModelSMLoansCoveredConditionInput
-  ) {
-    updateSMLoansCovered(input: $input, condition: $condition) {
-      loanID
-      loaneeid
-      loaneePhn
-      loanerLoanee
-      loanerLoaneeAdv
-      loanerPhn
-      advregnu
-      loanerId
-      amountgiven
-      clearanceAmt
-      clearanceAmt2
-      amountexpected
-      amountExpectedBackWthClrnc
-      dfltUpdate
-      dfltDeadLn
-      amountrepaid
-      lonBala
-      interest
-      lnType
-      loaneename
-      loanername
-      loanerEmail
-      repaymentPeriod
-      DefaultPenaltySM
-      DefaultPenaltySM2
-      timeExpBack
-      crtnDate
-      loaneeEmail
-      timeExpBack2
-      description
-      status
-      owner
-      createdAt
-      blOfficer
-      advEmail
-      installmentAmount
-      paymentFrequency
-      updatedAt
-      __typename
-    }
-  }
-`;
-export const deleteSMLoansCovered = /* GraphQL */ `
-  mutation DeleteSMLoansCovered(
-    $input: DeleteSMLoansCoveredInput!
-    $condition: ModelSMLoansCoveredConditionInput
-  ) {
-    deleteSMLoansCovered(input: $input, condition: $condition) {
-      loanID
-      loaneeid
-      loaneePhn
-      loanerLoanee
-      loanerLoaneeAdv
-      loanerPhn
-      advregnu
-      loanerId
-      amountgiven
-      clearanceAmt
-      clearanceAmt2
-      amountexpected
-      amountExpectedBackWthClrnc
-      dfltUpdate
-      dfltDeadLn
-      amountrepaid
-      lonBala
-      interest
-      lnType
-      loaneename
-      loanername
-      loanerEmail
-      repaymentPeriod
-      DefaultPenaltySM
-      DefaultPenaltySM2
-      timeExpBack
-      crtnDate
-      loaneeEmail
-      timeExpBack2
-      description
-      status
-      owner
-      createdAt
-      blOfficer
-      advEmail
-      installmentAmount
-      paymentFrequency
-      updatedAt
-      __typename
-    }
-  }
-`;
-export const createCovCreditSeller = /* GraphQL */ `
-  mutation CreateCovCreditSeller(
-    $input: CreateCovCreditSellerInput!
-    $condition: ModelCovCreditSellerConditionInput
-  ) {
-    createCovCreditSeller(input: $input, condition: $condition) {
-      loanID
-      itemName
-      interest
-      loanerLoanee
-      loanerLoaneeAdv
-      buyerContact
-      sellerContact
-      buyerID
-      advEmail
-      buyerName
-      SellerName
-      sellerID
-      amountSold
-      dfltUpdate
-      lnType
-      dfltDeadLn
-      amountexpectedBack
-      amountExpectedBackWthClrnc
-      amountRepaid
-      repaymentPeriod
-      clearanceAmt
-      clearanceAmt2
-      giverStatus
-      timeExpBack
-      timeExpBack2
-      lonBala
-      crtnDate
-      description
-      status
-      advregnu
-      DefaultPenaltyCredSl
-      DefaultPenaltyCredSl2
-      owner
-      createdAt
-      blOfficer
-      installmentAmount
-      paymentFrequency
-      updatedAt
-      __typename
-    }
-  }
-`;
-export const updateCovCreditSeller = /* GraphQL */ `
-  mutation UpdateCovCreditSeller(
-    $input: UpdateCovCreditSellerInput!
-    $condition: ModelCovCreditSellerConditionInput
-  ) {
-    updateCovCreditSeller(input: $input, condition: $condition) {
-      loanID
-      itemName
-      interest
-      loanerLoanee
-      loanerLoaneeAdv
-      buyerContact
-      sellerContact
-      buyerID
-      advEmail
-      buyerName
-      SellerName
-      sellerID
-      amountSold
-      dfltUpdate
-      lnType
-      dfltDeadLn
-      amountexpectedBack
-      amountExpectedBackWthClrnc
-      amountRepaid
-      repaymentPeriod
-      clearanceAmt
-      clearanceAmt2
-      giverStatus
-      timeExpBack
-      timeExpBack2
-      lonBala
-      crtnDate
-      description
-      status
-      advregnu
-      DefaultPenaltyCredSl
-      DefaultPenaltyCredSl2
-      owner
-      createdAt
-      blOfficer
-      installmentAmount
-      paymentFrequency
-      updatedAt
-      __typename
-    }
-  }
-`;
-export const deleteCovCreditSeller = /* GraphQL */ `
-  mutation DeleteCovCreditSeller(
-    $input: DeleteCovCreditSellerInput!
-    $condition: ModelCovCreditSellerConditionInput
-  ) {
-    deleteCovCreditSeller(input: $input, condition: $condition) {
-      loanID
-      itemName
-      interest
-      loanerLoanee
-      loanerLoaneeAdv
-      buyerContact
-      sellerContact
-      buyerID
-      advEmail
-      buyerName
-      SellerName
-      sellerID
-      amountSold
-      dfltUpdate
-      lnType
-      dfltDeadLn
-      amountexpectedBack
-      amountExpectedBackWthClrnc
-      amountRepaid
-      repaymentPeriod
-      clearanceAmt
-      clearanceAmt2
-      giverStatus
-      timeExpBack
-      timeExpBack2
-      lonBala
-      crtnDate
-      description
-      status
-      advregnu
-      DefaultPenaltyCredSl
-      DefaultPenaltyCredSl2
-      owner
-      createdAt
-      blOfficer
-      installmentAmount
-      paymentFrequency
-      updatedAt
-      __typename
-    }
-  }
-`;
-export const createCvrdGroupLoans = /* GraphQL */ `
-  mutation CreateCvrdGroupLoans(
-    $input: CreateCvrdGroupLoansInput!
-    $condition: ModelCvrdGroupLoansConditionInput
-  ) {
-    createCvrdGroupLoans(input: $input, condition: $condition) {
-      loanID
-      grpContact
-      loaneePhn
-      repaymentPeriod
-      loanerLoanee
-      loanerLoaneeAdv
-      amountGiven
-      interest
-      advEmail
-      amountExpectedBack
-      amountExpectedBackWthClrnc
-      clearanceAmt
-      clearanceAmt2
-      amountRepaid
-      description
-      dfltUpdate
-      dfltDeadLn
-      lonBala
-      lnType
-      memberId
-      advRegNu
-      loaneeName
-      LoanerName
-      timeExpBack
-      timeExpBack2
-      crtnDate
-      status
-      owner
-      DefaultPenaltyChm
-      DefaultPenaltyChm2
-      createdAt
-      blOfficer
-      installmentAmount
-      paymentFrequency
-      updatedAt
-      __typename
-    }
-  }
-`;
-export const updateCvrdGroupLoans = /* GraphQL */ `
-  mutation UpdateCvrdGroupLoans(
-    $input: UpdateCvrdGroupLoansInput!
-    $condition: ModelCvrdGroupLoansConditionInput
-  ) {
-    updateCvrdGroupLoans(input: $input, condition: $condition) {
-      loanID
-      grpContact
-      loaneePhn
-      repaymentPeriod
-      loanerLoanee
-      loanerLoaneeAdv
-      amountGiven
-      interest
-      advEmail
-      amountExpectedBack
-      amountExpectedBackWthClrnc
-      clearanceAmt
-      clearanceAmt2
-      amountRepaid
-      description
-      dfltUpdate
-      dfltDeadLn
-      lonBala
-      lnType
-      memberId
-      advRegNu
-      loaneeName
-      LoanerName
-      timeExpBack
-      timeExpBack2
-      crtnDate
-      status
-      owner
-      DefaultPenaltyChm
-      DefaultPenaltyChm2
-      createdAt
-      blOfficer
-      installmentAmount
-      paymentFrequency
-      updatedAt
-      __typename
-    }
-  }
-`;
-export const deleteCvrdGroupLoans = /* GraphQL */ `
-  mutation DeleteCvrdGroupLoans(
-    $input: DeleteCvrdGroupLoansInput!
-    $condition: ModelCvrdGroupLoansConditionInput
-  ) {
-    deleteCvrdGroupLoans(input: $input, condition: $condition) {
-      loanID
-      grpContact
-      loaneePhn
-      repaymentPeriod
-      loanerLoanee
-      loanerLoaneeAdv
-      amountGiven
-      interest
-      advEmail
-      amountExpectedBack
-      amountExpectedBackWthClrnc
-      clearanceAmt
-      clearanceAmt2
-      amountRepaid
-      description
-      dfltUpdate
-      dfltDeadLn
-      lonBala
-      lnType
-      memberId
-      advRegNu
-      loaneeName
-      LoanerName
-      timeExpBack
-      timeExpBack2
-      crtnDate
-      status
-      owner
-      DefaultPenaltyChm
-      DefaultPenaltyChm2
-      createdAt
-      blOfficer
-      installmentAmount
-      paymentFrequency
-      updatedAt
-      __typename
-    }
-  }
-`;
 export const createNonLoans = /* GraphQL */ `
   mutation CreateNonLoans(
     $input: CreateNonLoansInput!
@@ -1274,6 +938,7 @@ export const createNonLoans = /* GraphQL */ `
       RecName
       SenderName
       amount
+      fees
       description
       status
       owner
@@ -1295,6 +960,7 @@ export const updateNonLoans = /* GraphQL */ `
       RecName
       SenderName
       amount
+      fees
       description
       status
       owner
@@ -1316,6 +982,7 @@ export const deleteNonLoans = /* GraphQL */ `
       RecName
       SenderName
       amount
+      fees
       description
       status
       owner
@@ -1532,6 +1199,189 @@ export const deleteLoanRepayments = /* GraphQL */ `
     }
   }
 `;
+export const createPartialPay = /* GraphQL */ `
+  mutation CreatePartialPay(
+    $input: CreatePartialPayInput!
+    $condition: ModelPartialPayConditionInput
+  ) {
+    createPartialPay(input: $input, condition: $condition) {
+      id
+      sellerEmail
+      sellerAccount
+      buyerEmail
+      buyerAccount
+      sellerName
+      buyerName
+      buyerType
+      sellerType
+      itemCost
+      amountPaid
+      validityPeriod
+      itemDesc
+      itemName
+      itemPhoto
+      itemUrl
+      owner
+      createdAt
+      saleStatus
+      partialfees
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const updatePartialPay = /* GraphQL */ `
+  mutation UpdatePartialPay(
+    $input: UpdatePartialPayInput!
+    $condition: ModelPartialPayConditionInput
+  ) {
+    updatePartialPay(input: $input, condition: $condition) {
+      id
+      sellerEmail
+      sellerAccount
+      buyerEmail
+      buyerAccount
+      sellerName
+      buyerName
+      buyerType
+      sellerType
+      itemCost
+      amountPaid
+      validityPeriod
+      itemDesc
+      itemName
+      itemPhoto
+      itemUrl
+      owner
+      createdAt
+      saleStatus
+      partialfees
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const deletePartialPay = /* GraphQL */ `
+  mutation DeletePartialPay(
+    $input: DeletePartialPayInput!
+    $condition: ModelPartialPayConditionInput
+  ) {
+    deletePartialPay(input: $input, condition: $condition) {
+      id
+      sellerEmail
+      sellerAccount
+      buyerEmail
+      buyerAccount
+      sellerName
+      buyerName
+      buyerType
+      sellerType
+      itemCost
+      amountPaid
+      validityPeriod
+      itemDesc
+      itemName
+      itemPhoto
+      itemUrl
+      owner
+      createdAt
+      saleStatus
+      partialfees
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const createPartialPayContributions = /* GraphQL */ `
+  mutation CreatePartialPayContributions(
+    $input: CreatePartialPayContributionsInput!
+    $condition: ModelPartialPayContributionsConditionInput
+  ) {
+    createPartialPayContributions(input: $input, condition: $condition) {
+      id
+      sellerEmail
+      sellerAccount
+      buyerEmail
+      buyerAccount
+      sellerName
+      buyerName
+      buyerType
+      sellerType
+      itemCost
+      amountPaid
+      validityPeriod
+      itemDesc
+      itemName
+      itemPhoto
+      itemUrl
+      owner
+      createdAt
+      saleStatus
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const updatePartialPayContributions = /* GraphQL */ `
+  mutation UpdatePartialPayContributions(
+    $input: UpdatePartialPayContributionsInput!
+    $condition: ModelPartialPayContributionsConditionInput
+  ) {
+    updatePartialPayContributions(input: $input, condition: $condition) {
+      id
+      sellerEmail
+      sellerAccount
+      buyerEmail
+      buyerAccount
+      sellerName
+      buyerName
+      buyerType
+      sellerType
+      itemCost
+      amountPaid
+      validityPeriod
+      itemDesc
+      itemName
+      itemPhoto
+      itemUrl
+      owner
+      createdAt
+      saleStatus
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const deletePartialPayContributions = /* GraphQL */ `
+  mutation DeletePartialPayContributions(
+    $input: DeletePartialPayContributionsInput!
+    $condition: ModelPartialPayContributionsConditionInput
+  ) {
+    deletePartialPayContributions(input: $input, condition: $condition) {
+      id
+      sellerEmail
+      sellerAccount
+      buyerEmail
+      buyerAccount
+      sellerName
+      buyerName
+      buyerType
+      sellerType
+      itemCost
+      amountPaid
+      validityPeriod
+      itemDesc
+      itemName
+      itemPhoto
+      itemUrl
+      owner
+      createdAt
+      saleStatus
+      updatedAt
+      __typename
+    }
+  }
+`;
 export const createSokoAd = /* GraphQL */ `
   mutation CreateSokoAd(
     $input: CreateSokoAdInput!
@@ -1560,6 +1410,7 @@ export const createSokoAd = /* GraphQL */ `
       bizName
       bizContact
       Nationality
+      purchaseType
       updatedAt
       __typename
     }
@@ -1593,6 +1444,7 @@ export const updateSokoAd = /* GraphQL */ `
       bizName
       bizContact
       Nationality
+      purchaseType
       updatedAt
       __typename
     }
@@ -1626,6 +1478,70 @@ export const deleteSokoAd = /* GraphQL */ `
       bizName
       bizContact
       Nationality
+      purchaseType
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const createTransportBizna = /* GraphQL */ `
+  mutation CreateTransportBizna(
+    $input: CreateTransportBiznaInput!
+    $condition: ModelTransportBiznaConditionInput
+  ) {
+    createTransportBizna(input: $input, condition: $condition) {
+      BizAc
+      transportRate
+      transportdesc
+      owner
+      createdAt
+      shareRates
+      transportName
+      biznaOwnerEmail
+      Earnings
+      bizFund
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const updateTransportBizna = /* GraphQL */ `
+  mutation UpdateTransportBizna(
+    $input: UpdateTransportBiznaInput!
+    $condition: ModelTransportBiznaConditionInput
+  ) {
+    updateTransportBizna(input: $input, condition: $condition) {
+      BizAc
+      transportRate
+      transportdesc
+      owner
+      createdAt
+      shareRates
+      transportName
+      biznaOwnerEmail
+      Earnings
+      bizFund
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const deleteTransportBizna = /* GraphQL */ `
+  mutation DeleteTransportBizna(
+    $input: DeleteTransportBiznaInput!
+    $condition: ModelTransportBiznaConditionInput
+  ) {
+    deleteTransportBizna(input: $input, condition: $condition) {
+      BizAc
+      transportRate
+      transportdesc
+      owner
+      createdAt
+      shareRates
+      transportName
+      biznaOwnerEmail
+      Earnings
+      bizFund
       updatedAt
       __typename
     }
@@ -1639,6 +1555,8 @@ export const createTransportRegister = /* GraphQL */ `
     createTransportRegister(input: $input, condition: $condition) {
       id
       transportkntct
+      ownerShipType
+      transportOwnerAc
       transportRate
       transportdesc
       transportPhoto
@@ -1692,6 +1610,8 @@ export const updateTransportRegister = /* GraphQL */ `
     updateTransportRegister(input: $input, condition: $condition) {
       id
       transportkntct
+      ownerShipType
+      transportOwnerAc
       transportRate
       transportdesc
       transportPhoto
@@ -1745,6 +1665,8 @@ export const deleteTransportRegister = /* GraphQL */ `
     deleteTransportRegister(input: $input, condition: $condition) {
       id
       transportkntct
+      ownerShipType
+      transportOwnerAc
       transportRate
       transportdesc
       transportPhoto
@@ -1798,6 +1720,10 @@ export const createTransportOrder = /* GraphQL */ `
     createTransportOrder(input: $input, condition: $condition) {
       id
       transportkntct
+      ownerShipType
+      transportOwnerAc
+      purchaseType
+      buyerOfficerEmail
       transportRate
       transportdesc
       transportPhoto
@@ -1857,6 +1783,10 @@ export const updateTransportOrder = /* GraphQL */ `
     updateTransportOrder(input: $input, condition: $condition) {
       id
       transportkntct
+      ownerShipType
+      transportOwnerAc
+      purchaseType
+      buyerOfficerEmail
       transportRate
       transportdesc
       transportPhoto
@@ -1916,6 +1846,10 @@ export const deleteTransportOrder = /* GraphQL */ `
     deleteTransportOrder(input: $input, condition: $condition) {
       id
       transportkntct
+      ownerShipType
+      transportOwnerAc
+      purchaseType
+      buyerOfficerEmail
       transportRate
       transportdesc
       transportPhoto
@@ -2052,6 +1986,8 @@ export const createAgent = /* GraphQL */ `
       ttlEarnings
       pw
       email
+      groupFloatStatus
+      groupFloatAmount
       TtlFltIn
       TtlFltOut
       floatBal
@@ -2083,6 +2019,8 @@ export const updateAgent = /* GraphQL */ `
       ttlEarnings
       pw
       email
+      groupFloatStatus
+      groupFloatAmount
       TtlFltIn
       TtlFltOut
       floatBal
@@ -2114,6 +2052,8 @@ export const deleteAgent = /* GraphQL */ `
       ttlEarnings
       pw
       email
+      groupFloatStatus
+      groupFloatAmount
       TtlFltIn
       TtlFltOut
       floatBal
@@ -2611,6 +2551,7 @@ export const createBizna = /* GraphQL */ `
       benefitsAmount
       owner2email
       email
+      organizationId
       licenseNo
       bizType
       bankType
@@ -2725,6 +2666,7 @@ export const updateBizna = /* GraphQL */ `
       benefitsAmount
       owner2email
       email
+      organizationId
       licenseNo
       bizType
       bankType
@@ -2839,6 +2781,7 @@ export const deleteBizna = /* GraphQL */ `
       benefitsAmount
       owner2email
       email
+      organizationId
       licenseNo
       bizType
       bankType
@@ -3692,6 +3635,8 @@ export const createCompany = /* GraphQL */ `
       pw1
       pw2
       agentwithdrawalFee
+      performanceReadFee
+      performanceDownloadFee
       agentCom
       sagentCom
       companyCom
@@ -3718,6 +3663,7 @@ export const createCompany = /* GraphQL */ `
       EmploymentFee
       userClearanceFee
       CoverageFee
+      cascadePaymentFee
       vat
       ttlvat
       enquiryFee
@@ -3862,6 +3808,8 @@ export const updateCompany = /* GraphQL */ `
       pw1
       pw2
       agentwithdrawalFee
+      performanceReadFee
+      performanceDownloadFee
       agentCom
       sagentCom
       companyCom
@@ -3888,6 +3836,7 @@ export const updateCompany = /* GraphQL */ `
       EmploymentFee
       userClearanceFee
       CoverageFee
+      cascadePaymentFee
       vat
       ttlvat
       enquiryFee
@@ -4032,6 +3981,8 @@ export const deleteCompany = /* GraphQL */ `
       pw1
       pw2
       agentwithdrawalFee
+      performanceReadFee
+      performanceDownloadFee
       agentCom
       sagentCom
       companyCom
@@ -4058,6 +4009,7 @@ export const deleteCompany = /* GraphQL */ `
       EmploymentFee
       userClearanceFee
       CoverageFee
+      cascadePaymentFee
       vat
       ttlvat
       enquiryFee
@@ -4533,6 +4485,11 @@ export const createGroup = /* GraphQL */ `
   ) {
     createGroup(input: $input, condition: $condition) {
       grpContact
+      transportShareRates
+      groupFloatLoan
+      groupRedeemedLoan
+      grpLatitude
+      grpLongitude
       regNo
       signitoryContact
       SignitoryNatid
@@ -4629,6 +4586,11 @@ export const updateGroup = /* GraphQL */ `
   ) {
     updateGroup(input: $input, condition: $condition) {
       grpContact
+      transportShareRates
+      groupFloatLoan
+      groupRedeemedLoan
+      grpLatitude
+      grpLongitude
       regNo
       signitoryContact
       SignitoryNatid
@@ -4725,6 +4687,11 @@ export const deleteGroup = /* GraphQL */ `
   ) {
     deleteGroup(input: $input, condition: $condition) {
       grpContact
+      transportShareRates
+      groupFloatLoan
+      groupRedeemedLoan
+      grpLatitude
+      grpLongitude
       regNo
       signitoryContact
       SignitoryNatid
@@ -4823,6 +4790,7 @@ export const createChamaMembers = /* GraphQL */ `
       MembaId
       groupContact
       regNo
+      groupRedeemedLoan
       ChamaNMember
       groupName
       memberContact
@@ -4862,6 +4830,7 @@ export const updateChamaMembers = /* GraphQL */ `
       MembaId
       groupContact
       regNo
+      groupRedeemedLoan
       ChamaNMember
       groupName
       memberContact
@@ -4901,6 +4870,7 @@ export const deleteChamaMembers = /* GraphQL */ `
       MembaId
       groupContact
       regNo
+      groupRedeemedLoan
       ChamaNMember
       groupName
       memberContact
@@ -5794,6 +5764,7 @@ export const createChamaAdminLnApply = /* GraphQL */ `
       grpMinutes
       status
       createdAt
+      loanInterest
       updatedAt
       owner
       __typename
@@ -5814,6 +5785,7 @@ export const updateChamaAdminLnApply = /* GraphQL */ `
       grpMinutes
       status
       createdAt
+      loanInterest
       updatedAt
       owner
       __typename
@@ -5834,6 +5806,7 @@ export const deleteChamaAdminLnApply = /* GraphQL */ `
       grpMinutes
       status
       createdAt
+      loanInterest
       updatedAt
       owner
       __typename
@@ -5854,6 +5827,8 @@ export const createChamaApply2 = /* GraphQL */ `
       status
       ChamaAcNu
       createdAt
+      latitude
+      longitude
       updatedAt
       owner
       __typename
@@ -5874,6 +5849,8 @@ export const updateChamaApply2 = /* GraphQL */ `
       status
       ChamaAcNu
       createdAt
+      latitude
+      longitude
       updatedAt
       owner
       __typename
@@ -5894,6 +5871,8 @@ export const deleteChamaApply2 = /* GraphQL */ `
       status
       ChamaAcNu
       createdAt
+      latitude
+      longitude
       updatedAt
       owner
       __typename
@@ -6060,6 +6039,8 @@ export const createRideRequest = /* GraphQL */ `
   ) {
     createRideRequest(input: $input, condition: $condition) {
       id
+      ownerShipType
+      transportOwnerAc
       passengerEmail
       passengerName
       passengerContact
@@ -6094,6 +6075,8 @@ export const updateRideRequest = /* GraphQL */ `
   ) {
     updateRideRequest(input: $input, condition: $condition) {
       id
+      ownerShipType
+      transportOwnerAc
       passengerEmail
       passengerName
       passengerContact
@@ -6128,6 +6111,8 @@ export const deleteRideRequest = /* GraphQL */ `
   ) {
     deleteRideRequest(input: $input, condition: $condition) {
       id
+      ownerShipType
+      transportOwnerAc
       passengerEmail
       passengerName
       passengerContact
@@ -6151,6 +6136,171 @@ export const deleteRideRequest = /* GraphQL */ `
       createdAt
       updatedAt
       owner
+      __typename
+    }
+  }
+`;
+export const createCascadePaymentFlow = /* GraphQL */ `
+  mutation CreateCascadePaymentFlow(
+    $input: CreateCascadePaymentFlowInput!
+    $condition: ModelCascadePaymentFlowConditionInput
+  ) {
+    createCascadePaymentFlow(input: $input, condition: $condition) {
+      id
+      owner
+      title
+      description
+      senderAccountRef
+      senderAccountName
+      recipientAccountRef
+      recipientAccountName
+      recipientType
+      amount
+      currency
+      status
+      currentLevel
+      totalDisbursed
+      totalAllocated
+      rootNodeId
+      createdAt
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const updateCascadePaymentFlow = /* GraphQL */ `
+  mutation UpdateCascadePaymentFlow(
+    $input: UpdateCascadePaymentFlowInput!
+    $condition: ModelCascadePaymentFlowConditionInput
+  ) {
+    updateCascadePaymentFlow(input: $input, condition: $condition) {
+      id
+      owner
+      title
+      description
+      senderAccountRef
+      senderAccountName
+      recipientAccountRef
+      recipientAccountName
+      recipientType
+      amount
+      currency
+      status
+      currentLevel
+      totalDisbursed
+      totalAllocated
+      rootNodeId
+      createdAt
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const deleteCascadePaymentFlow = /* GraphQL */ `
+  mutation DeleteCascadePaymentFlow(
+    $input: DeleteCascadePaymentFlowInput!
+    $condition: ModelCascadePaymentFlowConditionInput
+  ) {
+    deleteCascadePaymentFlow(input: $input, condition: $condition) {
+      id
+      owner
+      title
+      description
+      senderAccountRef
+      senderAccountName
+      recipientAccountRef
+      recipientAccountName
+      recipientType
+      amount
+      currency
+      status
+      currentLevel
+      totalDisbursed
+      totalAllocated
+      rootNodeId
+      createdAt
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const createCascadePaymentNode = /* GraphQL */ `
+  mutation CreateCascadePaymentNode(
+    $input: CreateCascadePaymentNodeInput!
+    $condition: ModelCascadePaymentNodeConditionInput
+  ) {
+    createCascadePaymentNode(input: $input, condition: $condition) {
+      id
+      owner
+      flowId
+      parentNodeId
+      level
+      senderAccountRef
+      senderAccountName
+      recipientAccountRef
+      recipientAccountName
+      recipientType
+      amount
+      description
+      isLeaf
+      childCount
+      subtotal
+      createdAt
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const updateCascadePaymentNode = /* GraphQL */ `
+  mutation UpdateCascadePaymentNode(
+    $input: UpdateCascadePaymentNodeInput!
+    $condition: ModelCascadePaymentNodeConditionInput
+  ) {
+    updateCascadePaymentNode(input: $input, condition: $condition) {
+      id
+      owner
+      flowId
+      parentNodeId
+      level
+      senderAccountRef
+      senderAccountName
+      recipientAccountRef
+      recipientAccountName
+      recipientType
+      amount
+      description
+      isLeaf
+      childCount
+      subtotal
+      createdAt
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const deleteCascadePaymentNode = /* GraphQL */ `
+  mutation DeleteCascadePaymentNode(
+    $input: DeleteCascadePaymentNodeInput!
+    $condition: ModelCascadePaymentNodeConditionInput
+  ) {
+    deleteCascadePaymentNode(input: $input, condition: $condition) {
+      id
+      owner
+      flowId
+      parentNodeId
+      level
+      senderAccountRef
+      senderAccountName
+      recipientAccountRef
+      recipientAccountName
+      recipientType
+      amount
+      description
+      isLeaf
+      childCount
+      subtotal
+      createdAt
+      updatedAt
       __typename
     }
   }
@@ -6314,51 +6464,6 @@ export const deleteRiderLocationUpdate = /* GraphQL */ `
     }
   }
 `;
-export const createMessages = /* GraphQL */ `
-  mutation CreateMessages(
-    $input: CreateMessagesInput!
-    $condition: ModelMessagesConditionInput
-  ) {
-    createMessages(input: $input, condition: $condition) {
-      id
-      senderEmail
-      messageBody
-      createdAt
-      updatedAt
-      __typename
-    }
-  }
-`;
-export const updateMessages = /* GraphQL */ `
-  mutation UpdateMessages(
-    $input: UpdateMessagesInput!
-    $condition: ModelMessagesConditionInput
-  ) {
-    updateMessages(input: $input, condition: $condition) {
-      id
-      senderEmail
-      messageBody
-      createdAt
-      updatedAt
-      __typename
-    }
-  }
-`;
-export const deleteMessages = /* GraphQL */ `
-  mutation DeleteMessages(
-    $input: DeleteMessagesInput!
-    $condition: ModelMessagesConditionInput
-  ) {
-    deleteMessages(input: $input, condition: $condition) {
-      id
-      senderEmail
-      messageBody
-      createdAt
-      updatedAt
-      __typename
-    }
-  }
-`;
 export const createAveragePrices = /* GraphQL */ `
   mutation CreateAveragePrices(
     $input: CreateAveragePricesInput!
@@ -6429,6 +6534,10 @@ export const createCombContractVoucher = /* GraphQL */ `
       sellerAccount
       consumerContact
       funderContact
+      sellerLatitude
+      sellerLongitude
+      buyerLatitude
+      buyerLongitude
       sellerName
       consumerName
       funderName
@@ -6488,6 +6597,10 @@ export const updateCombContractVoucher = /* GraphQL */ `
       sellerAccount
       consumerContact
       funderContact
+      sellerLatitude
+      sellerLongitude
+      buyerLatitude
+      buyerLongitude
       sellerName
       consumerName
       funderName
@@ -6547,6 +6660,10 @@ export const deleteCombContractVoucher = /* GraphQL */ `
       sellerAccount
       consumerContact
       funderContact
+      sellerLatitude
+      sellerLongitude
+      buyerLatitude
+      buyerLongitude
       sellerName
       consumerName
       funderName
@@ -6827,6 +6944,225 @@ export const deleteMarketConsumption = /* GraphQL */ `
     }
   }
 `;
+export const createBusinessPerformanceRecord = /* GraphQL */ `
+  mutation CreateBusinessPerformanceRecord(
+    $input: CreateBusinessPerformanceRecordInput!
+    $condition: ModelBusinessPerformanceRecordConditionInput
+  ) {
+    createBusinessPerformanceRecord(input: $input, condition: $condition) {
+      id
+      ownerSub
+      businessAccount
+      recordType
+      amountKes
+      feesKes
+      originalAmount
+      currency
+      exchangeRateToKes
+      occurredAt
+      source
+      sourceReference
+      itemName
+      category
+      quantity
+      fulfillmentType
+      latitude
+      longitude
+      description
+      createdAt
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const updateBusinessPerformanceRecord = /* GraphQL */ `
+  mutation UpdateBusinessPerformanceRecord(
+    $input: UpdateBusinessPerformanceRecordInput!
+    $condition: ModelBusinessPerformanceRecordConditionInput
+  ) {
+    updateBusinessPerformanceRecord(input: $input, condition: $condition) {
+      id
+      ownerSub
+      businessAccount
+      recordType
+      amountKes
+      feesKes
+      originalAmount
+      currency
+      exchangeRateToKes
+      occurredAt
+      source
+      sourceReference
+      itemName
+      category
+      quantity
+      fulfillmentType
+      latitude
+      longitude
+      description
+      createdAt
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const deleteBusinessPerformanceRecord = /* GraphQL */ `
+  mutation DeleteBusinessPerformanceRecord(
+    $input: DeleteBusinessPerformanceRecordInput!
+    $condition: ModelBusinessPerformanceRecordConditionInput
+  ) {
+    deleteBusinessPerformanceRecord(input: $input, condition: $condition) {
+      id
+      ownerSub
+      businessAccount
+      recordType
+      amountKes
+      feesKes
+      originalAmount
+      currency
+      exchangeRateToKes
+      occurredAt
+      source
+      sourceReference
+      itemName
+      category
+      quantity
+      fulfillmentType
+      latitude
+      longitude
+      description
+      createdAt
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const createBusinessPerformanceTarget = /* GraphQL */ `
+  mutation CreateBusinessPerformanceTarget(
+    $input: CreateBusinessPerformanceTargetInput!
+    $condition: ModelBusinessPerformanceTargetConditionInput
+  ) {
+    createBusinessPerformanceTarget(input: $input, condition: $condition) {
+      id
+      businessAccount
+      organizationId
+      name
+      method
+      metric
+      period
+      amountKes
+      baselineYear
+      baselineStartDate
+      baselineEndDate
+      marginPercent
+      startDate
+      endDate
+      createdByEmail
+      createdAt
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const updateBusinessPerformanceTarget = /* GraphQL */ `
+  mutation UpdateBusinessPerformanceTarget(
+    $input: UpdateBusinessPerformanceTargetInput!
+    $condition: ModelBusinessPerformanceTargetConditionInput
+  ) {
+    updateBusinessPerformanceTarget(input: $input, condition: $condition) {
+      id
+      businessAccount
+      organizationId
+      name
+      method
+      metric
+      period
+      amountKes
+      baselineYear
+      baselineStartDate
+      baselineEndDate
+      marginPercent
+      startDate
+      endDate
+      createdByEmail
+      createdAt
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const deleteBusinessPerformanceTarget = /* GraphQL */ `
+  mutation DeleteBusinessPerformanceTarget(
+    $input: DeleteBusinessPerformanceTargetInput!
+    $condition: ModelBusinessPerformanceTargetConditionInput
+  ) {
+    deleteBusinessPerformanceTarget(input: $input, condition: $condition) {
+      id
+      businessAccount
+      organizationId
+      name
+      method
+      metric
+      period
+      amountKes
+      baselineYear
+      baselineStartDate
+      baselineEndDate
+      marginPercent
+      startDate
+      endDate
+      createdByEmail
+      createdAt
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const createBusinessOrganization = /* GraphQL */ `
+  mutation CreateBusinessOrganization(
+    $input: CreateBusinessOrganizationInput!
+    $condition: ModelBusinessOrganizationConditionInput
+  ) {
+    createBusinessOrganization(input: $input, condition: $condition) {
+      id
+      name
+      createdByEmail
+      createdAt
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const updateBusinessOrganization = /* GraphQL */ `
+  mutation UpdateBusinessOrganization(
+    $input: UpdateBusinessOrganizationInput!
+    $condition: ModelBusinessOrganizationConditionInput
+  ) {
+    updateBusinessOrganization(input: $input, condition: $condition) {
+      id
+      name
+      createdByEmail
+      createdAt
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const deleteBusinessOrganization = /* GraphQL */ `
+  mutation DeleteBusinessOrganization(
+    $input: DeleteBusinessOrganizationInput!
+    $condition: ModelBusinessOrganizationConditionInput
+  ) {
+    deleteBusinessOrganization(input: $input, condition: $condition) {
+      id
+      name
+      createdByEmail
+      createdAt
+      updatedAt
+      __typename
+    }
+  }
+`;
 export const createCombPersonel = /* GraphQL */ `
   mutation CreateCombPersonel(
     $input: CreateCombPersonelInput!
@@ -7069,6 +7405,540 @@ export const deleteChamaMeetingAttendance = /* GraphQL */ `
       markedAt
       createdAt
       updatedAt
+      __typename
+    }
+  }
+`;
+export const createSMLoansCovered = /* GraphQL */ `
+  mutation CreateSMLoansCovered(
+    $input: CreateSMLoansCoveredInput!
+    $condition: ModelSMLoansCoveredConditionInput
+  ) {
+    createSMLoansCovered(input: $input, condition: $condition) {
+      loanID
+      loaneeid
+      loaneePhn
+      loanerLoanee
+      loanerLoaneeAdv
+      loanerPhn
+      advregnu
+      loanerId
+      amountgiven
+      clearanceAmt
+      clearanceAmt2
+      amountexpected
+      amountExpectedBackWthClrnc
+      dfltUpdate
+      dfltDeadLn
+      amountrepaid
+      lonBala
+      interest
+      lnType
+      loaneename
+      loanername
+      loanerEmail
+      repaymentPeriod
+      DefaultPenaltySM
+      DefaultPenaltySM2
+      timeExpBack
+      crtnDate
+      loaneeEmail
+      timeExpBack2
+      description
+      status
+      owner
+      createdAt
+      blOfficer
+      advEmail
+      installmentAmount
+      paymentFrequency
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const updateSMLoansCovered = /* GraphQL */ `
+  mutation UpdateSMLoansCovered(
+    $input: UpdateSMLoansCoveredInput!
+    $condition: ModelSMLoansCoveredConditionInput
+  ) {
+    updateSMLoansCovered(input: $input, condition: $condition) {
+      loanID
+      loaneeid
+      loaneePhn
+      loanerLoanee
+      loanerLoaneeAdv
+      loanerPhn
+      advregnu
+      loanerId
+      amountgiven
+      clearanceAmt
+      clearanceAmt2
+      amountexpected
+      amountExpectedBackWthClrnc
+      dfltUpdate
+      dfltDeadLn
+      amountrepaid
+      lonBala
+      interest
+      lnType
+      loaneename
+      loanername
+      loanerEmail
+      repaymentPeriod
+      DefaultPenaltySM
+      DefaultPenaltySM2
+      timeExpBack
+      crtnDate
+      loaneeEmail
+      timeExpBack2
+      description
+      status
+      owner
+      createdAt
+      blOfficer
+      advEmail
+      installmentAmount
+      paymentFrequency
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const deleteSMLoansCovered = /* GraphQL */ `
+  mutation DeleteSMLoansCovered(
+    $input: DeleteSMLoansCoveredInput!
+    $condition: ModelSMLoansCoveredConditionInput
+  ) {
+    deleteSMLoansCovered(input: $input, condition: $condition) {
+      loanID
+      loaneeid
+      loaneePhn
+      loanerLoanee
+      loanerLoaneeAdv
+      loanerPhn
+      advregnu
+      loanerId
+      amountgiven
+      clearanceAmt
+      clearanceAmt2
+      amountexpected
+      amountExpectedBackWthClrnc
+      dfltUpdate
+      dfltDeadLn
+      amountrepaid
+      lonBala
+      interest
+      lnType
+      loaneename
+      loanername
+      loanerEmail
+      repaymentPeriod
+      DefaultPenaltySM
+      DefaultPenaltySM2
+      timeExpBack
+      crtnDate
+      loaneeEmail
+      timeExpBack2
+      description
+      status
+      owner
+      createdAt
+      blOfficer
+      advEmail
+      installmentAmount
+      paymentFrequency
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const createCovCreditSeller = /* GraphQL */ `
+  mutation CreateCovCreditSeller(
+    $input: CreateCovCreditSellerInput!
+    $condition: ModelCovCreditSellerConditionInput
+  ) {
+    createCovCreditSeller(input: $input, condition: $condition) {
+      loanID
+      itemName
+      interest
+      loanerLoanee
+      loanerLoaneeAdv
+      buyerContact
+      sellerContact
+      buyerID
+      advEmail
+      buyerName
+      SellerName
+      sellerID
+      amountSold
+      dfltUpdate
+      lnType
+      dfltDeadLn
+      amountexpectedBack
+      amountExpectedBackWthClrnc
+      amountRepaid
+      repaymentPeriod
+      clearanceAmt
+      clearanceAmt2
+      giverStatus
+      timeExpBack
+      timeExpBack2
+      lonBala
+      crtnDate
+      description
+      status
+      advregnu
+      DefaultPenaltyCredSl
+      DefaultPenaltyCredSl2
+      owner
+      createdAt
+      blOfficer
+      installmentAmount
+      paymentFrequency
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const updateCovCreditSeller = /* GraphQL */ `
+  mutation UpdateCovCreditSeller(
+    $input: UpdateCovCreditSellerInput!
+    $condition: ModelCovCreditSellerConditionInput
+  ) {
+    updateCovCreditSeller(input: $input, condition: $condition) {
+      loanID
+      itemName
+      interest
+      loanerLoanee
+      loanerLoaneeAdv
+      buyerContact
+      sellerContact
+      buyerID
+      advEmail
+      buyerName
+      SellerName
+      sellerID
+      amountSold
+      dfltUpdate
+      lnType
+      dfltDeadLn
+      amountexpectedBack
+      amountExpectedBackWthClrnc
+      amountRepaid
+      repaymentPeriod
+      clearanceAmt
+      clearanceAmt2
+      giverStatus
+      timeExpBack
+      timeExpBack2
+      lonBala
+      crtnDate
+      description
+      status
+      advregnu
+      DefaultPenaltyCredSl
+      DefaultPenaltyCredSl2
+      owner
+      createdAt
+      blOfficer
+      installmentAmount
+      paymentFrequency
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const deleteCovCreditSeller = /* GraphQL */ `
+  mutation DeleteCovCreditSeller(
+    $input: DeleteCovCreditSellerInput!
+    $condition: ModelCovCreditSellerConditionInput
+  ) {
+    deleteCovCreditSeller(input: $input, condition: $condition) {
+      loanID
+      itemName
+      interest
+      loanerLoanee
+      loanerLoaneeAdv
+      buyerContact
+      sellerContact
+      buyerID
+      advEmail
+      buyerName
+      SellerName
+      sellerID
+      amountSold
+      dfltUpdate
+      lnType
+      dfltDeadLn
+      amountexpectedBack
+      amountExpectedBackWthClrnc
+      amountRepaid
+      repaymentPeriod
+      clearanceAmt
+      clearanceAmt2
+      giverStatus
+      timeExpBack
+      timeExpBack2
+      lonBala
+      crtnDate
+      description
+      status
+      advregnu
+      DefaultPenaltyCredSl
+      DefaultPenaltyCredSl2
+      owner
+      createdAt
+      blOfficer
+      installmentAmount
+      paymentFrequency
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const createCvrdGroupLoans = /* GraphQL */ `
+  mutation CreateCvrdGroupLoans(
+    $input: CreateCvrdGroupLoansInput!
+    $condition: ModelCvrdGroupLoansConditionInput
+  ) {
+    createCvrdGroupLoans(input: $input, condition: $condition) {
+      loanID
+      grpContact
+      loaneePhn
+      repaymentPeriod
+      loanerLoanee
+      loanerLoaneeAdv
+      amountGiven
+      interest
+      advEmail
+      amountExpectedBack
+      amountExpectedBackWthClrnc
+      groupRedeemedLoan
+      clearanceAmt
+      clearanceAmt2
+      amountRepaid
+      description
+      dfltUpdate
+      dfltDeadLn
+      lonBala
+      lnType
+      memberId
+      advRegNu
+      loaneeName
+      LoanerName
+      timeExpBack
+      timeExpBack2
+      crtnDate
+      status
+      owner
+      DefaultPenaltyChm
+      DefaultPenaltyChm2
+      createdAt
+      blOfficer
+      installmentAmount
+      paymentFrequency
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const updateCvrdGroupLoans = /* GraphQL */ `
+  mutation UpdateCvrdGroupLoans(
+    $input: UpdateCvrdGroupLoansInput!
+    $condition: ModelCvrdGroupLoansConditionInput
+  ) {
+    updateCvrdGroupLoans(input: $input, condition: $condition) {
+      loanID
+      grpContact
+      loaneePhn
+      repaymentPeriod
+      loanerLoanee
+      loanerLoaneeAdv
+      amountGiven
+      interest
+      advEmail
+      amountExpectedBack
+      amountExpectedBackWthClrnc
+      groupRedeemedLoan
+      clearanceAmt
+      clearanceAmt2
+      amountRepaid
+      description
+      dfltUpdate
+      dfltDeadLn
+      lonBala
+      lnType
+      memberId
+      advRegNu
+      loaneeName
+      LoanerName
+      timeExpBack
+      timeExpBack2
+      crtnDate
+      status
+      owner
+      DefaultPenaltyChm
+      DefaultPenaltyChm2
+      createdAt
+      blOfficer
+      installmentAmount
+      paymentFrequency
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const deleteCvrdGroupLoans = /* GraphQL */ `
+  mutation DeleteCvrdGroupLoans(
+    $input: DeleteCvrdGroupLoansInput!
+    $condition: ModelCvrdGroupLoansConditionInput
+  ) {
+    deleteCvrdGroupLoans(input: $input, condition: $condition) {
+      loanID
+      grpContact
+      loaneePhn
+      repaymentPeriod
+      loanerLoanee
+      loanerLoaneeAdv
+      amountGiven
+      interest
+      advEmail
+      amountExpectedBack
+      amountExpectedBackWthClrnc
+      groupRedeemedLoan
+      clearanceAmt
+      clearanceAmt2
+      amountRepaid
+      description
+      dfltUpdate
+      dfltDeadLn
+      lonBala
+      lnType
+      memberId
+      advRegNu
+      loaneeName
+      LoanerName
+      timeExpBack
+      timeExpBack2
+      crtnDate
+      status
+      owner
+      DefaultPenaltyChm
+      DefaultPenaltyChm2
+      createdAt
+      blOfficer
+      installmentAmount
+      paymentFrequency
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const createMessages = /* GraphQL */ `
+  mutation CreateMessages(
+    $input: CreateMessagesInput!
+    $condition: ModelMessagesConditionInput
+  ) {
+    createMessages(input: $input, condition: $condition) {
+      id
+      senderEmail
+      messageBody
+      createdAt
+      readStatus
+      updatedAt
+      owner
+      __typename
+    }
+  }
+`;
+export const updateMessages = /* GraphQL */ `
+  mutation UpdateMessages(
+    $input: UpdateMessagesInput!
+    $condition: ModelMessagesConditionInput
+  ) {
+    updateMessages(input: $input, condition: $condition) {
+      id
+      senderEmail
+      messageBody
+      createdAt
+      readStatus
+      updatedAt
+      owner
+      __typename
+    }
+  }
+`;
+export const deleteMessages = /* GraphQL */ `
+  mutation DeleteMessages(
+    $input: DeleteMessagesInput!
+    $condition: ModelMessagesConditionInput
+  ) {
+    deleteMessages(input: $input, condition: $condition) {
+      id
+      senderEmail
+      messageBody
+      createdAt
+      readStatus
+      updatedAt
+      owner
+      __typename
+    }
+  }
+`;
+export const createInquiry = /* GraphQL */ `
+  mutation CreateInquiry(
+    $input: CreateInquiryInput!
+    $condition: ModelInquiryConditionInput
+  ) {
+    createInquiry(input: $input, condition: $condition) {
+      id
+      senderEmail
+      messageBody
+      senderName
+      senderPhone
+      createdAt
+      readStatus
+      updatedAt
+      owner
+      __typename
+    }
+  }
+`;
+export const updateInquiry = /* GraphQL */ `
+  mutation UpdateInquiry(
+    $input: UpdateInquiryInput!
+    $condition: ModelInquiryConditionInput
+  ) {
+    updateInquiry(input: $input, condition: $condition) {
+      id
+      senderEmail
+      messageBody
+      senderName
+      senderPhone
+      createdAt
+      readStatus
+      updatedAt
+      owner
+      __typename
+    }
+  }
+`;
+export const deleteInquiry = /* GraphQL */ `
+  mutation DeleteInquiry(
+    $input: DeleteInquiryInput!
+    $condition: ModelInquiryConditionInput
+  ) {
+    deleteInquiry(input: $input, condition: $condition) {
+      id
+      senderEmail
+      messageBody
+      senderName
+      senderPhone
+      createdAt
+      readStatus
+      updatedAt
+      owner
       __typename
     }
   }
