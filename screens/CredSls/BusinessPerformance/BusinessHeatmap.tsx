@@ -1,5 +1,5 @@
-import React, { useMemo, useRef, useState } from 'react';
-import { Dimensions, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ScrollView, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 import Svg, { Circle, Polygon } from 'react-native-svg';
 import { PinchGestureHandler, State } from 'react-native-gesture-handler';
 import {
@@ -11,6 +11,7 @@ import {
   getMapBounds,
   HeatmapFeature,
   HeatmapLocation,
+  HeatmapRegionSelection,
   locationsAssignedToFeature,
   locationsWithinFeature,
 } from '../../../src/utils/businessHeatmap';
@@ -18,10 +19,10 @@ import { useBusinessPerformanceTranslation } from './translation';
 
 type Props = {
   locations: HeatmapLocation[];
+  onRegionChange?: (selection: HeatmapRegionSelection) => void;
 };
 
-const MAP_HEIGHT = 240;
-const MAP_WIDTH = Math.min(Dimensions.get('window').width - 36, 720);
+const MAP_HEIGHT = 460;
 const continentOrder = [
   'Africa',
   'Asia',
@@ -41,8 +42,10 @@ const continentColors: Record<string, string> = {
   Antarctica: '#aab8c2',
 };
 
-const BusinessHeatmap = ({ locations }: Props) => {
+const BusinessHeatmap = ({ locations, onRegionChange }: Props) => {
   const t = useBusinessPerformanceTranslation();
+  const { width: windowWidth } = useWindowDimensions();
+  const mapBaseWidth = Math.max(280, Math.min(windowWidth - 48, 1100));
   const [continent, setContinent] = useState<string>();
   const [country, setCountry] = useState<HeatmapFeature>();
   const [admin1, setAdmin1] = useState<HeatmapFeature>();
@@ -139,7 +142,7 @@ const BusinessHeatmap = ({ locations }: Props) => {
     () => getMapBounds(displayedFeatures, visibleLocations, !continent && !country),
     [displayedFeatures, visibleLocations, continent, country]
   );
-  const mapWidth = MAP_WIDTH * zoom;
+  const mapWidth = mapBaseWidth * zoom;
   const mapHeight = MAP_HEIGHT * zoom;
   const visibleLocationCount = visibleLocations.length;
   const updateZoom = (value: number) => {
@@ -227,6 +230,10 @@ const BusinessHeatmap = ({ locations }: Props) => {
         : continent
           ? `${t('continentLabel')}: ${localizedContinent(continent)}`
           : t('world');
+  useEffect(() => {
+    onRegionChange?.({ continent, country, admin1, admin2, label: contextLabel });
+  }, [continent, country, admin1, admin2, contextLabel, onRegionChange]);
+
   const nextLevelLabel = admin1
     ? localizedBoundary(admin1Children[0]?.adminLevel || 'Sub-region')
     : country
@@ -405,8 +412,6 @@ const BusinessHeatmap = ({ locations }: Props) => {
       <PinchGestureHandler
         onGestureEvent={handlePinch}
         onHandlerStateChange={handlePinchStateChange}
-        minPointers={2}
-        maxPointers={2}
       >
         <View>
           <ScrollView horizontal showsHorizontalScrollIndicator style={{ marginTop: 8 }}>

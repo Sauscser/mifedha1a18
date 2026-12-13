@@ -4,6 +4,7 @@ import {
   Alert,
   InteractionManager,
   Modal,
+  Platform,
   ScrollView,
   Text,
   TextInput,
@@ -14,6 +15,7 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import { generateClient } from 'aws-amplify/api';
 import { fetchUserAttributes, getCurrentUser } from 'aws-amplify/auth';
 import { useNavigation, useRoute } from '@react-navigation/native';
+import { useAuthenticator } from '@aws-amplify/ui-react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle, Line, Polyline, Rect, Text as SvgText } from 'react-native-svg';
 import { useExchange } from '../../../src/contexts/ExchangeContext';
@@ -26,7 +28,14 @@ import {
 } from '../../../src/utils/exchange';
 import { printToFileAsync } from '../../../src/utils/print';
 import { shareFile } from '../../../src/utils/share';
+import { discardPdfDownload, downloadPdf } from '../../../src/utils/download';
 import { nationalityToCode } from '../../../src/utils/nationalityToCode';
+import {
+  buildHeatmapSvg,
+  getGeometryPolygons,
+  getHeatmapMapData,
+  HeatmapRegionSelection,
+} from '../../../src/utils/businessHeatmap';
 import {
   createBusinessOrganization,
   createBusinessPerformanceRecord,
@@ -39,7 +48,8 @@ import {
   listBusinessPerformanceRecords,
 } from '../../../src/graphql/queries';
 import BusinessHeatmap from './BusinessHeatmap';
-import BusinessTargets from './BusinessTargets';
+import BusinessTargets, { BusinessPerformanceTarget } from './BusinessTargets';
+import CalendarPicker from './CalendarPicker';
 import { useBusinessPerformanceTranslation } from './translation';
 
 const client = generateClient();
@@ -371,6 +381,221 @@ type ChartBucket = {
   periodStart: Date;
   periodEnd: Date;
   hourly?: boolean;
+};
+
+type TargetReportPoint = {
+  label: string;
+  actual: number;
+  target?: number;
+};
+
+const parseTargetDate = (value: string) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const [year, month, day] = value.split('-').map(Number);
+  const date = new Date(year, month - 1, day);
+  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day
+    ? date
+    : null;
+};
+
+const metricTotal = (records: PerformanceRecord[], metric: BusinessPerformanceTarget['metric']) =>
+  records.reduce((total, record) => {
+    const amount = Number(record.amountKes) || 0;
+    const expenses = record.recordType === 'EXPENSE'
+      ? amount + (Number(record.feesKes) || 0)
+      : 0;
+    if (metric === 'REVENUE' && record.recordType === 'REVENUE') return total + amount;
+    if (metric === 'EXPENSES' && record.recordType === 'EXPENSE') return total + expenses;
+    if (metric === 'PROFIT') {
+      if (record.recordType === 'REVENUE') return total + amount;
+      if (record.recordType === 'EXPENSE') return total - expenses;
+    }
+    return total;
+  }, 0);
+
+const buildTargetReportPoints = (
+  target: BusinessPerformanceTarget,
+  records: PerformanceRecord[],
+  fromDate: Date,
+  toDate: Date
+): TargetReportPoint[] => {
+  const targetStart = parseTargetDate(target.startDate);
+  const targetEnd = parseTargetDate(target.endDate);
+  if (!targetStart || !targetEnd) return [];
+
+  const selectedStart = startOfDay(fromDate);
+  const selectedEnd = startOfDay(toDate);
+  const rangeStart = selectedStart > targetStart ? selectedStart : targetStart;
+  const rangeEnd = selectedEnd < targetEnd ? selectedEnd : targetEnd;
+  if (rangeStart > rangeEnd) return [];
+
+  const baselineStart = target.method === 'HISTORICAL'
+    ? parseTargetDate(target.baselineStartDate || '')
+      || (target.baselineYear != null
+        ? new Date(target.baselineYear, targetStart.getMonth(), Math.min(
+          targetStart.getDate(),
+          new Date(target.baselineYear, targetStart.getMonth() + 1, 0).getDate()
+        ))
+        : null)
+    : null;
+  const baselineEnd = target.method === 'HISTORICAL'
+    ? parseTargetDate(target.baselineEndDate || '')
+      || (target.baselineYear != null
+        ? new Date(target.baselineYear, targetEnd.getMonth(), Math.min(
+          targetEnd.getDate(),
+          new Date(target.baselineYear, targetEnd.getMonth() + 1, 0).getDate()
+        ))
+        : null)
+    : null;
+  const recordsBetween = (start: Date, end: Date) => records.filter(record => {
+    const time = new Date(record.occurredAt).getTime();
+    return Number.isFinite(time) && time >= start.getTime() && time <= end.getTime();
+  });
+  const utcDay = (date: Date) => Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
+  const dayCount = (start: Date, end: Date) =>
+    Math.floor((utcDay(end) - utcDay(start)) / DAY_MS) + 1;
+  const periodCount = (start: Date, end: Date) => {
+    let cursor = startOfDay(start);
+    if (target.period === 'WEEKLY') cursor.setDate(cursor.getDate() - cursor.getDay());
+    if (target.period === 'MONTHLY') cursor.setDate(1);
+    let count = 0;
+    while (cursor <= end) {
+      count += 1;
+      if (target.period === 'DAILY') cursor.setDate(cursor.getDate() + 1);
+      else if (target.period === 'WEEKLY') cursor.setDate(cursor.getDate() + 7);
+      else cursor = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1);
+    }
+    return count;
+  };
+  const spanDays = dayCount(rangeStart, rangeEnd);
+  const hourly = spanDays === 1;
+  const daysPerBucket = Math.max(1, Math.ceil(spanDays / 30));
+  const bucketCount = hourly ? 24 : Math.ceil(spanDays / daysPerBucket);
+
+  return Array.from({ length: bucketCount }, (_, index) => {
+    const bucketStart = hourly
+      ? new Date(rangeStart.getFullYear(), rangeStart.getMonth(), rangeStart.getDate(), index)
+      : new Date(rangeStart.getFullYear(), rangeStart.getMonth(), rangeStart.getDate() + index * daysPerBucket);
+    const bucketEnd = hourly
+      ? new Date(bucketStart.getTime() + 60 * 60 * 1000 - 1)
+      : new Date(Math.min(
+        new Date(bucketStart.getFullYear(), bucketStart.getMonth(), bucketStart.getDate() + daysPerBucket).getTime() - 1,
+        new Date(rangeEnd.getFullYear(), rangeEnd.getMonth(), rangeEnd.getDate() + 1).getTime() - 1
+      ));
+    const clippedStart = bucketStart < targetStart ? targetStart : bucketStart;
+    const clippedEnd = bucketEnd > new Date(targetEnd.getTime() + DAY_MS - 1)
+      ? new Date(targetEnd.getTime() + DAY_MS - 1)
+      : bucketEnd;
+    const actualRecords = recordsBetween(bucketStart, bucketEnd);
+    const actualMetric = target.method === 'FORMULA' ? 'REVENUE' : target.metric;
+    const actual = metricTotal(actualRecords, actualMetric);
+    let targetValue: number | undefined;
+
+    if (clippedStart <= clippedEnd && target.method === 'FIXED') {
+      targetValue = hourly
+        ? Number(target.amountKes || 0) / (
+          target.period === 'DAILY' ? 24
+            : target.period === 'WEEKLY' ? 24 * 7
+              : new Date(bucketStart.getFullYear(), bucketStart.getMonth() + 1, 0).getDate() * 24
+        )
+        : Number(target.amountKes || 0) * periodCount(clippedStart, clippedEnd);
+    } else if (clippedStart <= clippedEnd && target.method === 'FORMULA') {
+      targetValue = metricTotal(recordsBetween(clippedStart, clippedEnd), 'EXPENSES')
+        * (1 + Number(target.marginPercent || 0) / 100);
+    } else if (
+      clippedStart <= clippedEnd
+      && target.method === 'HISTORICAL'
+      && baselineStart
+      && baselineEnd
+    ) {
+      const offset = dayCount(targetStart, clippedStart) - 1;
+      const comparisonStart = new Date(baselineStart);
+      comparisonStart.setDate(comparisonStart.getDate() + offset);
+      if (hourly) comparisonStart.setHours(bucketStart.getHours(), 0, 0, 0);
+      const comparisonEnd = hourly
+        ? new Date(comparisonStart.getTime() + 60 * 60 * 1000 - 1)
+        : new Date(comparisonStart.getTime() + dayCount(clippedStart, clippedEnd) * DAY_MS - 1);
+      const baselineThrough = new Date(baselineEnd.getTime() + DAY_MS - 1);
+      if (comparisonStart <= baselineThrough && comparisonEnd >= baselineStart) {
+        const boundedEnd = comparisonEnd > baselineThrough ? baselineThrough : comparisonEnd;
+        const baselineRecords = records.filter(record => {
+          const time = new Date(record.occurredAt).getTime();
+          return Number.isFinite(time)
+            && time >= comparisonStart.getTime()
+            && time <= boundedEnd.getTime();
+        });
+        targetValue = metricTotal(baselineRecords, target.metric);
+      }
+    }
+
+    return {
+      label: hourly
+        ? bucketStart.toLocaleTimeString(undefined, { hour: 'numeric' })
+        : bucketStart.toLocaleDateString(undefined, { month: 'numeric', day: 'numeric' }),
+      actual,
+      target: targetValue,
+    };
+  });
+};
+
+const buildTargetReportChartHtml = (
+  target: BusinessPerformanceTarget,
+  points: TargetReportPoint[],
+  formatMoney: (value: number) => string,
+  labels: { actual: string; target: string }
+) => {
+  if (!points.length) return '';
+  const width = Math.max(640, points.length * 38);
+  const height = 220;
+  const padding = { top: 18, right: 16, bottom: 34, left: 82 };
+  const values = points.flatMap(point => [
+    point.actual,
+    ...(point.target === undefined ? [] : [point.target]),
+  ]);
+  const minimum = Math.min(0, ...values);
+  const maximum = Math.max(1, ...values);
+  const yFor = (value: number) =>
+    padding.top + ((maximum - value) / (maximum - minimum || 1)) * (height - padding.top - padding.bottom);
+  const xFor = (index: number) =>
+    padding.left + index * ((width - padding.left - padding.right) / Math.max(1, points.length - 1));
+  const series = [
+    {
+      color: '#1769aa',
+      values: points.map(point => point.actual),
+      label: labels.actual,
+    },
+    {
+      color: '#b42318',
+      values: points.map(point => point.target),
+      label: labels.target,
+    },
+  ];
+  const legend = series.map(item => `
+    <span class="legend-item"><i style="background:${item.color}"></i>${escapeHtml(item.label)}</span>`).join('');
+  const lines = series.map(item => {
+    const defined = item.values
+      .map((value, index) => value === undefined ? null : `${xFor(index)},${yFor(value)}`)
+      .filter(Boolean);
+    return `<polyline points="${defined.join(' ')}" fill="none" stroke="${item.color}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`;
+  }).join('');
+  const step = Math.max(1, Math.ceil(points.length / 12));
+  const grid = Array.from({ length: 5 }, (_, index) => {
+    const value = maximum - ((maximum - minimum) * index) / 4;
+    const y = yFor(value);
+    return `<line x1="${padding.left}" y1="${y}" x2="${width - padding.right}" y2="${y}" stroke="#e1e8ed"/>
+      <text x="${padding.left - 7}" y="${y + 4}" text-anchor="end" class="axis-label">${escapeHtml(formatMoney(value))}</text>`;
+  }).join('');
+  const dateLabels = points.map((point, index) =>
+    index % step === 0 || index === points.length - 1
+      ? `<text x="${xFor(index)}" y="${height - 8}" text-anchor="middle" class="axis-label">${escapeHtml(point.label)}</text>`
+      : ''
+  ).join('');
+  return `
+    <h3>${escapeHtml(target.name)}</h3>
+    <div class="legend">${legend}</div>
+    <svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${escapeHtml(target.name)} target performance chart">
+      ${grid}${lines}${dateLabels}
+    </svg>`;
 };
 
 const buildReportCharts = (
@@ -801,6 +1026,7 @@ const BusinessPerformanceTrendChart = ({
 
 const BusinessPerformanceScreen = () => {
   const t = useBusinessPerformanceTranslation();
+  const { signOut } = useAuthenticator();
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
   const { nationality, ratesMap } = useExchange();
@@ -810,6 +1036,7 @@ const BusinessPerformanceScreen = () => {
   const [organizations, setOrganizations] = useState<BusinessOrganization[]>([]);
   const [selectedOrganizationId, setSelectedOrganizationId] = useState('');
   const [records, setRecords] = useState<PerformanceRecord[]>([]);
+  const [reportTargets, setReportTargets] = useState<BusinessPerformanceTarget[]>([]);
   const [recordsRefreshKey, setRecordsRefreshKey] = useState(0);
   const [ownerSub, setOwnerSub] = useState('');
   const [signedInEmail, setSignedInEmail] = useState('');
@@ -825,6 +1052,11 @@ const BusinessPerformanceScreen = () => {
   const [reportFeeSettingsFailed, setReportFeeSettingsFailed] = useState(false);
   const [payerPickerVisible, setPayerPickerVisible] = useState(false);
   const [payerAction, setPayerAction] = useState<'view' | 'download' | null>(null);
+  const [reportConfirmation, setReportConfirmation] = useState<{
+    title: string;
+    message: string;
+    resolve: (confirmed: boolean) => void;
+  } | null>(null);
   const [selectedPerformancePeriodKey, setSelectedPerformancePeriodKey] = useState<string | null>(null);
   const [loadingPerformancePeriodKey, setLoadingPerformancePeriodKey] = useState<string | null>(null);
   const [performanceDetails, setPerformanceDetails] = useState<{
@@ -842,8 +1074,9 @@ const BusinessPerformanceScreen = () => {
   const [quantity, setQuantity] = useState('');
   const [entryDate, setEntryDate] = useState(new Date());
   const [chartSelection, setChartSelection] = useState<ChartSelection>('all');
+  const [heatmapSelection, setHeatmapSelection] = useState<HeatmapRegionSelection>({});
   const [showEntryDatePicker, setShowEntryDatePicker] = useState(false);
-  const [fromDate, setFromDate] = useState(startOfDay(new Date(Date.now() - 29 * DAY_MS)));
+  const [fromDate, setFromDate] = useState(startOfDay(new Date()));
   const [toDate, setToDate] = useState(startOfDay(new Date()));
   const [reportAsOf, setReportAsOf] = useState(new Date());
   const [datePickerTarget, setDatePickerTarget] = useState<'from' | 'to' | null>(null);
@@ -853,6 +1086,14 @@ const BusinessPerformanceScreen = () => {
   const [selectedBranchIds, setSelectedBranchIds] = useState<string[]>([]);
   const [organizationSaving, setOrganizationSaving] = useState(false);
   const [fallbackRate, setFallbackRate] = useState<{ buyingPrice: number; symbol?: string } | null>(null);
+
+  const handleReportTargetsChange = useCallback((targets: BusinessPerformanceTarget[]) => {
+    setReportTargets(targets);
+  }, []);
+
+  useEffect(() => {
+    setReportTargets([]);
+  }, [selectedBusiness?.BusKntct, selectedOrganizationId]);
 
   const effectiveNationality = nationality || accountNationality || null;
   const rateKey = resolveRateKey(effectiveNationality, ratesMap);
@@ -1174,17 +1415,21 @@ const BusinessPerformanceScreen = () => {
     throw new Error('REPORT_FEE_CURRENCY_UNAVAILABLE');
   };
 
-  const confirmPersonalFallbackCharge = (action: 'view' | 'download', amount: string) => new Promise<boolean>(resolve => {
-    Alert.alert(
-      t(action === 'view' ? 'reportViewFeeTitle' : 'reportDownloadFeeTitle'),
-      t('reportPersonalFallbackConfirmation', { amount }),
-      [
-        { text: t('cancel'), style: 'cancel', onPress: () => resolve(false) },
-        { text: t('proceedToReport'), onPress: () => resolve(true) },
-      ],
-      { cancelable: false, onDismiss: () => resolve(false) }
-    );
+  const requestReportConfirmation = (title: string, message: string) => new Promise<boolean>(resolve => {
+    setReportConfirmation({ title, message, resolve });
   });
+
+  const resolveReportConfirmation = (confirmed: boolean) => {
+    const confirmation = reportConfirmation;
+    setReportConfirmation(null);
+    confirmation?.resolve(confirmed);
+  };
+
+  const confirmPersonalFallbackCharge = (action: 'view' | 'download', amount: string) =>
+    requestReportConfirmation(
+      t(action === 'view' ? 'reportViewFeeTitle' : 'reportDownloadFeeTitle'),
+      t('reportPersonalFallbackConfirmation', { amount })
+    );
 
   const chargeReportFee = async (amountChf: number, payerBranch: Business, action: 'view' | 'download') => {
     const biznaResult: any = await client.graphql({
@@ -1361,7 +1606,11 @@ const BusinessPerformanceScreen = () => {
     return true;
   };
 
-  const createPerformanceReportPdf = async (recordsForReport: PerformanceRecord[], asOf: Date) => {
+  const createPerformanceReportPdf = async (
+    recordsForReport: PerformanceRecord[],
+    recordsForTargets: PerformanceRecord[],
+    asOf: Date
+  ) => {
     if (!recordsForReport.length || fromDate > toDate) {
       throw new Error('Report data is not ready to export.');
     }
@@ -1374,8 +1623,77 @@ const BusinessPerformanceScreen = () => {
       const reportRecords = recordsForReport.filter(
         record => record.recordType === 'REVENUE' || record.recordType === 'EXPENSE'
       );
+      const reportMapLocations = reportRecords
+        .filter(record =>
+          chartSelection === 'all'
+          || chartSelection === 'profit'
+          || chartSelection === 'revenue' && record.recordType === 'REVENUE'
+          || chartSelection === 'expenses' && record.recordType === 'EXPENSE'
+        )
+        .flatMap(record => {
+          if (record.latitude == null || record.longitude == null) return [];
+          const latitude = Number(record.latitude);
+          const longitude = Number(record.longitude);
+          return Number.isFinite(latitude) && latitude >= -90 && latitude <= 90
+            && Number.isFinite(longitude) && longitude >= -180 && longitude <= 180
+            ? [{
+              latitude,
+              longitude,
+              recordType: record.recordType as 'REVENUE' | 'EXPENSE',
+            }]
+            : [];
+        });
+      const reportMapData = getHeatmapMapData(reportMapLocations, heatmapSelection);
+      const reportMapSvg = buildHeatmapSvg(reportMapData);
       const reportTotals = calculatePerformanceTotals(reportRecords);
       const reportChartBuckets = buildPerformanceChartBuckets(reportRecords, fromDate, toDate);
+      const reportTargetRows = reportTargets
+        .filter(target => {
+          const targetStart = new Date(`${target.startDate}T00:00:00`).getTime();
+          const targetEnd = new Date(`${target.endDate}T23:59:59.999`).getTime();
+          return Number.isFinite(targetStart)
+            && Number.isFinite(targetEnd)
+            && targetStart <= toDate.getTime()
+            && targetEnd >= fromDate.getTime();
+        })
+        .map(target => {
+          const metric = t(target.metric.toLowerCase() as 'profit' | 'revenue' | 'expenses');
+          const period = t(target.period.toLowerCase() as 'daily' | 'weekly' | 'monthly');
+          const method = target.method === 'HISTORICAL'
+            ? t('historicalYear')
+            : target.method === 'FIXED'
+              ? t('fixedAmount')
+              : t('revenueVsExpenses');
+          const goal = target.method === 'HISTORICAL'
+            ? t('historicalComparedWith', {
+              metric,
+              year: [target.baselineStartDate, target.baselineEndDate].filter(Boolean).join(' – '),
+            })
+            : target.method === 'FIXED'
+              ? t('fixedTargetPer', {
+                metric,
+                amount: formatMoney(Number(target.amountKes || 0)),
+                period,
+              })
+              : t('formulaTargetPer', {
+                factor: 1 + Number(target.marginPercent || 0) / 100,
+                period,
+              });
+          return {
+            target,
+            name: target.name,
+            method,
+            goal,
+            range: `${target.startDate} – ${target.endDate}`,
+            points: buildTargetReportPoints(target, recordsForTargets, fromDate, toDate),
+            actualLabel: t('targetActualLabel', {
+              metric: t(target.method === 'FORMULA' ? 'revenue' : target.metric.toLowerCase() as 'profit' | 'revenue' | 'expenses'),
+            }),
+            targetLabel: target.method === 'HISTORICAL'
+              ? t('targetBaselineLabel')
+              : t('targetGoalLabel'),
+          };
+        });
       const rows = reportRecords.map(record => {
         const details = [record.itemName, record.category, record.description].filter(Boolean).join(' · ');
         return `
@@ -1398,6 +1716,19 @@ const BusinessPerformanceScreen = () => {
           <div class="label">${escapeHtml(card.label)}</div>
           <strong>${escapeHtml(card.value)}</strong>
         </div>`).join('');
+      const targetRows = reportTargetRows.map(target => `
+        <tr>
+          <td>${escapeHtml(target.name)}</td>
+          <td>${escapeHtml(target.method)}</td>
+          <td>${escapeHtml(target.goal)}</td>
+          <td>${escapeHtml(target.range)}</td>
+        </tr>`).join('');
+      const targetCharts = reportTargetRows
+        .map(row => buildTargetReportChartHtml(row.target, row.points, formatMoney, {
+          actual: row.actualLabel,
+          target: row.targetLabel,
+        }))
+        .join('');
       const html = `
         <!doctype html>
         <html>
@@ -1417,6 +1748,8 @@ const BusinessPerformanceScreen = () => {
               .legend-item { display: inline-block; margin-right: 14px; }
               .legend-item i { display: inline-block; width: 10px; height: 10px; margin-right: 4px; }
               svg { display: block; width: 100%; height: auto; margin-bottom: 10px; page-break-inside: avoid; }
+              .heatmap-map { max-height: 125mm; }
+              .heatmap-section { page-break-inside: avoid; }
               .axis-label { fill: #63727d; font-size: 10px; }
               table { border-collapse: collapse; width: 100%; }
               th, td { border-bottom: 1px solid #dce3e8; padding: 7px 5px; text-align: left; vertical-align: top; }
@@ -1441,6 +1774,29 @@ const BusinessPerformanceScreen = () => {
               expenses: t('expenses'),
               profit: t('profit'),
             })}
+            <h2>${escapeHtml(t('targetSummary'))}</h2>
+            <table>
+              <thead><tr>
+                <th>${escapeHtml(t('targetName'))}</th>
+                <th>${escapeHtml(t('targetMethod'))}</th>
+                <th>${escapeHtml(t('targetGoalLabel'))}</th>
+                <th>${escapeHtml(t('from'))} – ${escapeHtml(t('to'))}</th>
+              </tr></thead>
+              <tbody>${targetRows || `<tr><td colspan="4">${escapeHtml(t('noTargets'))}</td></tr>`}</tbody>
+            </table>
+            ${targetCharts}
+            <section class="heatmap-section">
+              <h2>${escapeHtml(t('customerHeatmap'))}</h2>
+              <p class="subtitle">${escapeHtml(heatmapSelection.label || t('world'))}
+                · ${escapeHtml(t('purchasesWithLocation', { count: reportMapData.locations.length }))}</p>
+              <div class="legend">
+                <span class="legend-item"><i style="background:#14804a"></i>${escapeHtml(t('revenue'))}</span>
+                <span class="legend-item"><i style="background:#c46919"></i>${escapeHtml(t('expenses'))}</span>
+              </div>
+              <svg class="heatmap-map" xmlns="http://www.w3.org/2000/svg" width="1000" height="420" viewBox="0 0 1000 420">
+                ${reportMapSvg.replace(/^<svg[^>]*>|<\/svg>$/g, '')}
+              </svg>
+            </section>
             <h2>${escapeHtml(t('reportTransactions'))} (${reportRecords.length})</h2>
             <table>
               <thead><tr>
@@ -1456,6 +1812,363 @@ const BusinessPerformanceScreen = () => {
             </table>
           </body>
         </html>`;
+      if (Platform.OS === 'web') {
+        const { jsPDF } = await import('jspdf');
+        const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+        const pageWidth = pdf.internal.pageSize.getWidth();
+        const pageHeight = pdf.internal.pageSize.getHeight();
+        const margin = 14;
+        const columns = [
+          { title: t('reportDate'), width: 23 },
+          { title: t('reportBranch'), width: 38 },
+          { title: t('reportType'), width: 19 },
+          { title: t('reportDetails'), width: 88 },
+          { title: t('reportAmount'), width: 31 },
+          { title: t('reportFees'), width: 24 },
+          { title: t('reportSource'), width: pageWidth - margin * 2 - 223 },
+        ];
+        let y = 16;
+        const drawTableHeader = () => {
+          pdf.setFont('helvetica', 'bold');
+          pdf.setFontSize(8);
+          let x = margin;
+          columns.forEach(column => {
+            pdf.text(column.title, x + 1, y);
+            x += column.width;
+          });
+          y += 3;
+          pdf.setDrawColor(180, 193, 198);
+          pdf.line(margin, y, pageWidth - margin, y);
+          y += 5;
+        };
+        const writeRow = (values: string[]) => {
+          const cellLines = values.map((value, index) =>
+            pdf.splitTextToSize(value || '-', columns[index].width - 2)
+          );
+          const rowHeight = Math.max(...cellLines.map(lines => lines.length)) * 4 + 3;
+          if (y + rowHeight > pageHeight - margin) {
+            pdf.addPage();
+            y = 16;
+            drawTableHeader();
+          }
+          pdf.setFont('helvetica', 'normal');
+          pdf.setFontSize(8);
+          let x = margin;
+          cellLines.forEach((lines, index) => {
+            pdf.text(lines, x + 1, y + 3);
+            x += columns[index].width;
+          });
+          y += rowHeight;
+          pdf.setDrawColor(225, 231, 234);
+          pdf.line(margin, y, pageWidth - margin, y);
+        };
+        const drawReportLineChart = (
+          title: string,
+          pointLabels: string[],
+          series: Array<{
+            label: string;
+            color: [number, number, number];
+            values: Array<number | undefined>;
+          }>,
+          chartHeight: number
+        ) => {
+          if (!pointLabels.length) return;
+          pdf.setFont('helvetica', 'bold');
+          pdf.setFontSize(9);
+          const titleLines = pdf.splitTextToSize(title, pageWidth - margin * 2);
+          const titleHeight = titleLines.length * 4 + 2;
+          const bottomSpace = 23;
+          if (y + titleHeight + chartHeight + bottomSpace > pageHeight - margin) {
+            pdf.addPage();
+            y = 16;
+          }
+          pdf.text(titleLines, margin, y);
+          y += titleHeight;
+
+          const values = series.flatMap(item => item.values.filter(
+            (value): value is number => value !== undefined && Number.isFinite(value)
+          ));
+          if (!values.length) {
+            y += 4;
+            return;
+          }
+          const minimum = Math.min(0, ...values);
+          const maximum = Math.max(1, ...values);
+          const range = maximum - minimum || 1;
+          const tickValues = Array.from({ length: 5 }, (_, index) =>
+            maximum - (range * index) / 4
+          );
+          pdf.setFont('helvetica', 'normal');
+          pdf.setFontSize(6);
+          const axisLabelWidth = Math.max(...tickValues.map(value => pdf.getTextWidth(formatMoney(value))));
+          const chartX = margin + axisLabelWidth + 5;
+          const chartRight = pageWidth - margin - 6;
+          const chartWidth = Math.max(20, chartRight - chartX);
+          const chartY = y + 1;
+          const yFor = (value: number) =>
+            chartY + ((maximum - value) / range) * chartHeight;
+          const xFor = (index: number) =>
+            chartX + (pointLabels.length <= 1
+              ? chartWidth / 2
+              : index * chartWidth / (pointLabels.length - 1));
+
+          pdf.setDrawColor(225, 231, 234);
+          tickValues.forEach(value => {
+            const gridY = yFor(value);
+            pdf.line(chartX, gridY, chartRight, gridY);
+            pdf.setTextColor(99, 114, 125);
+            pdf.text(formatMoney(value), chartX - 3, gridY + 1, { align: 'right' });
+          });
+
+          series.forEach(item => {
+            pdf.setDrawColor(...item.color);
+            pdf.setFillColor(...item.color);
+            pdf.setLineWidth(0.7);
+            let previous: { x: number; y: number } | null = null;
+            item.values.forEach((value, index) => {
+              if (value === undefined || !Number.isFinite(value)) {
+                previous = null;
+                return;
+              }
+              const point = { x: xFor(index), y: yFor(value) };
+              if (previous) pdf.line(previous.x, previous.y, point.x, point.y);
+              pdf.circle(point.x, point.y, 0.8, 'F');
+              previous = point;
+            });
+          });
+
+          pdf.setFontSize(6);
+          const labelStep = Math.max(1, Math.ceil(pointLabels.length / Math.max(1, Math.floor(chartWidth / 28))));
+          pointLabels.forEach((label, index) => {
+            if (index % labelStep !== 0 && index !== pointLabels.length - 1) return;
+            const labelWidth = pdf.getTextWidth(label);
+            const halfLabelWidth = Math.min(labelWidth / 2, chartWidth / 2);
+            const labelX = Math.max(
+              chartX + halfLabelWidth,
+              Math.min(xFor(index), chartRight - halfLabelWidth)
+            );
+            pdf.setTextColor(99, 114, 125);
+            pdf.text(label, labelX, chartY + chartHeight + 4, { align: 'center' });
+          });
+
+          let legendX = margin;
+          let legendY = chartY + chartHeight + 11;
+          pdf.setFontSize(7);
+          series.forEach(item => {
+            const itemWidth = 8 + pdf.getTextWidth(item.label) + 10;
+            if (legendX > margin && legendX + itemWidth > pageWidth - margin) {
+              legendX = margin;
+              legendY += 5;
+            }
+            pdf.setDrawColor(...item.color);
+            pdf.line(legendX, legendY, legendX + 5, legendY);
+            pdf.setTextColor(65, 80, 88);
+            pdf.text(item.label, legendX + 7, legendY + 1);
+            legendX += itemWidth;
+          });
+          pdf.setTextColor(0, 0, 0);
+          y = legendY + 8;
+        };
+
+        pdf.setFont('helvetica', 'bold');
+        pdf.setFontSize(18);
+        pdf.text(t('businessPerformance'), margin, y);
+        y += 8;
+        pdf.setFont('helvetica', 'normal');
+        pdf.setFontSize(10);
+        pdf.text(businessName, margin, y);
+        y += 6;
+        pdf.setFontSize(9);
+        pdf.text(`${t('from')}: ${fromDate.toLocaleDateString()}    ${t('to')}: ${toDate.toLocaleDateString()}`, margin, y);
+        y += 5;
+        pdf.text(`${t('reportAsOf')}: ${asOf.toLocaleString()}`, margin, y);
+        y += 10;
+
+        const summary = [
+          `${t('revenue')}: ${formatMoney(reportTotals.revenue)}`,
+          `${t('expenses')}: ${formatMoney(reportTotals.expenses)}`,
+          `${t('profit')}: ${formatMoney(reportTotals.revenue - reportTotals.expenses)}`,
+        ];
+        pdf.setFont('helvetica', 'bold');
+        pdf.setFontSize(11);
+        const summaryWidth = (pageWidth - margin * 2) / summary.length;
+        summary.forEach((item, index) => pdf.text(item, margin + index * summaryWidth, y));
+        y += 12;
+
+        drawReportLineChart(
+          t('performanceTrend'),
+          reportChartBuckets.map(bucket => bucket.label),
+          [
+            {
+              label: t('revenue'),
+              color: [20, 128, 74],
+              values: reportChartBuckets.map(bucket => bucket.revenue),
+            },
+            {
+              label: t('expenses'),
+              color: [196, 105, 25],
+              values: reportChartBuckets.map(bucket => bucket.expenses),
+            },
+            {
+              label: t('profit'),
+              color: [23, 105, 170],
+              values: reportChartBuckets.map(bucket => bucket.revenue - bucket.expenses),
+            },
+          ],
+          42
+        );
+
+        pdf.setFont('helvetica', 'bold');
+        pdf.setFontSize(9);
+        if (y + 10 > pageHeight - margin) {
+          pdf.addPage();
+          y = 16;
+        }
+        pdf.text(t('targetSummary'), margin, y);
+        y += 6;
+        pdf.setFont('helvetica', 'normal');
+        pdf.setFontSize(8);
+        const targetLines = reportTargetRows.length
+          ? reportTargetRows.map(target => `${target.name} · ${target.method}: ${target.goal} · ${target.range}`)
+          : [t('noTargets')];
+        targetLines.forEach(targetLine => {
+          const wrappedLines = pdf.splitTextToSize(targetLine, pageWidth - margin * 2);
+          const lineHeight = wrappedLines.length * 4 + 2;
+          if (y + lineHeight > pageHeight - margin) {
+            pdf.addPage();
+            y = 16;
+          }
+          pdf.text(wrappedLines, margin, y);
+          y += lineHeight;
+        });
+        y += 3;
+
+        for (const target of reportTargetRows) {
+          if (!target.points.length) continue;
+          drawReportLineChart(
+            target.name,
+            target.points.map(point => point.label),
+            [
+              {
+                label: target.actualLabel,
+                color: [23, 105, 170],
+                values: target.points.map(point => point.actual),
+              },
+              {
+                label: target.targetLabel,
+                color: [180, 35, 24],
+                values: target.points.map(point => point.target),
+              },
+            ],
+            38
+          );
+        }
+
+        const mapWidth = pageWidth - margin * 2;
+        const mapHeight = mapWidth * 0.42;
+        if (y + mapHeight + 27 > pageHeight - margin) {
+          pdf.addPage();
+          y = 16;
+        }
+        pdf.setFont('helvetica', 'bold');
+        pdf.setFontSize(10);
+        pdf.text(t('customerHeatmap'), margin, y);
+        y += 6;
+        pdf.setFont('helvetica', 'normal');
+        pdf.setFontSize(8);
+        const mapContext = `${heatmapSelection.label || t('world')} · ${t('purchasesWithLocation', {
+          count: reportMapData.locations.length,
+        })}`;
+        const mapContextLines = pdf.splitTextToSize(mapContext, mapWidth);
+        pdf.text(mapContextLines, margin, y);
+        y += mapContextLines.length * 4 + 2;
+        pdf.setFillColor(20, 128, 74);
+        pdf.circle(margin + 1, y - 0.8, 0.8, 'F');
+        pdf.text(t('revenue'), margin + 4, y);
+        const expenseLegendX = margin + 4 + pdf.getTextWidth(t('revenue')) + 8;
+        pdf.setFillColor(196, 105, 25);
+        pdf.circle(expenseLegendX, y - 0.8, 0.8, 'F');
+        pdf.text(t('expenses'), expenseLegendX + 3, y);
+        y += 4;
+
+        const mapX = margin;
+        const mapY = y;
+        pdf.setFillColor(255, 255, 255);
+        pdf.setDrawColor(220, 227, 231);
+        pdf.rect(mapX, mapY, mapWidth, mapHeight, 'FD');
+        const projectMapPoint = (longitude: number, latitude: number) => ({
+          x: mapX + ((longitude - reportMapData.bounds.minLongitude)
+            / (reportMapData.bounds.maxLongitude - reportMapData.bounds.minLongitude)) * mapWidth,
+          y: mapY + mapHeight - ((latitude - reportMapData.bounds.minLatitude)
+            / (reportMapData.bounds.maxLatitude - reportMapData.bounds.minLatitude)) * mapHeight,
+        });
+        const pdfContinentColors: Record<string, [number, number, number]> = {
+          Africa: [217, 164, 65],
+          Asia: [111, 159, 115],
+          Europe: [109, 145, 189],
+          'North America': [199, 122, 112],
+          Oceania: [154, 130, 181],
+          'South America': [97, 166, 160],
+          Antarctica: [170, 184, 194],
+        };
+        const worldMap = !heatmapSelection.continent && !heatmapSelection.country;
+        reportMapData.features.forEach(feature => {
+          const fill: [number, number, number] = worldMap
+            ? pdfContinentColors[feature.continent || ''] || [213, 221, 226]
+            : [242, 245, 247];
+          const stroke: [number, number, number] = worldMap
+            ? [255, 255, 255]
+            : [169, 183, 192];
+          for (const polygon of getGeometryPolygons(feature.geometry)) {
+            const outerRing = polygon[0];
+            if (!outerRing || outerRing.length < 3) continue;
+            const points = outerRing.map(([longitude, latitude]) =>
+              projectMapPoint(longitude, latitude)
+            );
+            const deltas = points.slice(1).map((point, index) => [
+              point.x - points[index].x,
+              point.y - points[index].y,
+            ]);
+            pdf.setFillColor(...fill);
+            pdf.setDrawColor(...stroke);
+            pdf.setLineWidth(0.15);
+            pdf.lines(deltas, points[0].x, points[0].y, [1, 1], 'FD', true);
+          }
+        });
+        reportMapData.locations.forEach(location => {
+          const point = projectMapPoint(location.longitude, location.latitude);
+          const color: [number, number, number] = location.recordType === 'EXPENSE'
+            ? [196, 105, 25]
+            : [20, 128, 74];
+          pdf.setFillColor(...color);
+          pdf.circle(point.x, point.y, 0.8, 'F');
+        });
+        y += mapHeight + 8;
+
+        pdf.setFontSize(8);
+        if (y + 10 > pageHeight - margin) {
+          pdf.addPage();
+          y = 16;
+        }
+        pdf.text(`${t('reportTransactions')} (${reportRecords.length})`, margin, y);
+        y += 6;
+        drawTableHeader();
+        reportRecords.forEach(record => {
+          const details = [record.itemName, record.category, record.description].filter(Boolean).join(' · ');
+          writeRow([
+            new Date(record.occurredAt).toLocaleDateString(),
+            branchNames.get(record.businessAccount) || businessName,
+            t(record.recordType === 'REVENUE' ? 'revenue' : 'expenses'),
+            details || '-',
+            formatMoney(Number(record.amountKes) || 0),
+            formatMoney(Number(record.feesKes) || 0),
+            record.source,
+          ]);
+        });
+
+        return URL.createObjectURL(pdf.output('blob'));
+      }
+
       const { uri } = await printToFileAsync({ html });
       if (!uri) throw new Error('PDF generation did not return a file URI.');
       return uri;
@@ -1471,13 +2184,14 @@ const BusinessPerformanceScreen = () => {
     action: 'view' | 'download',
     payerBranch: Business,
     recordsForReport: PerformanceRecord[],
+    recordsForTargets: PerformanceRecord[],
     asOf: Date
   ) => {
     const amountChf = action === 'view' ? viewFeeChf : downloadFeeChf;
     let preparedPdfUri: string | null = null;
     if (action === 'download') {
       try {
-        preparedPdfUri = await createPerformanceReportPdf(recordsForReport, asOf);
+        preparedPdfUri = await createPerformanceReportPdf(recordsForReport, recordsForTargets, asOf);
       } catch {
         Alert.alert(t('reportExportFailed'), t('tryAgain'));
         return;
@@ -1488,56 +2202,64 @@ const BusinessPerformanceScreen = () => {
       amount = formatReportFee(amountChf);
     } catch (error) {
       console.error('Unable to convert business performance report fee:', error);
+      if (Platform.OS === 'web' && preparedPdfUri) discardPdfDownload(preparedPdfUri);
       Alert.alert(t('reportFeeCurrencyUnavailable'));
       return;
     }
     const businessName = payerBranch.busName || payerBranch.BusKntct;
-    Alert.alert(
+    const confirmed = await requestReportConfirmation(
       t(action === 'view' ? 'reportViewFeeTitle' : 'reportDownloadFeeTitle'),
       t(action === 'view' ? 'reportViewFeeConfirmation' : 'reportDownloadFeeConfirmation', {
         amount,
         business: businessName,
-      }),
-      [
-        { text: t('cancel'), style: 'cancel' },
-        {
-          text: t('proceedToReport'),
-          onPress: () => {
-            void (async () => {
-              setReportFeeProcessing(true);
-              let feeCharged = false;
-              try {
-                const charged = await chargeReportFee(amountChf, payerBranch, action);
-                if (!charged) return;
-                feeCharged = true;
-                if (action === 'view') {
-                  setAuthorizedReportKey(reportSelectionKey);
-                } else if (preparedPdfUri) {
-                  await shareFile(preparedPdfUri, t('downloadReport'));
-                }
-              } catch (error) {
-                console.error('Failed to process business performance report fee:', error);
-                if (error instanceof Error && error.message === 'REPORT_FEE_REFUND_FAILED') {
-                  Alert.alert(t('reportChargeFailed'), t('reportRefundFailed'));
-                } else if (feeCharged && action === 'download') {
-                  Alert.alert(t('reportExportFailed'), t('reportShareFailedAfterCharge'));
-                } else if (error instanceof Error && error.message === 'REPORT_INSUFFICIENT_FUNDS') {
-                  Alert.alert(t('reportChargeFailed'), t('reportInsufficientFunds'));
-                } else if (error instanceof Error && error.message === 'REPORT_FEES_NOT_CONFIGURED') {
-                  Alert.alert(t('reportFeesNotConfigured'));
-                } else if (error instanceof Error && error.message === 'REPORT_FEES_CHANGED') {
-                  Alert.alert(t('reportFeeChanged'));
-                } else {
-                  Alert.alert(t('reportChargeFailed'), t('tryAgain'));
-                }
-              } finally {
-                setReportFeeProcessing(false);
-              }
-            })();
-          },
-        },
-      ]
+      })
     );
+    if (!confirmed) {
+      if (Platform.OS === 'web' && preparedPdfUri) discardPdfDownload(preparedPdfUri);
+      return;
+    }
+
+    setReportFeeProcessing(true);
+    let feeCharged = false;
+    let downloadStarted = false;
+    try {
+      const charged = await chargeReportFee(amountChf, payerBranch, action);
+      if (!charged) return;
+      feeCharged = true;
+      if (action === 'view') {
+        setAuthorizedReportKey(reportSelectionKey);
+      } else if (preparedPdfUri) {
+        if (Platform.OS === 'web') {
+          const businessName = selectedOrganization?.name || selectedBusiness?.busName || t('selectBusiness');
+          const safeBusinessName = businessName.trim().replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '');
+          const fileName = `NiSenti-Business-Performance-${safeBusinessName}-${fromDate.toISOString().slice(0, 10)}-to-${toDate.toISOString().slice(0, 10)}.pdf`;
+          downloadPdf(preparedPdfUri, fileName);
+          downloadStarted = true;
+        } else {
+          await shareFile(preparedPdfUri, t('downloadReport'));
+        }
+      }
+    } catch (error) {
+      console.error('Failed to process business performance report fee:', error);
+      if (error instanceof Error && error.message === 'REPORT_FEE_REFUND_FAILED') {
+        Alert.alert(t('reportChargeFailed'), t('reportRefundFailed'));
+      } else if (feeCharged && action === 'download') {
+        Alert.alert(t('reportExportFailed'), t('reportShareFailedAfterCharge'));
+      } else if (error instanceof Error && error.message === 'REPORT_INSUFFICIENT_FUNDS') {
+        Alert.alert(t('reportChargeFailed'), t('reportInsufficientFunds'));
+      } else if (error instanceof Error && error.message === 'REPORT_FEES_NOT_CONFIGURED') {
+        Alert.alert(t('reportFeesNotConfigured'));
+      } else if (error instanceof Error && error.message === 'REPORT_FEES_CHANGED') {
+        Alert.alert(t('reportFeeChanged'));
+      } else {
+        Alert.alert(t('reportChargeFailed'), t('tryAgain'));
+      }
+    } finally {
+      if (Platform.OS === 'web' && preparedPdfUri && !downloadStarted) {
+        discardPdfDownload(preparedPdfUri);
+      }
+      setReportFeeProcessing(false);
+    }
   };
 
   const startReportAction = async (action: 'view' | 'download', selectedPayer?: Business) => {
@@ -1567,7 +2289,7 @@ const BusinessPerformanceScreen = () => {
       );
       setRecords(refreshedRecords);
       setReportAsOf(asOf);
-      await confirmReportAction(action, payerBranch, recordsForReport, asOf);
+      await confirmReportAction(action, payerBranch, recordsForReport, refreshedRecords, asOf);
     } catch (error) {
       console.error('Failed to refresh performance data for the current report:', error);
       setRecordsLoadFailed(true);
@@ -1859,7 +2581,35 @@ const BusinessPerformanceScreen = () => {
 
   return (
     <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 36, backgroundColor: '#fff' }}>
-      <Text style={{ fontSize: 23, fontWeight: '800', color: '#243a4a' }}>{t('businessPerformance')}</Text>
+      <TouchableOpacity
+        accessibilityRole="button"
+        accessibilityLabel="Open intelliSoko"
+        onPress={() => navigation.navigate('IntelliSoko')}
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 8,
+          marginBottom: 12,
+          paddingVertical: 12,
+          borderRadius: 9,
+          backgroundColor: '#1678b9',
+        }}
+      >
+        <Ionicons name="analytics-outline" size={20} color="#fff" />
+        <Text style={{ color: '#fff', fontSize: 15, fontWeight: '800' }}>Open intelliSoko</Text>
+      </TouchableOpacity>
+
+      <View style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: 12,
+      }}>
+        <Text style={{ flex: 1, fontSize: 23, fontWeight: '800', color: '#243a4a' }}>
+          {t('businessPerformance')}
+        </Text>
+      </View>
       <Text style={{ marginTop: 5, color: '#63727d' }}>
         {t('performanceSummary')}
       </Text>
@@ -1981,7 +2731,7 @@ const BusinessPerformanceScreen = () => {
         {dateButton('FROM', fromDate, 'from')}
         {dateButton('TO', toDate, 'to')}
       </View>
-      {datePickerTarget && (
+      {datePickerTarget && Platform.OS !== 'web' && (
         <DateTimePicker
           value={datePickerTarget === 'from' ? fromDate : toDate}
           mode="date"
@@ -1997,6 +2747,21 @@ const BusinessPerformanceScreen = () => {
           }}
         />
       )}
+      <CalendarPicker
+        visible={Platform.OS === 'web' && Boolean(datePickerTarget)}
+        date={datePickerTarget === 'to' ? toDate : fromDate}
+        maximumDate={new Date()}
+        cancelLabel={t('cancel')}
+        applyLabel={t('selectDate')}
+        onClose={() => setDatePickerTarget(null)}
+        onSelect={date => {
+          setAuthorizedReportKey('');
+          setReportAsOf(new Date());
+          if (datePickerTarget === 'from') setFromDate(startOfDay(date));
+          else if (datePickerTarget === 'to') setToDate(startOfDay(date));
+          setDatePickerTarget(null);
+        }}
+      />
       {fromDate > toDate && (
         <Text style={{ color: '#b42318', marginTop: 8 }}>{t('dateOrderError')}</Text>
       )}
@@ -2135,6 +2900,7 @@ const BusinessPerformanceScreen = () => {
               toDate={toDate}
               email={signedInEmail}
               formatMoney={formatMoney}
+              onTargetsChange={handleReportTargetsChange}
             />
           )}
           {selectedOrganization && (
@@ -2146,10 +2912,16 @@ const BusinessPerformanceScreen = () => {
               toDate={toDate}
               email={signedInEmail}
               formatMoney={formatMoney}
+              onTargetsChange={handleReportTargetsChange}
             />
           )}
 
-          {businessRecords.length > 0 && <BusinessHeatmap locations={heatmapLocations} />}
+          {businessRecords.length > 0 && (
+            <BusinessHeatmap
+              locations={heatmapLocations}
+              onRegionChange={setHeatmapSelection}
+            />
+          )}
         </>
       )}
 
@@ -2366,7 +3138,7 @@ const BusinessPerformanceScreen = () => {
             >
               <Text>{t('transactionDate', { date: entryDate.toLocaleDateString() })}</Text>
             </TouchableOpacity>
-            {showEntryDatePicker && (
+            {showEntryDatePicker && Platform.OS !== 'web' && (
               <DateTimePicker
                 value={entryDate}
                 mode="date"
@@ -2377,6 +3149,18 @@ const BusinessPerformanceScreen = () => {
                 }}
               />
             )}
+            <CalendarPicker
+              visible={Platform.OS === 'web' && showEntryDatePicker}
+              date={entryDate}
+              maximumDate={new Date()}
+              cancelLabel={t('cancel')}
+              applyLabel={t('selectDate')}
+              onClose={() => setShowEntryDatePicker(false)}
+              onSelect={date => {
+                setEntryDate(date);
+                setShowEntryDatePicker(false);
+              }}
+            />
             <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
               <TouchableOpacity onPress={resetEntry} style={{ flex: 1, padding: 12, alignItems: 'center' }}>
                 <Text>{t('cancel')}</Text>
@@ -2390,6 +3174,40 @@ const BusinessPerformanceScreen = () => {
               </TouchableOpacity>
             </View>
           </ScrollView>
+        </View>
+      </Modal>
+
+      <Modal
+        visible={Boolean(reportConfirmation)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => resolveReportConfirmation(false)}
+      >
+        <View style={{ flex: 1, justifyContent: 'center', backgroundColor: 'rgba(16, 36, 44, 0.48)', padding: 20 }}>
+          <View style={{ width: '100%', maxWidth: 440, alignSelf: 'center', padding: 24, borderRadius: 16, backgroundColor: '#fff' }}>
+            <Text style={{ color: '#193b40', fontSize: 20, fontWeight: '800' }}>
+              {reportConfirmation?.title}
+            </Text>
+            <Text style={{ color: '#53666c', lineHeight: 22, marginTop: 12 }}>
+              {reportConfirmation?.message}
+            </Text>
+            <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10, marginTop: 24 }}>
+              <TouchableOpacity
+                accessibilityRole="button"
+                onPress={() => resolveReportConfirmation(false)}
+                style={{ paddingVertical: 11, paddingHorizontal: 16, borderRadius: 8, backgroundColor: '#edf2f3' }}
+              >
+                <Text style={{ color: '#344955', fontWeight: '700' }}>{t('cancel')}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                accessibilityRole="button"
+                onPress={() => resolveReportConfirmation(true)}
+                style={{ paddingVertical: 11, paddingHorizontal: 16, borderRadius: 8, backgroundColor: '#147c83' }}
+              >
+                <Text style={{ color: '#fff', fontWeight: '800' }}>{t('proceedToReport')}</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
         </View>
       </Modal>
     </ScrollView>

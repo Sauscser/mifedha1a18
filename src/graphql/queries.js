@@ -4997,6 +4997,548 @@ export const listBusinessPerformanceRecords = /* GraphQL */ `
     }
   }
 `;
+export const getIntelliSokoSession = /* GraphQL */ `
+  query GetIntelliSokoSession($id: ID!) {
+    getIntelliSokoSession(id: $id) {
+      id
+      ownerSub
+      businessAccount
+      organizationId
+      businessName
+      name
+      periodStart
+      periodEnd
+      goal
+      status
+      sharedCostAllocationMethod
+      sharedCost
+      targetProfit
+      maximumLoss
+      maximumWaste
+      createdAt
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const listIntelliSokoSessions = /* GraphQL */ `
+  query ListIntelliSokoSessions(
+    $filter: ModelIntelliSokoSessionFilterInput
+    $limit: Int
+    $nextToken: String
+  ) {
+    listIntelliSokoSessions(
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+    ) {
+      items {
+        id
+        ownerSub
+        businessAccount
+        organizationId
+        businessName
+        name
+        periodStart
+        periodEnd
+        goal
+        status
+        sharedCostAllocationMethod
+        sharedCost
+        targetProfit
+        maximumLoss
+        maximumWaste
+        createdAt
+        updatedAt
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const getIntelliSokoBatch = /* GraphQL */ `
+  query GetIntelliSokoBatch($id: ID!) {
+    getIntelliSokoBatch(id: $id) {
+      id
+      ownerSub
+      sessionId
+      adId
+      businessAccount
+      name
+      category
+      itemCode
+      quantityAcquired
+      quantitySold
+      quantityRemaining
+      quantityDamaged
+      quantityWasted
+      unitCost
+      transportCost
+      marketFees
+      otherDirectCost
+      minimumPrice
+      currentPrice
+      targetPrice
+      currency
+      marketLatitude
+      marketLongitude
+      saleDeadline
+      status
+      createdAt
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const listIntelliSokoBatches = /* GraphQL */ `
+  query ListIntelliSokoBatches(
+    $filter: ModelIntelliSokoBatchFilterInput
+    $limit: Int
+    $nextToken: String
+  ) {
+    listIntelliSokoBatches(
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+    ) {
+      items {
+        id
+        ownerSub
+        sessionId
+        adId
+        businessAccount
+        name
+        category
+        itemCode
+        quantityAcquired
+        quantitySold
+        quantityRemaining
+        quantityDamaged
+        quantityWasted
+        unitCost
+        transportCost
+        marketFees
+        otherDirectCost
+        minimumPrice
+        currentPrice
+        targetPrice
+        currency
+        marketLatitude
+        marketLongitude
+        saleDeadline
+        status
+        createdAt
+        updatedAt
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const getIntelliSokoSaleEvent = /* GraphQL */ `
+  query GetIntelliSokoSaleEvent($id: ID!) {
+    getIntelliSokoSaleEvent(id: $id) {
+      id
+      ownerSub
+      sessionId
+      batchId
+      adId
+      businessAccount
+      itemName
+      quantity
+      unitPrice
+      grossAmount
+      feesAndDiscounts
+      netAmount
+      currency
+      source
+      sourceReference
+      paymentMethod
+      paymentStatus
+      occurredAt
+      recordedAt
+      latitude
+      longitude
+      matchingStatus
+      matchingConfidence
+      reconciliationStatus
+      idempotencyKey
+      createdAt
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const listIntelliSokoSaleEvents = /* GraphQL */ `
+  query ListIntelliSokoSaleEvents(
+    $filter: ModelIntelliSokoSaleEventFilterInput
+    $limit: Int
+    $nextToken: String
+  ) {
+    listIntelliSokoSaleEvents(
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+    ) {
+      items {
+        id
+        ownerSub
+        sessionId
+        batchId
+        adId
+        businessAccount
+        itemName
+        quantity
+        unitPrice
+        grossAmount
+        feesAndDiscounts
+        netAmount
+        currency
+        source
+        sourceReference
+        paymentMethod
+        paymentStatus
+        occurredAt
+        recordedAt
+        latitude
+        longitude
+        matchingStatus
+        matchingConfidence
+        reconciliationStatus
+        idempotencyKey
+        createdAt
+        updatedAt
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const getIntelliSokoRecommendation = /* GraphQL */ `
+  query GetIntelliSokoRecommendation($id: ID!) {
+    getIntelliSokoRecommendation(id: $id) {
+      id
+      ownerSub
+      sessionId
+      batchId
+      adId
+      businessAccount
+      goal
+      recommendationType
+      currentPrice
+      recommendedPrice
+      applyAt
+      expiresAt
+      expectedUnitsSold
+      expectedUnitsRemaining
+      expectedRevenue
+      expectedProfit
+      worstCaseProfit
+      expectedWaste
+      sellThroughProbability
+      confidenceScore
+      reasonCodes
+      explanation
+      assumptions
+      modelVersion
+      decision
+      approvedPrice
+      approvedAt
+      appliedAt
+      previousPrice
+      createdAt
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const listIntelliSokoRecommendations = /* GraphQL */ `
+  query ListIntelliSokoRecommendations(
+    $filter: ModelIntelliSokoRecommendationFilterInput
+    $limit: Int
+    $nextToken: String
+  ) {
+    listIntelliSokoRecommendations(
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+    ) {
+      items {
+        id
+        ownerSub
+        sessionId
+        batchId
+        adId
+        businessAccount
+        goal
+        recommendationType
+        currentPrice
+        recommendedPrice
+        applyAt
+        expiresAt
+        expectedUnitsSold
+        expectedUnitsRemaining
+        expectedRevenue
+        expectedProfit
+        worstCaseProfit
+        expectedWaste
+        sellThroughProbability
+        confidenceScore
+        reasonCodes
+        explanation
+        assumptions
+        modelVersion
+        decision
+        approvedPrice
+        approvedAt
+        appliedAt
+        previousPrice
+        createdAt
+        updatedAt
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const getIntelliSokoScenarioRun = /* GraphQL */ `
+  query GetIntelliSokoScenarioRun($id: ID!) {
+    getIntelliSokoScenarioRun(id: $id) {
+      id
+      ownerSub
+      sessionId
+      batchId
+      portfolioScope
+      scenarioName
+      scenarioInput
+      baselineOutcome
+      proposedOutcome
+      medianOutcome
+      minimumOutcome
+      maximumOutcome
+      confidenceScore
+      assumptions
+      missingEvidence
+      reasonCodes
+      plainLanguageSummary
+      modelVersion
+      saved
+      charged
+      createdAt
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const listIntelliSokoScenarioRuns = /* GraphQL */ `
+  query ListIntelliSokoScenarioRuns(
+    $filter: ModelIntelliSokoScenarioRunFilterInput
+    $limit: Int
+    $nextToken: String
+  ) {
+    listIntelliSokoScenarioRuns(
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+    ) {
+      items {
+        id
+        ownerSub
+        sessionId
+        batchId
+        portfolioScope
+        scenarioName
+        scenarioInput
+        baselineOutcome
+        proposedOutcome
+        medianOutcome
+        minimumOutcome
+        maximumOutcome
+        confidenceScore
+        assumptions
+        missingEvidence
+        reasonCodes
+        plainLanguageSummary
+        modelVersion
+        saved
+        charged
+        createdAt
+        updatedAt
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const getIntelliSokoBatchOutcome = /* GraphQL */ `
+  query GetIntelliSokoBatchOutcome($id: ID!) {
+    getIntelliSokoBatchOutcome(id: $id) {
+      id
+      ownerSub
+      sessionId
+      batchId
+      actualQuantitySold
+      actualQuantityRemaining
+      actualQuantityWasted
+      actualRevenue
+      actualCost
+      actualProfitOrLoss
+      selectedRecommendationId
+      forecastVariance
+      sellerFeedback
+      closedAt
+      createdAt
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const listIntelliSokoBatchOutcomes = /* GraphQL */ `
+  query ListIntelliSokoBatchOutcomes(
+    $filter: ModelIntelliSokoBatchOutcomeFilterInput
+    $limit: Int
+    $nextToken: String
+  ) {
+    listIntelliSokoBatchOutcomes(
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+    ) {
+      items {
+        id
+        ownerSub
+        sessionId
+        batchId
+        actualQuantitySold
+        actualQuantityRemaining
+        actualQuantityWasted
+        actualRevenue
+        actualCost
+        actualProfitOrLoss
+        selectedRecommendationId
+        forecastVariance
+        sellerFeedback
+        closedAt
+        createdAt
+        updatedAt
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const getIntelliSokoSellerMemory = /* GraphQL */ `
+  query GetIntelliSokoSellerMemory($id: ID!) {
+    getIntelliSokoSellerMemory(id: $id) {
+      id
+      ownerSub
+      businessId
+      memoryType
+      subjectType
+      subjectId
+      key
+      value
+      confidenceScore
+      sourceType
+      sourceId
+      effectiveFrom
+      effectiveUntil
+      confirmedBySeller
+      createdAt
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const listIntelliSokoSellerMemories = /* GraphQL */ `
+  query ListIntelliSokoSellerMemories(
+    $filter: ModelIntelliSokoSellerMemoryFilterInput
+    $limit: Int
+    $nextToken: String
+  ) {
+    listIntelliSokoSellerMemories(
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+    ) {
+      items {
+        id
+        ownerSub
+        businessId
+        memoryType
+        subjectType
+        subjectId
+        key
+        value
+        confidenceScore
+        sourceType
+        sourceId
+        effectiveFrom
+        effectiveUntil
+        confirmedBySeller
+        createdAt
+        updatedAt
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const getIntelliSokoOfflineQueue = /* GraphQL */ `
+  query GetIntelliSokoOfflineQueue($id: ID!) {
+    getIntelliSokoOfflineQueue(id: $id) {
+      id
+      ownerSub
+      businessAccount
+      action
+      payload
+      idempotencyKey
+      status
+      attempts
+      lastError
+      createdAt
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const listIntelliSokoOfflineQueues = /* GraphQL */ `
+  query ListIntelliSokoOfflineQueues(
+    $filter: ModelIntelliSokoOfflineQueueFilterInput
+    $limit: Int
+    $nextToken: String
+  ) {
+    listIntelliSokoOfflineQueues(
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+    ) {
+      items {
+        id
+        ownerSub
+        businessAccount
+        action
+        payload
+        idempotencyKey
+        status
+        attempts
+        lastError
+        createdAt
+        updatedAt
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
 export const getBusinessPerformanceTarget = /* GraphQL */ `
   query GetBusinessPerformanceTarget($id: ID!) {
     getBusinessPerformanceTarget(id: $id) {
@@ -9596,6 +10138,426 @@ export const businessPerformanceRecordsByOwnerAndTime = /* GraphQL */ `
         latitude
         longitude
         description
+        createdAt
+        updatedAt
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const intelliSokoSessionsByOwner = /* GraphQL */ `
+  query IntelliSokoSessionsByOwner(
+    $ownerSub: String!
+    $updatedAt: ModelStringKeyConditionInput
+    $sortDirection: ModelSortDirection
+    $filter: ModelIntelliSokoSessionFilterInput
+    $limit: Int
+    $nextToken: String
+  ) {
+    intelliSokoSessionsByOwner(
+      ownerSub: $ownerSub
+      updatedAt: $updatedAt
+      sortDirection: $sortDirection
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+    ) {
+      items {
+        id
+        ownerSub
+        businessAccount
+        organizationId
+        businessName
+        name
+        periodStart
+        periodEnd
+        goal
+        status
+        sharedCostAllocationMethod
+        sharedCost
+        targetProfit
+        maximumLoss
+        maximumWaste
+        createdAt
+        updatedAt
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const intelliSokoSessionsByBusiness = /* GraphQL */ `
+  query IntelliSokoSessionsByBusiness(
+    $businessAccount: String!
+    $updatedAt: ModelStringKeyConditionInput
+    $sortDirection: ModelSortDirection
+    $filter: ModelIntelliSokoSessionFilterInput
+    $limit: Int
+    $nextToken: String
+  ) {
+    intelliSokoSessionsByBusiness(
+      businessAccount: $businessAccount
+      updatedAt: $updatedAt
+      sortDirection: $sortDirection
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+    ) {
+      items {
+        id
+        ownerSub
+        businessAccount
+        organizationId
+        businessName
+        name
+        periodStart
+        periodEnd
+        goal
+        status
+        sharedCostAllocationMethod
+        sharedCost
+        targetProfit
+        maximumLoss
+        maximumWaste
+        createdAt
+        updatedAt
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const intelliSokoBatchesBySession = /* GraphQL */ `
+  query IntelliSokoBatchesBySession(
+    $sessionId: ID!
+    $updatedAt: ModelStringKeyConditionInput
+    $sortDirection: ModelSortDirection
+    $filter: ModelIntelliSokoBatchFilterInput
+    $limit: Int
+    $nextToken: String
+  ) {
+    intelliSokoBatchesBySession(
+      sessionId: $sessionId
+      updatedAt: $updatedAt
+      sortDirection: $sortDirection
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+    ) {
+      items {
+        id
+        ownerSub
+        sessionId
+        adId
+        businessAccount
+        name
+        category
+        itemCode
+        quantityAcquired
+        quantitySold
+        quantityRemaining
+        quantityDamaged
+        quantityWasted
+        unitCost
+        transportCost
+        marketFees
+        otherDirectCost
+        minimumPrice
+        currentPrice
+        targetPrice
+        currency
+        marketLatitude
+        marketLongitude
+        saleDeadline
+        status
+        createdAt
+        updatedAt
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const intelliSokoSaleEventsBySession = /* GraphQL */ `
+  query IntelliSokoSaleEventsBySession(
+    $sessionId: ID!
+    $occurredAt: ModelStringKeyConditionInput
+    $sortDirection: ModelSortDirection
+    $filter: ModelIntelliSokoSaleEventFilterInput
+    $limit: Int
+    $nextToken: String
+  ) {
+    intelliSokoSaleEventsBySession(
+      sessionId: $sessionId
+      occurredAt: $occurredAt
+      sortDirection: $sortDirection
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+    ) {
+      items {
+        id
+        ownerSub
+        sessionId
+        batchId
+        adId
+        businessAccount
+        itemName
+        quantity
+        unitPrice
+        grossAmount
+        feesAndDiscounts
+        netAmount
+        currency
+        source
+        sourceReference
+        paymentMethod
+        paymentStatus
+        occurredAt
+        recordedAt
+        latitude
+        longitude
+        matchingStatus
+        matchingConfidence
+        reconciliationStatus
+        idempotencyKey
+        createdAt
+        updatedAt
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const intelliSokoSaleEventsByBatch = /* GraphQL */ `
+  query IntelliSokoSaleEventsByBatch(
+    $batchId: ID!
+    $occurredAt: ModelStringKeyConditionInput
+    $sortDirection: ModelSortDirection
+    $filter: ModelIntelliSokoSaleEventFilterInput
+    $limit: Int
+    $nextToken: String
+  ) {
+    intelliSokoSaleEventsByBatch(
+      batchId: $batchId
+      occurredAt: $occurredAt
+      sortDirection: $sortDirection
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+    ) {
+      items {
+        id
+        ownerSub
+        sessionId
+        batchId
+        adId
+        businessAccount
+        itemName
+        quantity
+        unitPrice
+        grossAmount
+        feesAndDiscounts
+        netAmount
+        currency
+        source
+        sourceReference
+        paymentMethod
+        paymentStatus
+        occurredAt
+        recordedAt
+        latitude
+        longitude
+        matchingStatus
+        matchingConfidence
+        reconciliationStatus
+        idempotencyKey
+        createdAt
+        updatedAt
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const intelliSokoRecommendationsBySession = /* GraphQL */ `
+  query IntelliSokoRecommendationsBySession(
+    $sessionId: ID!
+    $createdAt: ModelStringKeyConditionInput
+    $sortDirection: ModelSortDirection
+    $filter: ModelIntelliSokoRecommendationFilterInput
+    $limit: Int
+    $nextToken: String
+  ) {
+    intelliSokoRecommendationsBySession(
+      sessionId: $sessionId
+      createdAt: $createdAt
+      sortDirection: $sortDirection
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+    ) {
+      items {
+        id
+        ownerSub
+        sessionId
+        batchId
+        adId
+        businessAccount
+        goal
+        recommendationType
+        currentPrice
+        recommendedPrice
+        applyAt
+        expiresAt
+        expectedUnitsSold
+        expectedUnitsRemaining
+        expectedRevenue
+        expectedProfit
+        worstCaseProfit
+        expectedWaste
+        sellThroughProbability
+        confidenceScore
+        reasonCodes
+        explanation
+        assumptions
+        modelVersion
+        decision
+        approvedPrice
+        approvedAt
+        appliedAt
+        previousPrice
+        createdAt
+        updatedAt
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const intelliSokoScenariosBySession = /* GraphQL */ `
+  query IntelliSokoScenariosBySession(
+    $sessionId: ID!
+    $createdAt: ModelStringKeyConditionInput
+    $sortDirection: ModelSortDirection
+    $filter: ModelIntelliSokoScenarioRunFilterInput
+    $limit: Int
+    $nextToken: String
+  ) {
+    intelliSokoScenariosBySession(
+      sessionId: $sessionId
+      createdAt: $createdAt
+      sortDirection: $sortDirection
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+    ) {
+      items {
+        id
+        ownerSub
+        sessionId
+        batchId
+        portfolioScope
+        scenarioName
+        scenarioInput
+        baselineOutcome
+        proposedOutcome
+        medianOutcome
+        minimumOutcome
+        maximumOutcome
+        confidenceScore
+        assumptions
+        missingEvidence
+        reasonCodes
+        plainLanguageSummary
+        modelVersion
+        saved
+        charged
+        createdAt
+        updatedAt
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const intelliSokoOutcomesBySession = /* GraphQL */ `
+  query IntelliSokoOutcomesBySession(
+    $sessionId: ID!
+    $closedAt: ModelStringKeyConditionInput
+    $sortDirection: ModelSortDirection
+    $filter: ModelIntelliSokoBatchOutcomeFilterInput
+    $limit: Int
+    $nextToken: String
+  ) {
+    intelliSokoOutcomesBySession(
+      sessionId: $sessionId
+      closedAt: $closedAt
+      sortDirection: $sortDirection
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+    ) {
+      items {
+        id
+        ownerSub
+        sessionId
+        batchId
+        actualQuantitySold
+        actualQuantityRemaining
+        actualQuantityWasted
+        actualRevenue
+        actualCost
+        actualProfitOrLoss
+        selectedRecommendationId
+        forecastVariance
+        sellerFeedback
+        closedAt
+        createdAt
+        updatedAt
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const intelliSokoOfflineQueueByOwnerAndKey = /* GraphQL */ `
+  query IntelliSokoOfflineQueueByOwnerAndKey(
+    $idempotencyKey: String!
+    $createdAt: ModelStringKeyConditionInput
+    $sortDirection: ModelSortDirection
+    $filter: ModelIntelliSokoOfflineQueueFilterInput
+    $limit: Int
+    $nextToken: String
+  ) {
+    intelliSokoOfflineQueueByOwnerAndKey(
+      idempotencyKey: $idempotencyKey
+      createdAt: $createdAt
+      sortDirection: $sortDirection
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+    ) {
+      items {
+        id
+        ownerSub
+        businessAccount
+        action
+        payload
+        idempotencyKey
+        status
+        attempts
+        lastError
         createdAt
         updatedAt
         __typename

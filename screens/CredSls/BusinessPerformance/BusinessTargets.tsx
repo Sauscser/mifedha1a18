@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, Modal, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, Modal, Platform, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import Svg, { Circle, Line, Polyline, Text as SvgText } from 'react-native-svg';
 import { generateClient } from 'aws-amplify/api';
@@ -13,6 +13,7 @@ import {
   businessPerformanceTargetsByOrganization,
 } from '../../../src/graphql/queries';
 import { useBusinessPerformanceTranslation } from './translation';
+import CalendarPicker from './CalendarPicker';
 
 const client = generateClient();
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -21,7 +22,7 @@ type Method = 'HISTORICAL' | 'FIXED' | 'FORMULA';
 type Metric = 'PROFIT' | 'REVENUE' | 'EXPENSES';
 type Period = 'DAILY' | 'WEEKLY' | 'MONTHLY';
 
-type Target = {
+export type BusinessPerformanceTarget = {
   id: string;
   businessAccount?: string | null;
   organizationId?: string | null;
@@ -38,6 +39,8 @@ type Target = {
   endDate: string;
   createdByEmail: string;
 };
+
+type Target = BusinessPerformanceTarget;
 
 type RecordRow = {
   businessAccount: string;
@@ -60,6 +63,7 @@ type Props = {
   toDate: Date;
   email: string;
   formatMoney: (amount: number) => string;
+  onTargetsChange?: (targets: Target[]) => void;
 };
 
 const startOfDay = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate());
@@ -566,10 +570,22 @@ const TargetSeriesChart = ({
   );
 };
 
-const BusinessTargets = ({ business, organizationId, records, fromDate, toDate, email, formatMoney }: Props) => {
+const BusinessTargets = ({
+  business,
+  organizationId,
+  records,
+  fromDate,
+  toDate,
+  email,
+  formatMoney,
+  onTargetsChange,
+}: Props) => {
   const t = useBusinessPerformanceTranslation();
   const [targets, setTargets] = useState<Target[]>([]);
   const [selectedTargetId, setSelectedTargetId] = useState('');
+  const [deleteCandidate, setDeleteCandidate] = useState<Target | null>(null);
+  const [deletingTarget, setDeletingTarget] = useState(false);
+  const [deleteTargetError, setDeleteTargetError] = useState(false);
   const [visible, setVisible] = useState(false);
   const [saving, setSaving] = useState(false);
   const [editingTargetId, setEditingTargetId] = useState('');
@@ -614,8 +630,9 @@ const BusinessTargets = ({ business, organizationId, records, fromDate, toDate, 
       nextToken = page?.nextToken || null;
     } while (nextToken);
     setTargets(allTargets);
+    onTargetsChange?.(allTargets);
     setSelectedTargetId(current => allTargets.some(target => target.id === current) ? current : allTargets[0]?.id || '');
-  }, [business.BusKntct, organizationId]);
+  }, [business.BusKntct, onTargetsChange, organizationId]);
 
   useEffect(() => {
     loadTargets().catch(error => {
@@ -752,6 +769,10 @@ const BusinessTargets = ({ business, organizationId, records, fromDate, toDate, 
   };
 
   const openNewTarget = () => {
+    if (Platform.OS === 'web') {
+      prepareNewTarget();
+      return;
+    }
     Alert.alert(t('setTarget'), t('targetDateHelp'), [
       { text: t('cancel'), style: 'cancel' },
       { text: t('setTarget'), onPress: prepareNewTarget },
@@ -786,28 +807,81 @@ const BusinessTargets = ({ business, organizationId, records, fromDate, toDate, 
   const baselineStartMaximum = baselineEnd && baselineEnd < baselineLatestDate
     ? baselineEnd
     : baselineLatestDate;
+  const selectedPickerDate = datePickerTarget === 'start' ? parseDateInput(startDate)
+    : datePickerTarget === 'end' ? parseDateInput(endDate)
+      : datePickerTarget === 'baselineStart' ? parseDateInput(baselineStartDate)
+        : parseDateInput(baselineEndDate);
+  const pickerMinimumDate = datePickerTarget === 'end'
+    ? parseDateInput(startDate)
+    : datePickerTarget === 'baselineEnd'
+      ? parseDateInput(baselineStartDate)
+      : undefined;
+  const pickerMaximumDate = datePickerTarget === 'start'
+    ? parseDateInput(endDate)
+    : datePickerTarget === 'baselineStart'
+      ? baselineStartMaximum
+      : datePickerTarget === 'baselineEnd'
+        ? baselineLatestDate
+        : undefined;
+  const applyTargetDate = (selectedDate: Date) => {
+    if (datePickerTarget === 'start') {
+      setStartDate(localDateString(selectedDate));
+      const previousDay = new Date(startOfDay(selectedDate).getTime() - DAY_MS);
+      const latestBaselineDate = previousDay < today ? previousDay : today;
+      const currentBaselineEnd = parseDateInput(baselineEndDate);
+      const nextBaselineEnd = currentBaselineEnd && currentBaselineEnd <= latestBaselineDate
+        ? currentBaselineEnd
+        : latestBaselineDate;
+      const currentBaselineStart = parseDateInput(baselineStartDate);
+      if (currentBaselineEnd !== nextBaselineEnd) {
+        setBaselineEndDate(localDateString(nextBaselineEnd));
+      }
+      if (!currentBaselineStart || currentBaselineStart > nextBaselineEnd) {
+        setBaselineStartDate(localDateString(nextBaselineEnd));
+      }
+    } else if (datePickerTarget === 'end') {
+      setEndDate(localDateString(selectedDate));
+    } else if (datePickerTarget === 'baselineStart') {
+      setBaselineStartDate(localDateString(selectedDate));
+    } else {
+      setBaselineEndDate(localDateString(selectedDate));
+    }
+    setDatePickerTarget(null);
+  };
 
   const removeSelectedTarget = () => {
     if (!selectedTarget) return;
-    Alert.alert(t('deleteTargetConfirm'), `${t('targetName')}: ${selectedTarget.name}`, [
-      { text: t('cancel'), style: 'cancel' },
-      {
-        text: t('deleteTarget'),
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await client.graphql({
-              query: deleteBusinessPerformanceTarget,
-              variables: { input: { id: selectedTarget.id } },
-            });
-            await loadTargets();
-          } catch (error) {
-            console.error('Failed to delete business performance target:', error);
-            Alert.alert(t('deleteTargetFailed'), t('tryAgain'));
-          }
-        },
-      },
-    ]);
+    setDeleteTargetError(false);
+    setDeleteCandidate(selectedTarget);
+  };
+
+  const confirmDeleteTarget = async () => {
+    if (!deleteCandidate || deletingTarget) return;
+    setDeletingTarget(true);
+    setDeleteTargetError(false);
+    try {
+      const result: any = await client.graphql({
+        query: deleteBusinessPerformanceTarget,
+        variables: { input: { id: deleteCandidate.id } },
+      });
+      if (result?.errors?.length || result?.data?.deleteBusinessPerformanceTarget?.id !== deleteCandidate.id) {
+        throw new Error(
+          result?.errors?.map((error: { message?: string }) => error.message).filter(Boolean).join('; ')
+          || 'The backend did not confirm the target deletion.'
+        );
+      }
+
+      const remainingTargets = targets.filter(target => target.id !== deleteCandidate.id);
+      setTargets(remainingTargets);
+      onTargetsChange?.(remainingTargets);
+      setSelectedTargetId(remainingTargets[0]?.id || '');
+      setDeleteCandidate(null);
+    } catch (error) {
+      console.error('Failed to delete business performance target:', error);
+      setDeleteTargetError(true);
+    } finally {
+      setDeletingTarget(false);
+    }
   };
 
   const toggleOption = <T extends string,>(
@@ -1001,58 +1075,29 @@ const BusinessTargets = ({ business, organizationId, records, fromDate, toDate, 
             {dateButton(t('targetStartDate'), startDate, 'start')}
             <Text style={fieldLabel}>{t('targetEnds')}</Text>
             {dateButton(t('targetEndDate'), endDate, 'end')}
-            {datePickerTarget && (
+            {datePickerTarget && Platform.OS !== 'web' && (
               <DateTimePicker
-                value={parseDateInput(
-                  datePickerTarget === 'start' ? startDate
-                    : datePickerTarget === 'end' ? endDate
-                      : datePickerTarget === 'baselineStart' ? baselineStartDate
-                        : baselineEndDate
-                ) || new Date()}
+                value={selectedPickerDate || new Date()}
                 mode="date"
                 display="default"
-                minimumDate={
-                  datePickerTarget === 'end'
-                    ? parseDateInput(startDate) || undefined
-                    : datePickerTarget === 'baselineEnd'
-                      ? parseDateInput(baselineStartDate) || undefined
-                      : undefined
-                }
-                maximumDate={
-                  datePickerTarget === 'start'
-                    ? parseDateInput(endDate) || undefined
-                    : datePickerTarget === 'baselineStart'
-                      ? baselineStartMaximum
-                      : datePickerTarget === 'baselineEnd'
-                        ? baselineLatestDate
-                        : undefined
-                }
+                minimumDate={pickerMinimumDate}
+                maximumDate={pickerMaximumDate}
                 onChange={(_, selectedDate) => {
-                  if (selectedDate) {
-                    if (datePickerTarget === 'start') {
-                      setStartDate(localDateString(selectedDate));
-                      const previousDay = new Date(startOfDay(selectedDate).getTime() - DAY_MS);
-                      const latestBaselineDate = previousDay < today ? previousDay : today;
-                      const currentBaselineEnd = parseDateInput(baselineEndDate);
-                      const nextBaselineEnd = currentBaselineEnd && currentBaselineEnd <= latestBaselineDate
-                        ? currentBaselineEnd
-                        : latestBaselineDate;
-                      const currentBaselineStart = parseDateInput(baselineStartDate);
-                      if (currentBaselineEnd !== nextBaselineEnd) {
-                        setBaselineEndDate(localDateString(nextBaselineEnd));
-                      }
-                      if (!currentBaselineStart || currentBaselineStart > nextBaselineEnd) {
-                        setBaselineStartDate(localDateString(nextBaselineEnd));
-                      }
-                    }
-                    else if (datePickerTarget === 'end') setEndDate(localDateString(selectedDate));
-                    else if (datePickerTarget === 'baselineStart') setBaselineStartDate(localDateString(selectedDate));
-                    else setBaselineEndDate(localDateString(selectedDate));
-                  }
+                  if (selectedDate) applyTargetDate(selectedDate);
                   setDatePickerTarget(null);
                 }}
               />
             )}
+            <CalendarPicker
+              visible={Platform.OS === 'web' && Boolean(datePickerTarget)}
+              date={selectedPickerDate || new Date()}
+              minimumDate={pickerMinimumDate}
+              maximumDate={pickerMaximumDate}
+              cancelLabel={t('cancel')}
+              applyLabel={t('selectDate')}
+              onClose={() => setDatePickerTarget(null)}
+              onSelect={applyTargetDate}
+            />
 
             <View style={{ flexDirection: 'row', marginTop: 18 }}>
               <TouchableOpacity
@@ -1073,6 +1118,71 @@ const BusinessTargets = ({ business, organizationId, records, fromDate, toDate, 
               </TouchableOpacity>
             </View>
           </ScrollView>
+        </View>
+      </Modal>
+
+      <Modal
+        visible={deleteCandidate !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => {
+          if (!deletingTarget) setDeleteCandidate(null);
+        }}
+      >
+        <View style={{
+          flex: 1,
+          justifyContent: 'center',
+          backgroundColor: 'rgba(0,0,0,0.45)',
+          padding: 20,
+        }}>
+          <View style={{
+            width: '100%',
+            maxWidth: 420,
+            alignSelf: 'center',
+            borderRadius: 14,
+            padding: 20,
+            backgroundColor: '#fff',
+          }}>
+            <Text style={{ color: '#243a4a', fontWeight: '800', fontSize: 18 }}>
+              {t('deleteTargetConfirm')}
+            </Text>
+            <Text style={{ color: '#63727d', marginTop: 8 }}>
+              {t('targetName')}: {deleteCandidate?.name}
+            </Text>
+            {deleteTargetError && (
+              <Text accessibilityRole="alert" style={{ color: '#b42318', marginTop: 10 }}>
+                {t('deleteTargetFailed')}. {t('tryAgain')}
+              </Text>
+            )}
+            <View style={{ flexDirection: 'row', justifyContent: 'flex-end', marginTop: 20 }}>
+              <TouchableOpacity
+                accessibilityRole="button"
+                disabled={deletingTarget}
+                onPress={() => setDeleteCandidate(null)}
+                style={{ paddingVertical: 10, paddingHorizontal: 14, marginRight: 8 }}
+              >
+                <Text style={{ color: '#344955', fontWeight: '700' }}>{t('cancel')}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                accessibilityRole="button"
+                disabled={deletingTarget}
+                onPress={confirmDeleteTarget}
+                style={{
+                  minWidth: 96,
+                  flexDirection: 'row',
+                  justifyContent: 'center',
+                  alignItems: 'center',
+                  paddingVertical: 10,
+                  paddingHorizontal: 14,
+                  borderRadius: 8,
+                  backgroundColor: deletingTarget ? '#9a5960' : '#b42318',
+                }}
+              >
+                {deletingTarget && <ActivityIndicator size="small" color="#fff" style={{ marginRight: 7 }} />}
+                <Text style={{ color: '#fff', fontWeight: '700' }}>{t('deleteTarget')}</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
         </View>
       </Modal>
     </View>

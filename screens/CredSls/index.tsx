@@ -170,6 +170,9 @@ const MyLoanAccount = () => {
   const OpenCascadePayments = () => {
     safeNavigateFrom(navigation, 'CascadePaymentsScreen');
   };
+  const OpenIntelliSoko = () => {
+    safeNavigateFrom(navigation, 'IntelliSoko');
+  };
   const OpenBusinessPerformance = () => {
     safeNavigateFrom(navigation, 'BusinessPerformance');
   };
@@ -188,6 +191,12 @@ const MyLoanAccount = () => {
         y: 1
       }} style={styles.clientsPressableGradient}>
           
+            <Section title="intelliSoko" options={[{
+              label: 'openIntelliSoko',
+              onPress: OpenIntelliSoko,
+              style: styles.viewForClientsPressables
+            }]} />
+
             <Section title="businessPerformance" options={[{
               label: 'viewMyBusinessPerformance',
               onPress: OpenBusinessPerformance,

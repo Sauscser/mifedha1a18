@@ -160,14 +160,14 @@
           "projectId": "mifedha-bd808",
           "secretsPathAmplifyAppId": "duggqbbklrwc0",
           "deploymentBucketName": "amplify-mifedha1a-nisenti-2f02d-deployment",
-          "s3Key": "amplify-builds/mifedhaSendNotification-496158737369494c4468-build.zip"
+          "s3Key": "amplify-builds/mifedhaSendNotification-58364b7a364968564a33-build.zip"
         },
         "mifedhaJuuFullPayment": {
           "juuProductId": "5a86c3e0-08d0-4fee-a4a4-655484ece5a5",
           "juuGroupProductId": "4670ed4a-88ee-48ef-a045-421dbec0770d",
           "secretsPathAmplifyAppId": "duggqbbklrwc0",
           "deploymentBucketName": "amplify-mifedha1a-nisenti-2f02d-deployment",
-          "s3Key": "amplify-builds/mifedhaJuuFullPayment-6c6b50393167364c692f-build.zip"
+          "s3Key": "amplify-builds/mifedhaJuuFullPayment-7a6a4f455739384c5a79-build.zip"
         },
         "mifedha1a": {},
         "mifedha1a2418a4fd": {}

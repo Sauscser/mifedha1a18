@@ -14,6 +14,13 @@ export type HeatmapFeature = {
 
 export type CountedHeatmapFeature = HeatmapFeature & { count: number };
 export type HeatmapCluster = HeatmapLocation & { count: number };
+export type HeatmapRegionSelection = {
+  continent?: string;
+  country?: HeatmapFeature;
+  admin1?: HeatmapFeature;
+  admin2?: HeatmapFeature;
+  label?: string;
+};
 
 type Position = [number, number, ...number[]];
 type PolygonCoordinates = Position[][];
@@ -26,11 +33,16 @@ type GeoJsonFeature = {
   geometry: Geometry;
 };
 type GeoJsonFeatureCollection = { features: GeoJsonFeature[] };
-type MapBounds = {
+export type MapBounds = {
   minLongitude: number;
   maxLongitude: number;
   minLatitude: number;
   maxLatitude: number;
+};
+export type HeatmapMapData = {
+  features: CountedHeatmapFeature[];
+  locations: HeatmapLocation[];
+  bounds: MapBounds;
 };
 
 const geometryBoundsCache = new WeakMap<Geometry, MapBounds>();
@@ -262,6 +274,114 @@ export const locationsAssignedToFeature = (
   const selectedIndex = features.findIndex(feature => feature.geometry === selectedFeature.geometry);
   if (selectedIndex < 0) return [];
   return assignLocationsToFeatures(features, locations, true)[selectedIndex];
+};
+
+export const getHeatmapMapData = (
+  locations: HeatmapLocation[],
+  selection: HeatmapRegionSelection
+): HeatmapMapData => {
+  const validLocations = locations.filter(({ latitude, longitude }) =>
+    Number.isFinite(latitude)
+    && Number.isFinite(longitude)
+    && latitude >= -90
+    && latitude <= 90
+    && longitude >= -180
+    && longitude <= 180
+  );
+  const allCountries = getCountryFeatures();
+  const countedCountries = countLocationsByFeature(allCountries, validLocations);
+  const countriesInView = countedCountries.filter(feature =>
+    !selection.continent || feature.continent === selection.continent
+  );
+  const countryLocations = selection.country
+    ? locationsWithinFeature(selection.country, validLocations)
+    : [];
+  const countryAdmin1Features = selection.country
+    ? getAdmin1Features(selection.country.code || '')
+    : [];
+  const countryAdmin1 = countLocationsByFeature(countryAdmin1Features, countryLocations, true);
+  const admin1Locations = selection.admin1
+    ? locationsAssignedToFeature(countryAdmin1Features, selection.admin1, countryLocations)
+    : [];
+  const admin2Features = selection.admin1 && selection.country
+    ? getAdmin2Features(selection.country.code || '', selection.admin1)
+    : [];
+  const admin1Children = countLocationsByFeature(admin2Features, admin1Locations, true);
+  const admin2Locations = selection.admin2
+    ? locationsAssignedToFeature(admin2Features, selection.admin2, admin1Locations)
+    : [];
+
+  const features = selection.admin2
+    ? [{ ...selection.admin2, count: admin2Locations.length }]
+    : selection.admin1
+      ? (admin1Children.length
+        ? admin1Children
+        : [{ ...selection.admin1, count: admin1Locations.length }])
+      : selection.country
+        ? (countryAdmin1.length
+          ? countryAdmin1
+          : [{ ...selection.country, count: countryLocations.length }])
+        : selection.continent
+          ? countriesInView
+          : countedCountries;
+  const visibleLocations = selection.admin2
+    ? admin2Locations
+    : selection.admin1
+      ? admin1Locations
+      : selection.country
+        ? countryLocations
+        : selection.continent
+          ? countriesInView.flatMap(feature => locationsWithinFeature(feature, validLocations))
+          : validLocations;
+  const bounds = getMapBounds(
+    features,
+    visibleLocations,
+    !selection.continent && !selection.country
+  );
+  return { features, locations: visibleLocations, bounds };
+};
+
+export const buildHeatmapSvg = (
+  mapData: HeatmapMapData,
+  width = 1000,
+  height = 420
+) => {
+  const { bounds } = mapData;
+  const project = (longitude: number, latitude: number) => ({
+    x: ((longitude - bounds.minLongitude) / (bounds.maxLongitude - bounds.minLongitude)) * width,
+    y: height - ((latitude - bounds.minLatitude) / (bounds.maxLatitude - bounds.minLatitude)) * height,
+  });
+  const continentColors: Record<string, string> = {
+    Africa: '#d9a441',
+    Asia: '#6f9f73',
+    Europe: '#6d91bd',
+    'North America': '#c77a70',
+    Oceania: '#9a82b5',
+    'South America': '#61a6a0',
+    Antarctica: '#aab8c2',
+  };
+  const worldView = bounds.minLongitude === -180 && bounds.maxLongitude === 180;
+  const polygons = mapData.features.flatMap(feature =>
+    getGeometryPolygons(feature.geometry).map(polygon => {
+      const outerRing = polygon[0];
+      if (!outerRing || outerRing.length < 3) return '';
+      const points = outerRing.map(([longitude, latitude]) => {
+        const point = project(longitude, latitude);
+        return `${point.x},${point.y}`;
+      }).join(' ');
+      const fill = worldView
+        ? continentColors[feature.continent || ''] || '#d5dde2'
+        : '#f2f5f7';
+      const stroke = worldView ? '#fff' : '#a9b7c0';
+      return `<polygon points="${points}" fill="${fill}" stroke="${stroke}" stroke-width="1"/>`;
+    })
+  ).join('');
+  const dots = mapData.locations.map(location => {
+    const point = project(location.longitude, location.latitude);
+    const color = location.recordType === 'EXPENSE' ? '#c46919' : '#14804a';
+    return `<circle cx="${point.x}" cy="${point.y}" r="4" fill="${color}"/>`;
+  }).join('');
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><rect width="100%" height="100%" fill="#fff"/>${polygons}${dots}</svg>`;
 };
 
 export const clusterLocations = (

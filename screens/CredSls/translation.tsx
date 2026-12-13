@@ -48,6 +48,8 @@ const translations = {
     bizAdverts: "Biz Adverts",
     transferOwnership: "Transfer Ownership",
     receiveOwnership: "Receive Ownership",
+    intelliSoko: "intelliSoko",
+    openIntelliSoko: "Open intelliSoko",
     businessPerformance: "Business Performance",
     viewMyBusinessPerformance: "View My Business Performance",
     linkBusinessBranches: "Link Business Branches"

@@ -53,6 +53,11 @@ type ReportKey = 'downloadReport' | 'reportExporting' | 'reportExportFailed'
   | 'performanceLines' | 'reportShareFailedAfterCharge';
 type ReportValues = Record<Exclude<ReportKey, 'reportShareFailedAfterCharge' | 'reportAsOf'>, string>
   & Partial<Record<'reportShareFailedAfterCharge' | 'reportAsOf', string>>;
+type ReportHistoryKey = 'reportHistoryTitle' | 'reportHistoryEmpty'
+  | 'reportHistoryLoadFailed' | 'reportHistorySaveFailed' | 'reportHistoryRetry'
+  | 'reportHistoryDeleteAction' | 'reportHistoryDeleteTitle'
+  | 'reportHistoryDeleteConfirmation' | 'reportHistoryDeleteFailedTitle'
+  | 'reportHistoryDeleteFailed';
 const geographyKeys = [
   'africa', 'asia', 'europe', 'northAmerica', 'southAmerica', 'oceania', 'antarctica',
   'countyLabel', 'subcountyLabel', 'stateLabel', 'provinceLabel', 'territoryLabel',
@@ -62,6 +67,7 @@ type GeographyKey = typeof geographyKeys[number];
 type Key = typeof keys[number] | GeographyKey | 'daily' | 'weekly' | 'monthly'
   | ReportKey | 'reportPersonalFallbackConfirmation' | 'reportFeesLoading'
   | 'reportFeesLoadFailed' | 'reportFeesNotConfigured' | 'reportFeeChanged'
+  | ReportHistoryKey
   | 'performancePointHint' | 'performancePointDetails'
   | 'reportRefundFailed' | 'loadAnalyticsFailed' | 'currencyRateUnavailable' | 'analyticsCaptureFailed' | 'performanceEventFailed';
 
@@ -945,6 +951,165 @@ const reportShareFailureValues: Record<Locale, string> = {
   am: 'ክፍያው ተቀንሷል፣ ግን ፋይሉን ማጋራት አልተቻለም። እንደገና ከመሞከርዎ በፊት ድጋፍን ያነጋግሩ።',
 };
 
+const reportHistoryValues: Record<Locale, Record<ReportHistoryKey, string>> = {
+  en: {
+    reportHistoryTitle: 'Your report history',
+    reportHistoryEmpty: 'Reports you view will appear here. This history is private to your account.',
+    reportHistoryLoadFailed: 'Your report history could not be loaded.',
+    reportHistorySaveFailed: 'The report opened, but this view could not be saved to your history.',
+    reportHistoryRetry: 'Retry',
+    reportHistoryDeleteAction: 'Delete report from history',
+    reportHistoryDeleteTitle: 'Delete report history entry?',
+    reportHistoryDeleteConfirmation: 'Delete the report history entry for {business}? This cannot be undone.',
+    reportHistoryDeleteFailedTitle: 'Unable to delete report history',
+    reportHistoryDeleteFailed: 'The report history entry could not be deleted. Please try again.',
+  },
+  ar: {
+    reportHistoryTitle: 'سجل تقاريرك',
+    reportHistoryEmpty: 'ستظهر التقارير التي تعرضها هنا. هذا السجل خاص بحسابك.',
+    reportHistoryLoadFailed: 'تعذر تحميل سجل تقاريرك.',
+    reportHistorySaveFailed: 'تم فتح التقرير، ولكن تعذر حفظه في سجلك.',
+    reportHistoryRetry: 'إعادة المحاولة',
+    reportHistoryDeleteAction: 'حذف التقرير من السجل',
+    reportHistoryDeleteTitle: 'هل تريد حذف إدخال من سجل التقارير؟',
+    reportHistoryDeleteConfirmation: 'هل تريد حذف إدخال سجل التقرير الخاص بـ {business}؟ لا يمكن التراجع عن ذلك.',
+    reportHistoryDeleteFailedTitle: 'تعذر حذف سجل التقرير',
+    reportHistoryDeleteFailed: 'تعذر حذف إدخال سجل التقرير. يرجى المحاولة مرة أخرى.',
+  },
+  zh: {
+    reportHistoryTitle: '您的报告历史',
+    reportHistoryEmpty: '您查看的报告将显示在此处。此历史记录仅对您的账户可见。',
+    reportHistoryLoadFailed: '无法加载您的报告历史。',
+    reportHistorySaveFailed: '报告已打开，但无法将此次查看保存到历史记录。',
+    reportHistoryRetry: '重试',
+    reportHistoryDeleteAction: '从历史记录中删除报告',
+    reportHistoryDeleteTitle: '删除这条报告历史记录？',
+    reportHistoryDeleteConfirmation: '删除 {business} 的报告历史记录？此操作无法撤销。',
+    reportHistoryDeleteFailedTitle: '无法删除报告历史记录',
+    reportHistoryDeleteFailed: '无法删除这条报告历史记录，请重试。',
+  },
+  ru: {
+    reportHistoryTitle: 'История ваших отчетов',
+    reportHistoryEmpty: 'Просмотренные отчеты появятся здесь. История доступна только вашему аккаунту.',
+    reportHistoryLoadFailed: 'Не удалось загрузить историю отчетов.',
+    reportHistorySaveFailed: 'Отчет открыт, но просмотр не удалось сохранить в истории.',
+    reportHistoryRetry: 'Повторить',
+    reportHistoryDeleteAction: 'Удалить отчет из истории',
+    reportHistoryDeleteTitle: 'Удалить запись истории отчетов?',
+    reportHistoryDeleteConfirmation: 'Удалить запись истории отчета для «{business}»? Это действие нельзя отменить.',
+    reportHistoryDeleteFailedTitle: 'Не удалось удалить историю отчета',
+    reportHistoryDeleteFailed: 'Не удалось удалить запись истории отчета. Повторите попытку.',
+  },
+  sw: {
+    reportHistoryTitle: 'Historia ya ripoti zako',
+    reportHistoryEmpty: 'Ripoti unazotazama zitaonekana hapa. Historia hii ni ya akaunti yako pekee.',
+    reportHistoryLoadFailed: 'Historia ya ripoti haikuweza kupakiwa.',
+    reportHistorySaveFailed: 'Ripoti imefunguliwa, lakini mwonekano huu haukuhifadhiwa kwenye historia.',
+    reportHistoryRetry: 'Jaribu tena',
+    reportHistoryDeleteAction: 'Futa ripoti kwenye historia',
+    reportHistoryDeleteTitle: 'Ufute rekodi hii ya historia ya ripoti?',
+    reportHistoryDeleteConfirmation: 'Ufute rekodi ya historia ya ripoti ya {business}? Huwezi kutendua kitendo hiki.',
+    reportHistoryDeleteFailedTitle: 'Imeshindwa kufuta historia ya ripoti',
+    reportHistoryDeleteFailed: 'Rekodi ya historia ya ripoti haikuweza kufutwa. Tafadhali jaribu tena.',
+  },
+  fr: {
+    reportHistoryTitle: 'Historique de vos rapports',
+    reportHistoryEmpty: 'Les rapports consultés apparaîtront ici. Cet historique est privé à votre compte.',
+    reportHistoryLoadFailed: 'Impossible de charger votre historique de rapports.',
+    reportHistorySaveFailed: 'Le rapport est ouvert, mais cette consultation n’a pas pu être enregistrée.',
+    reportHistoryRetry: 'Réessayer',
+    reportHistoryDeleteAction: 'Supprimer le rapport de l’historique',
+    reportHistoryDeleteTitle: 'Supprimer cette entrée de l’historique ?',
+    reportHistoryDeleteConfirmation: 'Supprimer l’entrée d’historique du rapport de {business} ? Cette action est irréversible.',
+    reportHistoryDeleteFailedTitle: 'Impossible de supprimer l’historique du rapport',
+    reportHistoryDeleteFailed: 'Impossible de supprimer cette entrée. Veuillez réessayer.',
+  },
+  es: {
+    reportHistoryTitle: 'Historial de informes',
+    reportHistoryEmpty: 'Los informes que consulte aparecerán aquí. Este historial es privado de su cuenta.',
+    reportHistoryLoadFailed: 'No se pudo cargar el historial de informes.',
+    reportHistorySaveFailed: 'El informe se abrió, pero no se pudo guardar esta consulta en el historial.',
+    reportHistoryRetry: 'Reintentar',
+    reportHistoryDeleteAction: 'Eliminar informe del historial',
+    reportHistoryDeleteTitle: '¿Eliminar esta entrada del historial?',
+    reportHistoryDeleteConfirmation: '¿Eliminar del historial el informe de {business}? Esta acción no se puede deshacer.',
+    reportHistoryDeleteFailedTitle: 'No se pudo eliminar el historial',
+    reportHistoryDeleteFailed: 'No se pudo eliminar esta entrada del historial. Inténtelo de nuevo.',
+  },
+  de: {
+    reportHistoryTitle: 'Ihr Berichtsverlauf',
+    reportHistoryEmpty: 'Ihre geöffneten Berichte erscheinen hier. Dieser Verlauf ist nur für Ihr Konto sichtbar.',
+    reportHistoryLoadFailed: 'Ihr Berichtsverlauf konnte nicht geladen werden.',
+    reportHistorySaveFailed: 'Der Bericht wurde geöffnet, aber dieser Aufruf konnte nicht gespeichert werden.',
+    reportHistoryRetry: 'Erneut versuchen',
+    reportHistoryDeleteAction: 'Bericht aus dem Verlauf löschen',
+    reportHistoryDeleteTitle: 'Diesen Verlaufseintrag löschen?',
+    reportHistoryDeleteConfirmation: 'Den Verlaufseintrag für den Bericht von {business} löschen? Dies kann nicht rückgängig gemacht werden.',
+    reportHistoryDeleteFailedTitle: 'Berichtsverlauf konnte nicht gelöscht werden',
+    reportHistoryDeleteFailed: 'Dieser Verlaufseintrag konnte nicht gelöscht werden. Bitte versuchen Sie es erneut.',
+  },
+  pt: {
+    reportHistoryTitle: 'Histórico dos seus relatórios',
+    reportHistoryEmpty: 'Os relatórios que consultar aparecerão aqui. Este histórico é privado da sua conta.',
+    reportHistoryLoadFailed: 'Não foi possível carregar o histórico de relatórios.',
+    reportHistorySaveFailed: 'O relatório foi aberto, mas esta visualização não pôde ser guardada.',
+    reportHistoryRetry: 'Tentar novamente',
+    reportHistoryDeleteAction: 'Excluir relatório do histórico',
+    reportHistoryDeleteTitle: 'Excluir este registro do histórico?',
+    reportHistoryDeleteConfirmation: 'Excluir o registro do relatório de {business}? Esta ação não pode ser desfeita.',
+    reportHistoryDeleteFailedTitle: 'Não foi possível excluir o histórico',
+    reportHistoryDeleteFailed: 'Não foi possível excluir este registro do histórico. Tente novamente.',
+  },
+  it: {
+    reportHistoryTitle: 'Cronologia dei report',
+    reportHistoryEmpty: 'I report visualizzati appariranno qui. La cronologia è privata del tuo account.',
+    reportHistoryLoadFailed: 'Impossibile caricare la cronologia dei report.',
+    reportHistorySaveFailed: 'Il report è stato aperto, ma non è stato possibile salvare la visualizzazione.',
+    reportHistoryRetry: 'Riprova',
+    reportHistoryDeleteAction: 'Elimina il report dalla cronologia',
+    reportHistoryDeleteTitle: 'Eliminare questa voce dalla cronologia?',
+    reportHistoryDeleteConfirmation: 'Eliminare dalla cronologia il report di {business}? L’azione non può essere annullata.',
+    reportHistoryDeleteFailedTitle: 'Impossibile eliminare la cronologia',
+    reportHistoryDeleteFailed: 'Impossibile eliminare questa voce dalla cronologia. Riprova.',
+  },
+  he: {
+    reportHistoryTitle: 'היסטוריית הדוחות שלך',
+    reportHistoryEmpty: 'הדוחות שתצפה בהם יופיעו כאן. ההיסטוריה פרטית לחשבון שלך.',
+    reportHistoryLoadFailed: 'לא ניתן לטעון את היסטוריית הדוחות.',
+    reportHistorySaveFailed: 'הדוח נפתח, אך לא ניתן לשמור את הצפייה בהיסטוריה.',
+    reportHistoryRetry: 'ניסיון חוזר',
+    reportHistoryDeleteAction: 'מחיקת הדוח מההיסטוריה',
+    reportHistoryDeleteTitle: 'למחוק את רשומת ההיסטוריה?',
+    reportHistoryDeleteConfirmation: 'למחוק את רשומת ההיסטוריה של הדוח עבור {business}? לא ניתן לבטל פעולה זו.',
+    reportHistoryDeleteFailedTitle: 'לא ניתן למחוק את היסטוריית הדוח',
+    reportHistoryDeleteFailed: 'לא ניתן למחוק את רשומת ההיסטוריה. יש לנסות שוב.',
+  },
+  hi: {
+    reportHistoryTitle: 'आपकी रिपोर्ट का इतिहास',
+    reportHistoryEmpty: 'आपके देखे गए रिपोर्ट यहां दिखाई देंगे। यह इतिहास केवल आपके खाते के लिए निजी है।',
+    reportHistoryLoadFailed: 'आपकी रिपोर्ट का इतिहास लोड नहीं हो सका।',
+    reportHistorySaveFailed: 'रिपोर्ट खुल गई, लेकिन इस दृश्य को इतिहास में सहेजा नहीं जा सका।',
+    reportHistoryRetry: 'पुनः प्रयास करें',
+    reportHistoryDeleteAction: 'रिपोर्ट को इतिहास से हटाएं',
+    reportHistoryDeleteTitle: 'रिपोर्ट इतिहास प्रविष्टि हटाएं?',
+    reportHistoryDeleteConfirmation: '{business} की रिपोर्ट इतिहास प्रविष्टि हटाएं? इसे वापस नहीं किया जा सकता।',
+    reportHistoryDeleteFailedTitle: 'रिपोर्ट इतिहास हटाया नहीं जा सका',
+    reportHistoryDeleteFailed: 'रिपोर्ट इतिहास प्रविष्टि हटाई नहीं जा सकी। कृपया फिर से प्रयास करें।',
+  },
+  am: {
+    reportHistoryTitle: 'የሪፖርቶችዎ ታሪክ',
+    reportHistoryEmpty: 'የሚመለከቷቸው ሪፖርቶች እዚህ ይታያሉ። ይህ ታሪክ ለመለያዎ ብቻ የግል ነው።',
+    reportHistoryLoadFailed: 'የሪፖርቶችዎን ታሪክ መጫን አልተቻለም።',
+    reportHistorySaveFailed: 'ሪፖርቱ ተከፍቷል፣ ግን ይህን እይታ በታሪክዎ ማስቀመጥ አልተቻለም።',
+    reportHistoryRetry: 'እንደገና ይሞክሩ',
+    reportHistoryDeleteAction: 'ሪፖርቱን ከታሪክ ሰርዝ',
+    reportHistoryDeleteTitle: 'የሪፖርት ታሪክ መዝገቡን ይሰርዙ?',
+    reportHistoryDeleteConfirmation: 'የ{business} ሪፖርት ታሪክ መዝገብ ይሰርዙ? ይህን ተግባር መመለስ አይቻልም።',
+    reportHistoryDeleteFailedTitle: 'የሪፖርት ታሪክን መሰረዝ አልተቻለም',
+    reportHistoryDeleteFailed: 'የሪፖርት ታሪክ መዝገቡን መሰረዝ አልተቻለም። እባክዎ እንደገና ይሞክሩ።',
+  },
+};
+
 const reportConsentValues: Record<Locale, {
   view: string;
   download: string;
@@ -1201,6 +1366,7 @@ const translations = Object.fromEntries(
       monthly: periodValues[language][2],
       ...geographyValues[language],
       ...reportValues[language],
+      ...reportHistoryValues[language],
       reportAsOf: reportAsOfLabels[language],
       performancePointHint: performancePointValues[language].hint,
       performancePointDetails: performancePointValues[language].details,

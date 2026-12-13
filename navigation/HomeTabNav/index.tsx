@@ -308,6 +308,7 @@ import SgnIn2VwChmWthdrwls from "../../screens/Chama/SignitoryWthdrwFnds/SgnIn2V
 import LnsScreen from "../../screens/Loans";
 import CredSlsScreen from "../../screens/CredSls";
 import BusinessPerformanceScreen from "../../screens/CredSls/BusinessPerformance";
+import IntelliSokoScreen from "../../screens/CredSls/IntelliSoko";
 import ChamaScreen from "../../screens/Chama";
 
 import DetailedChmPrfl from "../../screens/Ads/VwDtldInfo/DtldChmInfo";
@@ -1229,6 +1230,7 @@ const HomeNavigator = ({ navigation, route }: any) => {
       
       <Stack.Screen name={'LnsScreen'} component={LnsScreen} />
       <Stack.Screen name={'CredSlsScreen'} component={CredSlsScreen} />
+      <Stack.Screen name={'IntelliSoko'} component={IntelliSokoScreen} />
       <Stack.Screen name={'BusinessPerformance'} component={BusinessPerformanceScreen} />
       <Stack.Screen name={'ChamaScreen'} component={ChamaScreen} />
       

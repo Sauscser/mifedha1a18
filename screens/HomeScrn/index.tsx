@@ -415,7 +415,6 @@ const HomeScreen = () => {
                         </View>
                     </View>
 
-                    {/* ================= QUICK BUSINESS PERFORMANCE BUTTON ================= */}
                     <View style={styles.quickRatesButtonContainer}>
                         <TouchableOpacity
                             activeOpacity={0.85}
