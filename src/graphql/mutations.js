@@ -992,6 +992,96 @@ export const deleteNonLoans = /* GraphQL */ `
     }
   }
 `;
+export const createCashTransfer = /* GraphQL */ `
+  mutation CreateCashTransfer(
+    $input: CreateCashTransferInput!
+    $condition: ModelCashTransferConditionInput
+  ) {
+    createCashTransfer(input: $input, condition: $condition) {
+      id
+      senderAccount
+      receiverAccount
+      senderType
+      receiverType
+      senderName
+      receiverName
+      transactionType
+      amount
+      enteredAmount
+      fee
+      totalDebited
+      benefitAmount
+      companyFee
+      currency
+      description
+      status
+      owner
+      createdAt
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const updateCashTransfer = /* GraphQL */ `
+  mutation UpdateCashTransfer(
+    $input: UpdateCashTransferInput!
+    $condition: ModelCashTransferConditionInput
+  ) {
+    updateCashTransfer(input: $input, condition: $condition) {
+      id
+      senderAccount
+      receiverAccount
+      senderType
+      receiverType
+      senderName
+      receiverName
+      transactionType
+      amount
+      enteredAmount
+      fee
+      totalDebited
+      benefitAmount
+      companyFee
+      currency
+      description
+      status
+      owner
+      createdAt
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const deleteCashTransfer = /* GraphQL */ `
+  mutation DeleteCashTransfer(
+    $input: DeleteCashTransferInput!
+    $condition: ModelCashTransferConditionInput
+  ) {
+    deleteCashTransfer(input: $input, condition: $condition) {
+      id
+      senderAccount
+      receiverAccount
+      senderType
+      receiverType
+      senderName
+      receiverName
+      transactionType
+      amount
+      enteredAmount
+      fee
+      totalDebited
+      benefitAmount
+      companyFee
+      currency
+      description
+      status
+      owner
+      createdAt
+      updatedAt
+      __typename
+    }
+  }
+`;
 export const createBizSlsReq = /* GraphQL */ `
   mutation CreateBizSlsReq(
     $input: CreateBizSlsReqInput!
@@ -2541,6 +2631,7 @@ export const createBizna = /* GraphQL */ `
   ) {
     createBizna(input: $input, condition: $condition) {
       BusKntct
+      sokoAdSequence
       busName
       pw
       TtlEarnings
@@ -2656,6 +2747,7 @@ export const updateBizna = /* GraphQL */ `
   ) {
     updateBizna(input: $input, condition: $condition) {
       BusKntct
+      sokoAdSequence
       busName
       pw
       TtlEarnings
@@ -2771,6 +2863,7 @@ export const deleteBizna = /* GraphQL */ `
   ) {
     deleteBizna(input: $input, condition: $condition) {
       BusKntct
+      sokoAdSequence
       busName
       pw
       TtlEarnings
@@ -3637,6 +3730,7 @@ export const createCompany = /* GraphQL */ `
       agentwithdrawalFee
       performanceReadFee
       performanceDownloadFee
+      intelliSokoFee
       agentCom
       sagentCom
       companyCom
@@ -3810,6 +3904,7 @@ export const updateCompany = /* GraphQL */ `
       agentwithdrawalFee
       performanceReadFee
       performanceDownloadFee
+      intelliSokoFee
       agentCom
       sagentCom
       companyCom
@@ -3983,6 +4078,7 @@ export const deleteCompany = /* GraphQL */ `
       agentwithdrawalFee
       performanceReadFee
       performanceDownloadFee
+      intelliSokoFee
       agentCom
       sagentCom
       companyCom
@@ -7133,6 +7229,7 @@ export const createIntelliSokoBatch = /* GraphQL */ `
       category
       itemCode
       quantityAcquired
+      stockRecordedAt
       quantitySold
       quantityRemaining
       quantityDamaged
@@ -7170,6 +7267,7 @@ export const updateIntelliSokoBatch = /* GraphQL */ `
       category
       itemCode
       quantityAcquired
+      stockRecordedAt
       quantitySold
       quantityRemaining
       quantityDamaged
@@ -7207,6 +7305,7 @@ export const deleteIntelliSokoBatch = /* GraphQL */ `
       category
       itemCode
       quantityAcquired
+      stockRecordedAt
       quantitySold
       quantityRemaining
       quantityDamaged

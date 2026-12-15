@@ -94,6 +94,9 @@ const MyLoanAccount = props => {
   const BizAddAdmin = () => {
     safeNavigateFrom(navigation, 'BizAddAdmin');
   };
+  const ViewCashTransferHistory = () => {
+    safeNavigateFrom(navigation, 'CashTransferHistory', { accountType: 'Business' });
+  };
   const DissolveBizsss = () => {
     safeNavigateFrom(navigation, 'DissolveBizss');
   };
@@ -117,6 +120,19 @@ const MyLoanAccount = props => {
             accessibilityRole="button"
           >
             <Text style={styles.secondaryButtonText}>{t.changePassword}</Text>
+          </Pressable>
+        </View>
+
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>{lang === 'sw' ? 'Historia ya uhamisho wa pesa' : 'Cash transfer history'}</Text>
+          <Pressable
+            onPress={ViewCashTransferHistory}
+            style={({ pressed }) => [styles.actionButton, styles.secondaryButton, pressed && styles.pressedButton]}
+            accessibilityRole="button"
+          >
+            <Text style={styles.secondaryButtonText}>
+              {lang === 'sw' ? 'Tazama zilizotumwa au zilizopokelewa' : 'View sent or received cash'}
+            </Text>
           </Pressable>
         </View>
 

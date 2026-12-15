@@ -177,6 +177,7 @@ const CreateBiz = () => {
         variables: {
           input: {
             BusKntct: businessPhone,
+            sokoAdSequence: 0,
             busName: businessName,
             pw: password,
             email: email,

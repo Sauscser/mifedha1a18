@@ -675,6 +675,68 @@ export const listNonLoans = /* GraphQL */ `
     }
   }
 `;
+export const getCashTransfer = /* GraphQL */ `
+  query GetCashTransfer($id: ID!) {
+    getCashTransfer(id: $id) {
+      id
+      senderAccount
+      receiverAccount
+      senderType
+      receiverType
+      senderName
+      receiverName
+      transactionType
+      amount
+      enteredAmount
+      fee
+      totalDebited
+      benefitAmount
+      companyFee
+      currency
+      description
+      status
+      owner
+      createdAt
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const listCashTransfers = /* GraphQL */ `
+  query ListCashTransfers(
+    $filter: ModelCashTransferFilterInput
+    $limit: Int
+    $nextToken: String
+  ) {
+    listCashTransfers(filter: $filter, limit: $limit, nextToken: $nextToken) {
+      items {
+        id
+        senderAccount
+        receiverAccount
+        senderType
+        receiverType
+        senderName
+        receiverName
+        transactionType
+        amount
+        enteredAmount
+        fee
+        totalDebited
+        benefitAmount
+        companyFee
+        currency
+        description
+        status
+        owner
+        createdAt
+        updatedAt
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
 export const getBizSlsReq = /* GraphQL */ `
   query GetBizSlsReq($id: ID!) {
     getBizSlsReq(id: $id) {
@@ -1807,6 +1869,7 @@ export const getBizna = /* GraphQL */ `
   query GetBizna($BusKntct: String!) {
     getBizna(BusKntct: $BusKntct) {
       BusKntct
+      sokoAdSequence
       busName
       pw
       TtlEarnings
@@ -1932,6 +1995,7 @@ export const listBiznas = /* GraphQL */ `
     ) {
       items {
         BusKntct
+        sokoAdSequence
         busName
         pw
         TtlEarnings
@@ -2626,6 +2690,7 @@ export const getCompany = /* GraphQL */ `
       agentwithdrawalFee
       performanceReadFee
       performanceDownloadFee
+      intelliSokoFee
       agentCom
       sagentCom
       companyCom
@@ -2809,6 +2874,7 @@ export const listCompanies = /* GraphQL */ `
         agentwithdrawalFee
         performanceReadFee
         performanceDownloadFee
+        intelliSokoFee
         agentCom
         sagentCom
         companyCom
@@ -5069,6 +5135,7 @@ export const getIntelliSokoBatch = /* GraphQL */ `
       category
       itemCode
       quantityAcquired
+      stockRecordedAt
       quantitySold
       quantityRemaining
       quantityDamaged
@@ -5112,6 +5179,7 @@ export const listIntelliSokoBatches = /* GraphQL */ `
         category
         itemCode
         quantityAcquired
+        stockRecordedAt
         quantitySold
         quantityRemaining
         quantityDamaged
@@ -6203,6 +6271,96 @@ export const VwMyRecMny = /* GraphQL */ `
         SenderName
         amount
         fees
+        description
+        status
+        owner
+        createdAt
+        updatedAt
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const cashTransfersBySenderAccount = /* GraphQL */ `
+  query CashTransfersBySenderAccount(
+    $senderAccount: String!
+    $createdAt: ModelStringKeyConditionInput
+    $sortDirection: ModelSortDirection
+    $filter: ModelCashTransferFilterInput
+    $limit: Int
+    $nextToken: String
+  ) {
+    cashTransfersBySenderAccount(
+      senderAccount: $senderAccount
+      createdAt: $createdAt
+      sortDirection: $sortDirection
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+    ) {
+      items {
+        id
+        senderAccount
+        receiverAccount
+        senderType
+        receiverType
+        senderName
+        receiverName
+        transactionType
+        amount
+        enteredAmount
+        fee
+        totalDebited
+        benefitAmount
+        companyFee
+        currency
+        description
+        status
+        owner
+        createdAt
+        updatedAt
+        __typename
+      }
+      nextToken
+      __typename
+    }
+  }
+`;
+export const cashTransfersByReceiverAccount = /* GraphQL */ `
+  query CashTransfersByReceiverAccount(
+    $receiverAccount: String!
+    $createdAt: ModelStringKeyConditionInput
+    $sortDirection: ModelSortDirection
+    $filter: ModelCashTransferFilterInput
+    $limit: Int
+    $nextToken: String
+  ) {
+    cashTransfersByReceiverAccount(
+      receiverAccount: $receiverAccount
+      createdAt: $createdAt
+      sortDirection: $sortDirection
+      filter: $filter
+      limit: $limit
+      nextToken: $nextToken
+    ) {
+      items {
+        id
+        senderAccount
+        receiverAccount
+        senderType
+        receiverType
+        senderName
+        receiverName
+        transactionType
+        amount
+        enteredAmount
+        fee
+        totalDebited
+        benefitAmount
+        companyFee
+        currency
         description
         status
         owner
@@ -7757,6 +7915,7 @@ export const BiznaVwws = /* GraphQL */ `
     ) {
       items {
         BusKntct
+        sokoAdSequence
         busName
         pw
         TtlEarnings
@@ -7887,6 +8046,7 @@ export const biznasByCreatorEmail = /* GraphQL */ `
     ) {
       items {
         BusKntct
+        sokoAdSequence
         busName
         pw
         TtlEarnings
@@ -8015,6 +8175,7 @@ export const businessesByOrganization = /* GraphQL */ `
     ) {
       items {
         BusKntct
+        sokoAdSequence
         busName
         pw
         TtlEarnings
@@ -10258,6 +10419,7 @@ export const intelliSokoBatchesBySession = /* GraphQL */ `
         category
         itemCode
         quantityAcquired
+        stockRecordedAt
         quantitySold
         quantityRemaining
         quantityDamaged

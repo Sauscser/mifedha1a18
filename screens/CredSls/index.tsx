@@ -77,6 +77,9 @@ const MyLoanAccount = () => {
   const PayCash = () => {
     safeNavigateFrom(navigation, 'PayCash');
   };
+  const SendCash = () => {
+    safeNavigateFrom(navigation, 'SendCash');
+  };
   const VwPalLners = () => {
     safeNavigateFrom(navigation, 'VwPalLners');
   };
@@ -314,8 +317,12 @@ const MyLoanAccount = () => {
               onPress: VwPal2BizLnees
             }]} />
             <Section title="cashSalesPurchasesDeposits" options={[{
-              label: 'cashSales',
+              label: 'payCash',
               onPress: PayCash,
+              style: styles.viewForClientsPressables
+            }, {
+              label: 'sendCash',
+              onPress: SendCash,
               style: styles.viewForClientsPressables
             }, {
               label: 'sellerPartialPayRecords',

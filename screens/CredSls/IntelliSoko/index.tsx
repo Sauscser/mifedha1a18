@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Platform,
   SafeAreaView,
   ScrollView,
   Text,
@@ -9,16 +10,21 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import DateTimePicker from '@react-native-community/datetimepicker';
+import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import NetInfo from '@react-native-community/netinfo';
 import { useTranslation } from 'react-i18next';
 import { generateClient } from 'aws-amplify/api';
 import { fetchUserAttributes, getCurrentUser } from 'aws-amplify/auth';
 import { Observable } from 'zen-observable-ts';
+import uuid from 'react-native-uuid';
 import { convertForeignToChf, countryToCurrency, formatAmountSync } from '../../../src/utils/exchange';
 import { nationalityToCode } from '../../../src/utils/nationalityToCode';
 import { saveBusinessPerformanceEntry } from '../../../src/utils/businessPerformance';
+import {
+  forecastIntelliSokoDemand,
+  isIntelliSokoStockRecorded,
+} from '../../../src/utils/intelliSokoForecast';
 import {
   biznasByCreatorEmail,
   listBiznas,
@@ -152,6 +158,8 @@ type GuidedSetupStep =
   | 'minimumPrice'
   | 'complete';
 
+type PeriodPickerTarget = 'startDate' | 'endDate' | 'startTime' | 'endTime';
+
 const GUIDED_SETUP_STEPS: GuidedSetupStep[] = [
   'business',
   'goal',
@@ -208,11 +216,15 @@ type AnalyticsRecord = {
 
 type Batch = {
   cloudId?: string;
+  localId?: string;
   adId: string;
+  createdAt?: string;
+  salesStartAt?: string;
   name: string;
   itemCode?: string;
   category?: string;
   quantityAcquired: number;
+  stockRecordedAt?: string;
   unitCost: number;
   transportCost: number;
   marketFees: number;
@@ -238,22 +250,51 @@ type Session = {
   sharedCost: number;
   sharedCostAllocation: 'quantity' | 'revenue' | 'equal';
   batches: Batch[];
+  removedBatchAdIds?: string[];
+};
+
+type SessionHistoryItem = {
+  id: string;
+  businessAccount: string;
+  businessName: string;
+  periodStart: string;
+  periodEnd: string;
+  goal: string;
+  status: string;
+  organizationId?: string;
+  sharedCost?: number | null;
+  sharedCostAllocationMethod?: string | null;
+  createdAt?: string;
+  updatedAt?: string;
 };
 
 const isRecordForBatch = (record: AnalyticsRecord, batch: Batch) => {
   const sourceReference = record.sourceReference?.trim() || '';
+  const recordTime = new Date(record.occurredAt).getTime();
+  const salesStartTime = batch.salesStartAt ? new Date(batch.salesStartAt).getTime() : Number.NaN;
+  const isWithinBatchSalesWindow = !batch.salesStartAt
+    || (Number.isFinite(recordTime) && Number.isFinite(salesStartTime) && recordTime >= salesStartTime);
   if (record.source === 'NISENTI' && sourceReference.includes(':')) {
-    return sourceReference.startsWith(`${batch.adId}:`);
+    return sourceReference.startsWith(`${batch.adId}:`) && isWithinBatchSalesWindow;
   }
   if (record.source === 'INTELLISOKO_MANUAL' && sourceReference.startsWith('intellisoko-')) {
-    return sourceReference.startsWith(`intellisoko-${batch.adId}-`)
+    const belongsToBatch = (batch.cloudId && sourceReference.startsWith(`intellisoko-batch-${batch.cloudId}-`))
+      || (batch.localId && sourceReference.startsWith(`intellisoko-batch-${batch.localId}-`))
+      || sourceReference.startsWith(`intellisoko-${batch.adId}-`)
       || sourceReference.startsWith(`intellisoko-offline-${batch.adId}-`);
+    return Boolean(belongsToBatch && isWithinBatchSalesWindow);
   }
 
   const recordItemName = record.itemName?.trim().toLowerCase();
-  if (recordItemName) return recordItemName === batch.name.trim().toLowerCase();
-  if (batch.itemCode && record.description?.toLowerCase().includes(batch.itemCode.trim().toLowerCase())) return true;
-  return Boolean(batch.category && record.category?.trim().toLowerCase() === batch.category.trim().toLowerCase());
+  if (recordItemName) return recordItemName === batch.name.trim().toLowerCase() && isWithinBatchSalesWindow;
+  if (batch.itemCode && record.description?.toLowerCase().includes(batch.itemCode.trim().toLowerCase())) {
+    return isWithinBatchSalesWindow;
+  }
+  return Boolean(
+    batch.category
+    && record.category?.trim().toLowerCase() === batch.category.trim().toLowerCase()
+    && isWithinBatchSalesWindow,
+  );
 };
 
 const uniqueAnalyticsRecords = (records: AnalyticsRecord[]) => Array.from(
@@ -325,6 +366,10 @@ const formatDateInput = (date: Date) => [
   String(date.getDate()).padStart(2, '0'),
 ].join('-');
 
+const formatPeriodInput = (date: Date) => (
+  `${formatDateInput(date)}T${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
+);
+
 const parseDateInput = (value: string) => {
   const [year, month, day] = value.split('-').map(Number);
   const date = new Date(year, month - 1, day);
@@ -333,6 +378,64 @@ const parseDateInput = (value: string) => {
     && date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day
     ? date
     : new Date();
+};
+
+const defaultPeriodInput = (endpoint: 'start' | 'end') => {
+  const date = new Date();
+  if (endpoint === 'start') {
+    date.setHours(0, 0, 0, 0);
+  } else {
+    date.setDate(date.getDate() + 1);
+    date.setHours(23, 59, 0, 0);
+  }
+  return formatPeriodInput(date);
+};
+
+const normalizePeriodInput = (value: unknown, endpoint: 'start' | 'end') => {
+  if (typeof value !== 'string') return defaultPeriodInput(endpoint);
+
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    const date = parseDateInput(value);
+    if (formatDateInput(date) === value) {
+      return `${value}T${endpoint === 'start' ? '00:00' : '23:59'}`;
+    }
+    return defaultPeriodInput(endpoint);
+  }
+
+  const legacyBoundary = endpoint === 'start'
+    ? value.match(/^(\d{4}-\d{2}-\d{2})T00:00:00(?:\.000)?Z$/)
+    : value.match(/^(\d{4}-\d{2}-\d{2})T23:59:59(?:\.000)?Z$/);
+  if (legacyBoundary) {
+    return `${legacyBoundary[1]}T${endpoint === 'start' ? '00:00' : '23:59'}`;
+  }
+
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? defaultPeriodInput(endpoint) : formatPeriodInput(parsed);
+};
+
+const parsePeriodInput = (value: string, endpoint: 'start' | 'end') => {
+  const normalized = normalizePeriodInput(value, endpoint);
+  const [dateInput, timeInput] = normalized.split('T');
+  const date = parseDateInput(dateInput);
+  const [hour, minute] = timeInput.split(':').map(Number);
+  return new Date(
+    date.getFullYear(),
+    date.getMonth(),
+    date.getDate(),
+    Number.isInteger(hour) && hour >= 0 && hour <= 23 ? hour : endpoint === 'start' ? 0 : 23,
+    Number.isInteger(minute) && minute >= 0 && minute <= 59 ? minute : endpoint === 'start' ? 0 : 59,
+    endpoint === 'end' ? 59 : 0,
+    endpoint === 'end' ? 999 : 0,
+  );
+};
+
+const formatPeriodDate = (value: string, endpoint: 'start' | 'end') => (
+  formatDateInput(parsePeriodInput(value, endpoint))
+);
+
+const formatPeriodTime = (value: string, endpoint: 'start' | 'end') => {
+  const date = parsePeriodInput(value, endpoint);
+  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
 };
 
 const minutesAgo = (iso: string) => Math.max(0, (Date.now() - new Date(iso).getTime()) / 3600000);
@@ -378,13 +481,17 @@ export default function IntelliSokoScreen() {
   const [ads, setAds] = useState<SokoAd[]>([]);
   const [analytics, setAnalytics] = useState<AnalyticsRecord[]>([]);
   const [session, setSession] = useState<Session | null>(null);
-  const [periodStart, setPeriodStart] = useState(formatDateInput(new Date()));
-  const [periodEnd, setPeriodEnd] = useState(formatDateInput(new Date(Date.now() + 86400000)));
-  const [datePickerTarget, setDatePickerTarget] = useState<'start' | 'end' | null>(null);
+  const [sessionHistory, setSessionHistory] = useState<SessionHistoryItem[]>([]);
+  const [selectedSessionId, setSelectedSessionId] = useState('');
+  const [sessionReloadKey, setSessionReloadKey] = useState(0);
+  const [periodStart, setPeriodStart] = useState(defaultPeriodInput('start'));
+  const [periodEnd, setPeriodEnd] = useState(defaultPeriodInput('end'));
+  const [datePickerTarget, setDatePickerTarget] = useState<PeriodPickerTarget | null>(null);
   const [goal, setGoal] = useState<Session['goal']>('balanced');
   const [manualAdId, setManualAdId] = useState('');
   const [manualQuantity, setManualQuantity] = useState('1');
   const [manualPrice, setManualPrice] = useState('');
+  const [stockDrafts, setStockDrafts] = useState<Record<string, string>>({});
   const [scenarioAdId, setScenarioAdId] = useState('');
   const [scenarioPrice, setScenarioPrice] = useState('');
   const [scenarioHours, setScenarioHours] = useState('3');
@@ -394,6 +501,8 @@ export default function IntelliSokoScreen() {
   const [guidedInput, setGuidedInput] = useState('');
   const [guidedError, setGuidedError] = useState(false);
   const pendingAdAdds = useRef(new Set<string>());
+  const stockSaveInFlight = useRef(new Set<string>());
+  const sessionActionInFlight = useRef(false);
 
   const storageKey = useMemo(() => selectedBusiness
     ? `intelliSoko:session:${selectedBusiness.BusKntct}`
@@ -404,6 +513,49 @@ export default function IntelliSokoScreen() {
   const conversionRate = getCurrencyRate(nationality, ratesMap);
   const inputCurrency = nationality && conversionRate ? currencyCode || 'CHF' : 'CHF';
   const formatCurrency = (amount: number) => formatAmountSync(amount, nationality || undefined, ratesMap);
+  const handlePeriodPickerChange = (event: DateTimePickerEvent, selectedDate?: Date) => {
+    if (datePickerTarget && selectedDate) {
+      const endpoint = datePickerTarget.startsWith('start') ? 'start' : 'end';
+      const currentValue = endpoint === 'start' ? periodStart : periodEnd;
+      const currentDate = parsePeriodInput(currentValue, endpoint);
+      if (datePickerTarget.endsWith('Date')) {
+        currentDate.setFullYear(selectedDate.getFullYear(), selectedDate.getMonth(), selectedDate.getDate());
+      } else {
+        currentDate.setHours(selectedDate.getHours(), selectedDate.getMinutes(), 0, 0);
+      }
+      const updatedValue = formatPeriodInput(currentDate);
+      if (endpoint === 'start') setPeriodStart(updatedValue);
+      else setPeriodEnd(updatedValue);
+    }
+
+    if (event.type === 'dismissed' || Platform.OS === 'android') {
+      setDatePickerTarget(null);
+    }
+  };
+  const renderPeriodPicker = () => {
+    if (!datePickerTarget) return null;
+    const endpoint = datePickerTarget.startsWith('start') ? 'start' : 'end';
+    const value = endpoint === 'start' ? periodStart : periodEnd;
+    return (
+      <>
+        <DateTimePicker
+          value={parsePeriodInput(value, endpoint)}
+          mode={datePickerTarget.endsWith('Date') ? 'date' : 'time'}
+          display="spinner"
+          onChange={handlePeriodPickerChange}
+        />
+        {Platform.OS === 'ios' && (
+          <TouchableOpacity
+            accessibilityRole="button"
+            style={[styles.button, { backgroundColor: '#1678b9' }]}
+            onPress={() => setDatePickerTarget(null)}
+          >
+            <Text style={styles.buttonText}>{tr('close')}</Text>
+          </TouchableOpacity>
+        )}
+      </>
+    );
+  };
   const convertAmountToBase = (amount: number) => (
     amount === 0 || !nationality ? Promise.resolve(amount) : convertForeignToChf(amount, nationality)
   );
@@ -793,6 +945,9 @@ export default function IntelliSokoScreen() {
       let loadStage = 'loading ads';
       try {
         setLoading(true);
+        setSessionHistory([]);
+        setSession(null);
+        setLatestRecommendation(null);
         let adToken: string | null = null;
         let loadedAds: SokoAd[] = [];
         do {
@@ -831,19 +986,31 @@ export default function IntelliSokoScreen() {
           ...previous.filter(record => record.businessAccount === selectedBusiness.BusKntct),
         ]));
 
-        loadStage = 'loading active intelliSoko session';
+        loadStage = 'loading intelliSoko session history';
         let restored: Session | null = null;
-        const sessionResult: any = await client.graphql({
-          query: listIntelliSokoSessions,
-          variables: {
-            filter: {
-              businessAccount: { eq: selectedBusiness.BusKntct },
-              status: { eq: 'ACTIVE' },
+        let sessionToken: string | null = null;
+        const history: SessionHistoryItem[] = [];
+        do {
+          const sessionResult: any = await client.graphql({
+            query: listIntelliSokoSessions,
+            variables: {
+              filter: { businessAccount: { eq: selectedBusiness.BusKntct } },
+              limit: 500,
+              nextToken: sessionToken,
             },
-            limit: 1,
-          },
-        });
-        const cloudSession = sessionResult?.data?.listIntelliSokoSessions?.items?.[0];
+          });
+          const page = sessionResult?.data?.listIntelliSokoSessions;
+          history.push(...(page?.items || []).filter(Boolean));
+          sessionToken = page?.nextToken || null;
+        } while (sessionToken);
+        history.sort((left, right) =>
+          String(right.updatedAt || right.createdAt || '').localeCompare(String(left.updatedAt || left.createdAt || '')),
+        );
+        setSessionHistory(history);
+        const selectedCloudSession = history.find(item => item.id === selectedSessionId);
+        const activeCloudSession = history.find(item => item.status === 'ACTIVE');
+        const cloudSession = selectedCloudSession || activeCloudSession || history[0];
+        if ((cloudSession?.id || '') !== selectedSessionId) setSelectedSessionId(cloudSession?.id || '');
 
         if (cloudSession?.id) {
           loadStage = 'loading session recommendations';
@@ -865,37 +1032,58 @@ export default function IntelliSokoScreen() {
               limit: 500,
             },
           });
+          const listedBatches = (batchResult?.data?.listIntelliSokoBatches?.items || [])
+            .filter((batch: any) => batch && typeof batch.adId === 'string' && batch.adId.length > 0);
+          const currentBatchesByAdId = new Map<string, any>();
+          listedBatches
+            .filter((batch: any) => batch.status !== 'CANCELLED')
+            .sort((left: any, right: any) => String(left.createdAt || '').localeCompare(String(right.createdAt || '')))
+            .forEach((batch: any) => currentBatchesByAdId.set(batch.adId, batch));
+          const currentBatches = Array.from(currentBatchesByAdId.values());
+          const currentBatchIds = new Set(currentBatches.map((batch: any) => batch.id));
+          const removedBatchAdIds: string[] = Array.from(new Set<string>(
+            listedBatches
+              .filter((batch: any) => batch.status === 'CANCELLED' || !currentBatchIds.has(batch.id))
+              .map((batch: any): string => batch.adId),
+          ));
           restored = {
             cloudId: cloudSession.id,
             businessAccount: cloudSession.businessAccount,
             businessName: cloudSession.businessName,
-            periodStart: typeof cloudSession.periodStart === 'string'
-              ? cloudSession.periodStart.slice(0, 10)
-              : new Date().toISOString().slice(0, 10),
-            periodEnd: typeof cloudSession.periodEnd === 'string'
-              ? cloudSession.periodEnd.slice(0, 10)
-              : new Date().toISOString().slice(0, 10),
+            periodStart: normalizePeriodInput(cloudSession.periodStart, 'start'),
+            periodEnd: normalizePeriodInput(cloudSession.periodEnd, 'end'),
             goal: ['PROFIT', 'WASTE', 'CASH', 'BALANCED'].includes(String(cloudSession.goal).toUpperCase())
               ? String(cloudSession.goal).toLowerCase() as Session['goal']
               : 'balanced',
             organizationId: cloudSession.organizationId || undefined,
             sharedCost: Number(cloudSession.sharedCost) || 0,
             sharedCostAllocation: (cloudSession.sharedCostAllocationMethod || 'equal') as Session['sharedCostAllocation'],
-            batches: (batchResult?.data?.listIntelliSokoBatches?.items || [])
-              .filter((batch: any) => batch && typeof batch.adId === 'string' && batch.adId.length > 0)
-              .map((batch: any) => ({
-              cloudId: batch.id,
-              adId: batch.adId,
-              name: String(batch.name || 'Item'),
-              itemCode: batch.itemCode || undefined,
-              category: batch.category || undefined,
-              quantityAcquired: Number(batch.quantityAcquired) || 0,
-              unitCost: Number(batch.unitCost) || 0,
-              transportCost: Number(batch.transportCost) || 0,
-              marketFees: Number(batch.marketFees) || 0,
-              minimumPrice: Number(batch.minimumPrice) || 0,
-              currentPrice: Number(batch.currentPrice) || 0,
-              })),
+            removedBatchAdIds,
+            batches: currentBatches.map((batch: any) => {
+              const hasEarlierBatch = listedBatches.some((earlierBatch: any) =>
+                earlierBatch.id !== batch.id
+                && earlierBatch.adId === batch.adId
+                && earlierBatch.createdAt
+                && batch.createdAt
+                && new Date(earlierBatch.createdAt).getTime() <= new Date(batch.createdAt).getTime()
+              );
+              return {
+                cloudId: batch.id,
+                createdAt: batch.createdAt || undefined,
+                salesStartAt: hasEarlierBatch ? batch.createdAt : undefined,
+                adId: batch.adId,
+                name: String(batch.name || 'Item'),
+                itemCode: batch.itemCode || undefined,
+                category: batch.category || undefined,
+                quantityAcquired: Number(batch.quantityAcquired) || 0,
+                stockRecordedAt: batch.stockRecordedAt || undefined,
+                unitCost: Number(batch.unitCost) || 0,
+                transportCost: Number(batch.transportCost) || 0,
+                marketFees: Number(batch.marketFees) || 0,
+                minimumPrice: Number(batch.minimumPrice) || 0,
+                currentPrice: Number(batch.currentPrice) || 0,
+              };
+            }),
           };
         } else {
           const raw = await AsyncStorage.getItem(`intelliSoko:session:${selectedBusiness.BusKntct}`);
@@ -907,12 +1095,8 @@ export default function IntelliSokoScreen() {
                 ...cachedSession,
                 businessAccount: selectedBusiness.BusKntct,
                 businessName: String(cachedSession.businessName || selectedBusiness.busName),
-                periodStart: typeof cachedSession.periodStart === 'string'
-                  ? cachedSession.periodStart
-                  : new Date().toISOString().slice(0, 10),
-                periodEnd: typeof cachedSession.periodEnd === 'string'
-                  ? cachedSession.periodEnd
-                  : new Date().toISOString().slice(0, 10),
+                periodStart: normalizePeriodInput(cachedSession.periodStart, 'start'),
+                periodEnd: normalizePeriodInput(cachedSession.periodEnd, 'end'),
                 goal: ['profit', 'waste', 'cash', 'balanced'].includes(String(cachedSession.goal))
                   ? cachedSession.goal as Session['goal']
                   : 'balanced',
@@ -920,9 +1104,13 @@ export default function IntelliSokoScreen() {
                 sharedCostAllocation: ['quantity', 'revenue', 'equal'].includes(String(cachedSession.sharedCostAllocation))
                   ? cachedSession.sharedCostAllocation as Session['sharedCostAllocation']
                   : 'equal',
+                removedBatchAdIds: Array.isArray(cachedSession.removedBatchAdIds)
+                  ? cachedSession.removedBatchAdIds.filter((adId): adId is string => typeof adId === 'string')
+                  : [],
                 batches: Array.isArray(cachedSession.batches)
                   ? cachedSession.batches.filter(batch => batch && typeof batch.adId === 'string').map(batch => ({
                     ...batch,
+                    localId: batch.localId || String(uuid.v4()),
                     name: String(batch.name || 'Item'),
                   }))
                   : [],
@@ -961,8 +1149,8 @@ export default function IntelliSokoScreen() {
               eventToken = eventPage?.nextToken || null;
             } while (eventToken);
 
-            const periodStartTime = new Date(`${restored.periodStart}T00:00:00`).getTime();
-            const periodEndTime = new Date(`${restored.periodEnd}T23:59:59`).getTime();
+            const periodStartTime = parsePeriodInput(restored.periodStart, 'start').getTime();
+            const periodEndTime = parsePeriodInput(restored.periodEnd, 'end').getTime();
 
             loadStage = 'reconciling historical NiSenti sales';
             for (const batch of restored.batches) {
@@ -1035,8 +1223,12 @@ export default function IntelliSokoScreen() {
           setPeriodStart(restored.periodStart);
           setPeriodEnd(restored.periodEnd);
           setGoal(restored.goal);
+          setSharedCost(String(restored.sharedCost));
+          setSharedCostAllocation(restored.sharedCostAllocation);
+          setSelectedOrganizationId(restored.organizationId || '');
         } else {
           setSession(null);
+          setLatestRecommendation(null);
         }
       } catch (error) {
         console.error(`Failed to load intelliSoko business data while ${loadStage}:`, error);
@@ -1046,20 +1238,18 @@ export default function IntelliSokoScreen() {
       }
     };
     void loadBusiness();
-  }, [selectedBusiness]);
+  }, [selectedBusiness, sessionReloadKey]);
 
   useEffect(() => {
     const businessAccount = selectedBusiness?.BusKntct;
-    if (!ownerSub || !businessAccount) return;
+    if (!businessAccount) return;
 
     const subscriptionVariables = {
-      ownerSub,
       filter: { businessAccount: { eq: businessAccount } },
     };
     const upsertRecord = (record: AnalyticsRecord | null | undefined) => {
       if (
         !record?.id
-        || record.ownerSub !== ownerSub
         || record.businessAccount !== businessAccount
       ) return;
       if (record.recordType !== 'REVENUE') {
@@ -1074,7 +1264,6 @@ export default function IntelliSokoScreen() {
     const removeRecord = (record: AnalyticsRecord | null | undefined) => {
       if (
         !record?.id
-        || record.ownerSub !== ownerSub
         || record.businessAccount !== businessAccount
       ) return;
       setAnalytics(previous => previous.filter(existing => existing.id !== record.id));
@@ -1085,29 +1274,29 @@ export default function IntelliSokoScreen() {
         query: onCreateBusinessPerformanceRecord,
         variables: subscriptionVariables,
       }) as unknown as Observable<any>).subscribe({
-        next: ({ value }: any) => upsertRecord(value?.data?.onCreateBusinessPerformanceRecord),
+        next: (result: any) => upsertRecord(result?.data?.onCreateBusinessPerformanceRecord),
         error: error => console.error('IntelliSoko sales-create subscription failed:', error),
       }),
       (client.graphql({
         query: onUpdateBusinessPerformanceRecord,
         variables: subscriptionVariables,
       }) as unknown as Observable<any>).subscribe({
-        next: ({ value }: any) => upsertRecord(value?.data?.onUpdateBusinessPerformanceRecord),
+        next: (result: any) => upsertRecord(result?.data?.onUpdateBusinessPerformanceRecord),
         error: error => console.error('IntelliSoko sales-update subscription failed:', error),
       }),
       (client.graphql({
         query: onDeleteBusinessPerformanceRecord,
         variables: subscriptionVariables,
       }) as unknown as Observable<any>).subscribe({
-        next: ({ value }: any) => removeRecord(value?.data?.onDeleteBusinessPerformanceRecord),
+        next: (result: any) => removeRecord(result?.data?.onDeleteBusinessPerformanceRecord),
         error: error => console.error('IntelliSoko sales-delete subscription failed:', error),
       }),
     ];
 
     return () => subscriptions.forEach(subscription => subscription.unsubscribe());
-  }, [ownerSub, selectedBusiness?.BusKntct]);
+  }, [selectedBusiness?.BusKntct]);
 
-  const saveSession = async (input: Session) => {
+  const saveSession = async (input: Session): Promise<boolean> => {
     const next = {
       ...input,
       batches: Array.from(new Map(input.batches.map(batch => [batch.adId, batch])).values()),
@@ -1115,7 +1304,7 @@ export default function IntelliSokoScreen() {
     setSession(next);
     await AsyncStorage.setItem(`intelliSoko:session:${next.businessAccount}`, JSON.stringify(next));
 
-    if (!ownerSub) return;
+    if (!ownerSub) return true;
     try {
       await client.graphql({
         query: createIntelliSokoSellerMemory,
@@ -1142,8 +1331,8 @@ export default function IntelliSokoScreen() {
           variables: {
             input: {
               id: cloudSessionId,
-              periodStart: `${next.periodStart}T00:00:00.000Z`,
-              periodEnd: `${next.periodEnd}T23:59:59.000Z`,
+              periodStart: parsePeriodInput(next.periodStart, 'start').toISOString(),
+              periodEnd: parsePeriodInput(next.periodEnd, 'end').toISOString(),
               goal: next.goal.toUpperCase(),
               status: 'ACTIVE',
               businessName: next.businessName,
@@ -1161,8 +1350,8 @@ export default function IntelliSokoScreen() {
               ownerSub,
               businessAccount: next.businessAccount,
               businessName: next.businessName,
-              periodStart: `${next.periodStart}T00:00:00.000Z`,
-              periodEnd: `${next.periodEnd}T23:59:59.000Z`,
+              periodStart: parsePeriodInput(next.periodStart, 'start').toISOString(),
+              periodEnd: parsePeriodInput(next.periodEnd, 'end').toISOString(),
               goal: next.goal.toUpperCase(),
               status: 'ACTIVE',
               organizationId: next.organizationId,
@@ -1175,7 +1364,8 @@ export default function IntelliSokoScreen() {
         if (cloudSessionId) setSession({ ...next, cloudId: cloudSessionId });
       }
 
-      if (!cloudSessionId) return;
+      if (!cloudSessionId) return false;
+      const persistedSession = { ...next, cloudId: cloudSessionId };
       for (const batch of next.batches) {
         const batchInput = {
           sessionId: cloudSessionId,
@@ -1186,6 +1376,7 @@ export default function IntelliSokoScreen() {
           category: batch.category,
           itemCode: batch.itemCode,
           quantityAcquired: batch.quantityAcquired,
+          stockRecordedAt: batch.stockRecordedAt,
           unitCost: batch.unitCost,
           transportCost: batch.transportCost,
           marketFees: batch.marketFees,
@@ -1209,8 +1400,127 @@ export default function IntelliSokoScreen() {
           }
         }
       }
+      setSession(persistedSession);
+      setSelectedSessionId(cloudSessionId);
+      setSessionHistory(previous => {
+        const existing = previous.find(item => item.id === cloudSessionId);
+        return [{
+          ...existing,
+          id: cloudSessionId!,
+          businessAccount: next.businessAccount,
+          businessName: next.businessName,
+          periodStart: parsePeriodInput(next.periodStart, 'start').toISOString(),
+          periodEnd: parsePeriodInput(next.periodEnd, 'end').toISOString(),
+          goal: next.goal.toUpperCase(),
+          status: 'ACTIVE',
+          createdAt: existing?.createdAt,
+          updatedAt: new Date().toISOString(),
+        }, ...previous.filter(item => item.id !== cloudSessionId)];
+      });
+      return true;
     } catch (error) {
       console.error('Failed to persist intelliSoko session:', error);
+      return false;
+    }
+  };
+
+  const startNewSession = () => {
+    if (!selectedBusiness) return;
+
+    const createSession = async () => {
+      if (sessionActionInFlight.current) return;
+      sessionActionInFlight.current = true;
+      try {
+        const start = parsePeriodInput(periodStart, 'start');
+        const end = parsePeriodInput(periodEnd, 'end');
+        if (end.getTime() < start.getTime()) {
+          Alert.alert(tr('title'), tr('guideInvalidPeriod'));
+          return;
+        }
+
+        const activeSessions = sessionHistory.filter(item => item.status === 'ACTIVE');
+        for (const activeSession of activeSessions) {
+          const closeResult: any = await client.graphql({
+            query: updateIntelliSokoSession,
+            variables: { input: { id: activeSession.id, status: 'CLOSED' } },
+          });
+          if (!closeResult?.data?.updateIntelliSokoSession?.id) {
+            throw new Error(`IntelliSoko session ${activeSession.id} could not be closed`);
+          }
+        }
+        if (activeSessions.length) {
+          setSessionHistory(previous => previous.map(item =>
+            item.status === 'ACTIVE' ? { ...item, status: 'CLOSED' } : item,
+          ));
+        }
+
+        const next: Session = {
+          businessAccount: selectedBusiness.BusKntct,
+          businessName: selectedBusiness.busName,
+          periodStart,
+          periodEnd,
+          goal,
+          organizationId: selectedOrganizationId || undefined,
+          sharedCost: numberValue(sharedCost),
+          sharedCostAllocation,
+          batches: [],
+          removedBatchAdIds: [],
+        };
+        const result: any = await client.graphql({
+          query: createIntelliSokoSession,
+          variables: {
+            input: {
+              ownerSub,
+              businessAccount: next.businessAccount,
+              businessName: next.businessName,
+              periodStart: start.toISOString(),
+              periodEnd: end.toISOString(),
+              goal: next.goal.toUpperCase(),
+              status: 'ACTIVE',
+              organizationId: next.organizationId,
+              sharedCostAllocationMethod: next.sharedCostAllocation,
+              sharedCost: next.sharedCost,
+            },
+          },
+        });
+        const cloudSession = result?.data?.createIntelliSokoSession;
+        if (!cloudSession?.id) throw new Error('New IntelliSoko session was not confirmed');
+
+        const createdSession: Session = { ...next, cloudId: cloudSession.id };
+        setSession(createdSession);
+        setSelectedSessionId(cloudSession.id);
+        setLatestRecommendation(null);
+        await AsyncStorage.setItem(`intelliSoko:session:${next.businessAccount}`, JSON.stringify(createdSession));
+        setSessionHistory(previous => [{
+          id: cloudSession.id,
+          businessAccount: next.businessAccount,
+          businessName: next.businessName,
+          periodStart: start.toISOString(),
+          periodEnd: end.toISOString(),
+          goal: next.goal.toUpperCase(),
+          status: 'ACTIVE',
+          createdAt: cloudSession.createdAt,
+          updatedAt: cloudSession.updatedAt,
+        }, ...previous.filter(item => item.id !== cloudSession.id)]);
+      } catch (error) {
+        console.error('Failed to start new intelliSoko session:', error);
+        Alert.alert(tr('title'), tr('newSessionFailed'));
+      } finally {
+        sessionActionInFlight.current = false;
+      }
+    };
+
+    if (session) {
+      Alert.alert(
+        tr('newSession'),
+        tr('newSessionConfirm'),
+        [
+          { text: tr('cancel'), style: 'cancel' },
+          { text: tr('newSession'), onPress: () => void createSession() },
+        ],
+      );
+    } else {
+      void createSession();
     }
   };
 
@@ -1223,8 +1533,12 @@ export default function IntelliSokoScreen() {
       return;
     }
     pendingAdAdds.current.add(ad.id);
+    const createdAt = new Date().toISOString();
     const batch: Batch = {
+      localId: String(uuid.v4()),
       adId: ad.id,
+      createdAt,
+      salesStartAt: session?.removedBatchAdIds?.includes(ad.id) ? createdAt : undefined,
       name: ad.sokoname,
       itemCode: ad.itemCodeBar || undefined,
       category: ad.businessType || undefined,
@@ -1245,6 +1559,7 @@ export default function IntelliSokoScreen() {
       sharedCost: numberValue(sharedCost),
       sharedCostAllocation,
       batches: [],
+      removedBatchAdIds: [],
     };
     try {
       await saveSession({ ...next, periodStart, periodEnd, goal, batches: [...next.batches, batch] });
@@ -1254,40 +1569,142 @@ export default function IntelliSokoScreen() {
   };
 
   const updateBatch = async (adId: string, patch: Partial<Batch>) => {
-    if (!session) return;
-    await saveSession({
+    if (!session) return false;
+    const currentBatch = session.batches.find(batch => batch.adId === adId);
+    if (!currentBatch) return false;
+    if (
+      patch.quantityAcquired !== undefined
+      && isIntelliSokoStockRecorded(currentBatch)
+      && patch.quantityAcquired !== currentBatch.quantityAcquired
+    ) {
+      Alert.alert(tr('title'), tr('stockLocked'));
+      return false;
+    }
+    if (
+      isIntelliSokoStockRecorded(currentBatch)
+      && Object.prototype.hasOwnProperty.call(patch, 'stockRecordedAt')
+      && patch.stockRecordedAt !== currentBatch.stockRecordedAt
+    ) {
+      Alert.alert(tr('title'), tr('stockLocked'));
+      return false;
+    }
+    return saveSession({
       ...session,
       batches: session.batches.map(batch => batch.adId === adId ? { ...batch, ...patch } : batch),
     });
   };
 
+  const saveStartingStock = async (batch: Batch) => {
+    if (isIntelliSokoStockRecorded(batch) || stockSaveInFlight.current.has(batch.adId)) return;
+    const quantity = Number((stockDrafts[batch.adId] || '').trim());
+    if (!Number.isFinite(quantity) || quantity <= 0) {
+      Alert.alert(tr('title'), tr('guideInvalidInput'));
+      return;
+    }
+    stockSaveInFlight.current.add(batch.adId);
+    try {
+      const saved = await updateBatch(batch.adId, {
+        quantityAcquired: quantity,
+        stockRecordedAt: new Date().toISOString(),
+      });
+      if (!saved) Alert.alert(tr('title'), tr('stockSyncFailed'));
+    } catch (error) {
+      console.error('Failed to save intelliSoko starting stock:', error);
+      Alert.alert(tr('title'), tr('stockSyncFailed'));
+    } finally {
+      stockSaveInFlight.current.delete(batch.adId);
+    }
+  };
+
   const removeBatch = async (adId: string) => {
     if (!session) return;
-    await saveSession({ ...session, batches: session.batches.filter(batch => batch.adId !== adId) });
+    const batch = session.batches.find(item => item.adId === adId);
+    if (!batch) return;
+
+    Alert.alert(
+      tr('removeItem'),
+      tr('removeBatchConfirm', { item: batch.name }),
+      [
+        { text: tr('cancel'), style: 'cancel' },
+        {
+          text: tr('removeItem'),
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              if (batch.cloudId) {
+                const result: any = await client.graphql({
+                  query: updateIntelliSokoBatch,
+                  variables: { input: { id: batch.cloudId, status: 'CANCELLED' } },
+                });
+                if (!result?.data?.updateIntelliSokoBatch?.id) {
+                  throw new Error('Batch cancellation was not confirmed');
+                }
+              }
+              await saveSession({
+                ...session,
+                removedBatchAdIds: Array.from(new Set([...(session.removedBatchAdIds || []), adId])),
+                batches: session.batches.filter(item => item.adId !== adId),
+              });
+            } catch (error) {
+              console.error('Failed to remove intelliSoko batch:', error);
+              Alert.alert(tr('title'), tr('removeBatchFailed'));
+            }
+          },
+        },
+      ],
+    );
   };
 
   const analyticsForBatch = (batch: Batch) => uniqueAnalyticsRecords(analytics.filter(record =>
     record.recordType === 'REVENUE'
     && isRecordForBatch(record, batch)
-    && new Date(record.occurredAt).getTime() >= new Date(`${periodStart}T00:00:00`).getTime()
-    && new Date(record.occurredAt).getTime() <= new Date(`${periodEnd}T23:59:59`).getTime()
+    && new Date(record.occurredAt).getTime() >= parsePeriodInput(periodStart, 'start').getTime()
+    && new Date(record.occurredAt).getTime() <= parsePeriodInput(periodEnd, 'end').getTime()
   ));
 
   const batchMetrics = (batch: Batch) => {
     const records = analyticsForBatch(batch);
-    const quantitySold = records.reduce((sum, record) => sum + (Number(record.quantity) || 0), 0);
     const revenueKes = records.reduce((sum, record) => sum + (Number(record.amountKes) || 0), 0);
-    const remaining = Math.max(0, batch.quantityAcquired - quantitySold);
-    const elapsedHours = Math.max(0.25, (Date.now() - new Date(`${periodStart}T00:00:00`).getTime()) / 3600000);
-    const velocity = quantitySold / elapsedHours;
-    const deadline = new Date(`${periodEnd}T23:59:59`).getTime();
+    const demandForecast = forecastIntelliSokoDemand({
+      quantityAcquired: batch.quantityAcquired,
+      sales: records.map(record => ({
+        quantity: Number(record.quantity) || 0,
+        occurredAt: record.occurredAt,
+      })),
+      stockRecordedAt: batch.stockRecordedAt,
+      legacyStockStartAt: batch.createdAt || undefined,
+      periodStartAt: parsePeriodInput(periodStart, 'start').getTime(),
+      periodEndAt: parsePeriodInput(periodEnd, 'end').getTime(),
+      nowAt: Date.now(),
+      requestedForecastHours: 0,
+    });
+    const quantitySold = demandForecast.observedQuantitySold;
+    const remaining = demandForecast.remainingStock;
+    const velocity = demandForecast.exposureHours > 0
+      ? quantitySold / demandForecast.exposureHours
+      : 0;
+    const deadline = parsePeriodInput(periodEnd, 'end').getTime();
     const remainingHours = Math.max(0.25, (deadline - Date.now()) / 3600000);
     const requiredVelocity = remaining / remainingHours;
     const finishHours = velocity > 0 ? remaining / velocity : null;
     const totalCost = batch.quantityAcquired * batch.unitCost + batch.transportCost + batch.marketFees;
-    const realizedCost = quantitySold * batch.unitCost;
+    const directCostPerUnit = batch.quantityAcquired > 0
+      ? (batch.transportCost + batch.marketFees) / batch.quantityAcquired
+      : 0;
+    const realizedCost = quantitySold * (batch.unitCost + directCostPerUnit);
     const profit = revenueKes - realizedCost;
-    return { records, quantitySold, revenueKes, remaining, velocity, requiredVelocity, finishHours, totalCost, profit };
+    return {
+      records,
+      demandForecast,
+      quantitySold,
+      revenueKes,
+      remaining,
+      velocity,
+      requiredVelocity,
+      finishHours,
+      totalCost,
+      profit,
+    };
   };
 
   const recordManualSale = async () => {
@@ -1310,7 +1727,8 @@ export default function IntelliSokoScreen() {
 
     try {
       setSaving(true);
-      const saleReference = `intellisoko-${batch.adId}-${Date.now()}`;
+      const batchReferenceId = batch.cloudId || batch.localId || batch.adId;
+      const saleReference = `intellisoko-batch-${batchReferenceId}-${Date.now()}`;
       await saveBusinessPerformanceEntry({
         ownerSub,
         businessAccount: selectedBusiness.BusKntct,
@@ -1372,12 +1790,12 @@ export default function IntelliSokoScreen() {
       ]));
 
       if (session?.cloudId && batch.cloudId) {
-        const periodStartTime = new Date(`${periodStart}T00:00:00`).getTime();
-        const periodEndTime = new Date(`${periodEnd}T23:59:59`).getTime();
+        const periodStartTime = parsePeriodInput(periodStart, 'start').getTime();
+        const periodEndTime = parsePeriodInput(periodEnd, 'end').getTime();
         const quantitySold = refreshedAnalytics
           .filter(record =>
             record.recordType === 'REVENUE'
-            && record.itemName?.trim().toLowerCase() === batch.name.trim().toLowerCase()
+            && isRecordForBatch(record, batch)
             && new Date(record.occurredAt).getTime() >= periodStartTime
             && new Date(record.occurredAt).getTime() <= periodEndTime
           )
@@ -1400,7 +1818,8 @@ export default function IntelliSokoScreen() {
       console.error('Failed to record intelliSoko sale:', error);
       try {
         await NetInfo.fetch();
-        const offlineReference = `intellisoko-offline-${batch.adId}-${Date.now()}`;
+        const batchReferenceId = batch.cloudId || batch.localId || batch.adId;
+        const offlineReference = `intellisoko-batch-${batchReferenceId}-${Date.now()}`;
         await client.graphql({
           query: createIntelliSokoOfflineQueue,
           variables: {
@@ -1448,8 +1867,18 @@ export default function IntelliSokoScreen() {
     const batch = session?.batches.find(item => item.adId === scenarioAdId);
     const enteredPrice = numberValue(scenarioPrice);
     const hours = numberValue(scenarioHours);
-    if (!batch || !selectedBusiness || !signedInEmail || enteredPrice <= 0 || hours <= 0) {
+    if (
+      !batch
+      || !selectedBusiness
+      || !signedInEmail
+      || enteredPrice <= 0
+      || hours <= 0
+    ) {
       Alert.alert(tr('title'), tr('validScenarioInput'));
+      return;
+    }
+    if (!isIntelliSokoStockRecorded(batch)) {
+      Alert.alert(tr('title'), tr('stockRequiredForForecast'));
       return;
     }
     scenarioRunningRef.current = true;
@@ -1464,14 +1893,38 @@ export default function IntelliSokoScreen() {
       }
 
       const metrics = batchMetrics(batch);
-      const priceFactor = batch.currentPrice > 0 ? price / batch.currentPrice : 1;
-      const demandFactor = priceFactor < 1 ? 1 + (1 - priceFactor) * 1.8 : Math.max(0.35, 1 - (priceFactor - 1));
-      const projectedSold = Math.min(metrics.remaining, Math.round(metrics.velocity * demandFactor * hours));
-      const unitCostKes = batch.unitCost;
+      const forecast = forecastIntelliSokoDemand({
+        quantityAcquired: batch.quantityAcquired,
+        sales: metrics.records.map(record => ({
+          quantity: Number(record.quantity) || 0,
+          occurredAt: record.occurredAt,
+        })),
+        stockRecordedAt: batch.stockRecordedAt,
+        legacyStockStartAt: batch.createdAt || undefined,
+        periodStartAt: parsePeriodInput(periodStart, 'start').getTime(),
+        periodEndAt: parsePeriodInput(periodEnd, 'end').getTime(),
+        nowAt: Date.now(),
+        requestedForecastHours: hours,
+      });
+      if (forecast.forecastHours <= 0) {
+        Alert.alert(tr('title'), tr('forecastWindowUnavailable'));
+        return;
+      }
+      const roundUnits = (value: number) => Number(value.toFixed(1));
+      const projectedSold = roundUnits(forecast.expectedSold);
       const projectedRevenue = projectedSold * price;
-      const projectedProfit = projectedRevenue - projectedSold * unitCostKes;
-      const remaining = Math.max(0, metrics.remaining - projectedSold);
-      const confidence = metrics.records.length >= 10 ? 72 : metrics.records.length >= 3 ? 58 : 42;
+      const directCostPerUnit = batch.quantityAcquired > 0
+        ? (batch.transportCost + batch.marketFees) / batch.quantityAcquired
+        : 0;
+      const projectedProfit = projectedRevenue
+        - projectedSold * (batch.unitCost + directCostPerUnit);
+      const remaining = Math.max(0, forecast.remainingStock - projectedSold);
+      const lowerSold = roundUnits(forecast.lowerSold);
+      const medianSold = roundUnits(forecast.medianSold);
+      const upperSold = roundUnits(forecast.upperSold);
+      const sellThroughPercent = Math.round(forecast.sellThroughProbability * 100);
+      const evidenceTier = tr(`evidence${forecast.evidenceTier[0]}${forecast.evidenceTier.slice(1).toLowerCase()}`);
+      const priceResponseAssumption = 'Acquisition cost is the historical price proxy; price response is not estimated because sales exposure by selling price is unavailable.';
 
       const feeQuote = await getScenarioFeeQuote();
       if (nationality && !hasValidDisplayCurrencyRate(nationality, ratesMap)) {
@@ -1499,20 +1952,59 @@ export default function IntelliSokoScreen() {
                 scenarioInput: JSON.stringify({
                   adId: batch.adId,
                   price,
-                  hours,
+                  hours: forecast.forecastHours,
                   goal,
                 }),
-                baselineOutcome: JSON.stringify({ unitsRemaining: metrics.remaining, currentVelocity: metrics.velocity }),
-                proposedOutcome: JSON.stringify({ projectedSold, projectedRevenue, projectedProfit, remaining }),
-                medianOutcome: JSON.stringify({ projectedSold, projectedRevenue, projectedProfit, remaining }),
-                minimumOutcome: JSON.stringify({ projectedSold: Math.round(projectedSold * 0.7), projectedRevenue: projectedRevenue * 0.7, projectedProfit: projectedProfit * 0.7, remaining }),
-                maximumOutcome: JSON.stringify({ projectedSold: Math.min(metrics.remaining, Math.round(projectedSold * 1.25)), projectedRevenue: projectedRevenue * 1.25, projectedProfit: projectedProfit * 1.25, remaining }),
-                confidenceScore: confidence,
-                assumptions: JSON.stringify({ demandFactor, source: 'DIRECTIONAL_MVP' }),
-                missingEvidence: confidence < 58 ? ['INSufficient historical sales'] : [],
-                reasonCodes: [demandFactor > 1 ? 'PRICE_REDUCTION_MAY_INCREASE_VELOCITY' : 'PRICE_CHANGE_MAY_REDUCE_DEMAND'],
-                plainLanguageSummary: `${batch.name}: roughly ${projectedSold} units sold in ${hours} hours with ${confidence}% confidence.`,
-                modelVersion: 'intellisoko-mvp-1',
+                baselineOutcome: JSON.stringify({
+                  unitsRemaining: forecast.remainingStock,
+                  observedSalesPerHour: forecast.exposureHours > 0
+                    ? forecast.observedQuantitySold / forecast.exposureHours
+                    : 0,
+                  historicalPriceProxy: batch.unitCost,
+                }),
+                proposedOutcome: JSON.stringify({
+                  projectedSold,
+                  projectedRevenue,
+                  projectedProfit,
+                  remaining,
+                  lowerSold,
+                  medianSold,
+                  upperSold,
+                  sellThroughProbability: forecast.sellThroughProbability,
+                }),
+                medianOutcome: JSON.stringify({
+                  projectedSold: medianSold,
+                  projectedRevenue: medianSold * price,
+                  projectedProfit: medianSold * (price - batch.unitCost - directCostPerUnit),
+                  remaining: Math.max(0, forecast.remainingStock - medianSold),
+                }),
+                minimumOutcome: JSON.stringify({
+                  projectedSold: lowerSold,
+                  projectedRevenue: lowerSold * price,
+                  projectedProfit: lowerSold * (price - batch.unitCost - directCostPerUnit),
+                  remaining: Math.max(0, forecast.remainingStock - lowerSold),
+                }),
+                maximumOutcome: JSON.stringify({
+                  projectedSold: upperSold,
+                  projectedRevenue: upperSold * price,
+                  projectedProfit: upperSold * (price - batch.unitCost - directCostPerUnit),
+                  remaining: Math.max(0, forecast.remainingStock - upperSold),
+                }),
+                confidenceScore: null,
+                assumptions: JSON.stringify({
+                  model: 'GAMMA_POISSON_NEGATIVE_BINOMIAL',
+                  predictiveInterval: 0.8,
+                  priceAtAcquisitionProxy: batch.unitCost,
+                  priceResponseAssumption,
+                  priceResponseEstimated: false,
+                }),
+                missingEvidence: [
+                  ...(forecast.evidenceTier === 'LIMITED' ? ['LIMITED_IN_STOCK_EXPOSURE'] : []),
+                  'SELLING_PRICE_EXPOSURE_HISTORY',
+                ],
+                reasonCodes: ['PRICE_RESPONSE_NOT_ESTIMATED'],
+                plainLanguageSummary: `${batch.name}: estimated ${projectedSold} units sold in ${forecast.forecastHours} hours; 80% predictive range ${lowerSold}-${upperSold}; sell-through probability ${sellThroughPercent}%.`,
+                modelVersion: 'intellisoko-demand-v2',
                 saved: false,
                 charged: true,
               },
@@ -1536,14 +2028,19 @@ export default function IntelliSokoScreen() {
                 expectedUnitsRemaining: remaining,
                 expectedRevenue: projectedRevenue,
                 expectedProfit: projectedProfit,
-                worstCaseProfit: projectedProfit * 0.7,
+                worstCaseProfit: lowerSold * (price - batch.unitCost - directCostPerUnit),
                 expectedWaste: remaining,
-                sellThroughProbability: metrics.remaining > 0 ? projectedSold / metrics.remaining : 1,
-                confidenceScore: confidence,
-                reasonCodes: [demandFactor > 1 ? 'PRICE_REDUCTION_MAY_INCREASE_VELOCITY' : 'PRICE_CHANGE_MAY_REDUCE_DEMAND'],
-                explanation: 'Directional scenario based on observed NiSenti sales velocity and the proposed price change.',
-                assumptions: JSON.stringify({ demandFactor, source: 'DIRECTIONAL_MVP' }),
-                modelVersion: 'intellisoko-mvp-1',
+                sellThroughProbability: forecast.sellThroughProbability,
+                confidenceScore: null,
+                reasonCodes: ['PRICE_RESPONSE_NOT_ESTIMATED'],
+                explanation: 'Demand is forecast from observed in-stock sales exposure. The acquisition cost is retained as the historical price proxy, but no price elasticity is inferred without sales exposure at multiple prices.',
+                assumptions: JSON.stringify({
+                  model: 'GAMMA_POISSON_NEGATIVE_BINOMIAL',
+                  predictiveInterval: 0.8,
+                  priceAtAcquisitionProxy: batch.unitCost,
+                  priceResponseEstimated: false,
+                }),
+                modelVersion: 'intellisoko-demand-v2',
                 decision: 'PENDING',
               },
             },
@@ -1557,11 +2054,18 @@ export default function IntelliSokoScreen() {
       Alert.alert(
         tr('scenarioResultTitle'),
         [
-          tr('scenarioEstimate', { item: batch.name, sold: projectedSold, hours }),
+          tr('scenarioEstimate', { item: batch.name, sold: projectedSold, hours: forecast.forecastHours }),
+          tr('forecastRange', { lower: lowerSold, upper: upperSold }),
+          tr('sellThroughProbability', { probability: sellThroughPercent }),
+          tr('evidenceSummary', {
+            tier: evidenceTier,
+            sales: forecast.observedSaleCount,
+            hours: forecast.exposureHours.toFixed(1),
+          }),
           tr('projectedRevenue', { amount: formatCurrency(projectedRevenue) }),
           tr('projectedProfit', { amount: formatCurrency(projectedProfit) }),
           tr('estimatedRemaining', { units: remaining }),
-          tr('confidence', { confidence }),
+          tr('priceResponseUnknown'),
           tr('directionalCaveat'),
           ...(scenarioPersistenceFailed ? [tr('scenarioPersistenceFailed')] : []),
         ].join('\n'),
@@ -1691,7 +2195,7 @@ export default function IntelliSokoScreen() {
     setGuidedBatchId(ad.id);
     setGuidedInput(String(existingBatch?.quantityAcquired || ''));
     setGuidedError(false);
-    setGuidedStep('quantity');
+    setGuidedStep(existingBatch && isIntelliSokoStockRecorded(existingBatch) ? 'unitCost' : 'quantity');
   };
 
   const submitGuidedValue = async () => {
@@ -1730,7 +2234,9 @@ export default function IntelliSokoScreen() {
     };
     const batchField = guidedFields[guidedStep];
     if (!batchField) return;
-    await updateBatch(guidedBatchId, { [batchField]: storedValue });
+    await updateBatch(guidedBatchId, guidedStep === 'quantity'
+      ? { [batchField]: storedValue, stockRecordedAt: new Date().toISOString() }
+      : { [batchField]: storedValue });
     setGuidedError(false);
 
     const currentIndex = GUIDED_SETUP_STEPS.indexOf(guidedStep);
@@ -1757,6 +2263,8 @@ export default function IntelliSokoScreen() {
   const guidedQuestion = guidedStep && guidedStep !== 'complete'
     ? tr('guideQuestion', { field: guidedQuestionFields[guidedStep] })
     : '';
+  const guidedPeriodEndpoint = guidedStep === 'periodStart' ? 'start' : 'end';
+  const guidedPeriodValue = guidedPeriodEndpoint === 'start' ? periodStart : periodEnd;
   const guidedHint = guidedStep === 'periodStart' || guidedStep === 'periodEnd'
     ? tr('guideDateHint')
     : guidedStep === 'quantity'
@@ -1766,7 +2274,7 @@ export default function IntelliSokoScreen() {
         ? tr('guideMoneyHint', { currency: inputCurrency })
         : tr('guideSelectHint');
   const guidedStepNumber = guidedStep ? GUIDED_SETUP_STEPS.indexOf(guidedStep) + 1 : 0;
-  const commitCurrencyInput = async (value: string, onSave: (amount: number) => Promise<void>) => {
+  const commitCurrencyInput = async (value: string, onSave: (amount: number) => Promise<unknown>) => {
     const enteredAmount = Number(value.trim());
     if (!Number.isFinite(enteredAmount) || enteredAmount < 0) {
       Alert.alert(tr('title'), tr('guideInvalidInput'));
@@ -1857,15 +2365,28 @@ export default function IntelliSokoScreen() {
 
                 {(guidedStep === 'periodStart' || guidedStep === 'periodEnd') && (
                   <>
-                    <TouchableOpacity
-                      accessibilityRole="button"
-                      accessibilityLabel={tr(guidedStep === 'periodStart' ? 'chooseStartDate' : 'chooseEndDate', { date: guidedStep === 'periodStart' ? periodStart : periodEnd })}
-                      accessibilityHint={tr('guideDateHint')}
-                      onPress={() => setDatePickerTarget(guidedStep === 'periodStart' ? 'start' : 'end')}
-                      style={[styles.input, { justifyContent: 'center' }]}
-                    >
-                      <Text style={{ color: '#222', fontWeight: '700' }}>{guidedStep === 'periodStart' ? periodStart : periodEnd}</Text>
-                    </TouchableOpacity>
+                    <Text style={styles.label}>{tr(guidedPeriodEndpoint === 'start' ? 'startDate' : 'endDate')}</Text>
+                    <View style={styles.row}>
+                      <TouchableOpacity
+                        accessibilityRole="button"
+                        accessibilityLabel={tr(guidedPeriodEndpoint === 'start' ? 'chooseStartDate' : 'chooseEndDate', { date: formatPeriodDate(guidedPeriodValue, guidedPeriodEndpoint) })}
+                        accessibilityHint={tr('guideDateHint')}
+                        onPress={() => setDatePickerTarget(guidedPeriodEndpoint === 'start' ? 'startDate' : 'endDate')}
+                        style={[styles.input, { flexGrow: 1, justifyContent: 'center' }]}
+                      >
+                        <Text style={{ color: '#222', fontWeight: '700' }}>{formatPeriodDate(guidedPeriodValue, guidedPeriodEndpoint)}</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        accessibilityRole="button"
+                        accessibilityLabel={`${tr(guidedPeriodEndpoint === 'start' ? 'startTime' : 'endTime')}: ${formatPeriodTime(guidedPeriodValue, guidedPeriodEndpoint)}`}
+                        accessibilityHint={tr('guideDateHint')}
+                        onPress={() => setDatePickerTarget(guidedPeriodEndpoint === 'start' ? 'startTime' : 'endTime')}
+                        style={[styles.input, { justifyContent: 'center' }]}
+                      >
+                        <Text style={styles.note}>{tr(guidedPeriodEndpoint === 'start' ? 'startTime' : 'endTime')}</Text>
+                        <Text style={{ color: '#222', fontWeight: '700' }}>{formatPeriodTime(guidedPeriodValue, guidedPeriodEndpoint)}</Text>
+                      </TouchableOpacity>
+                    </View>
                     {guidedError && <Text style={[styles.note, { color: '#b42318', marginTop: 8 }]}>{tr('guideInvalidPeriod')}</Text>}
                     <TouchableOpacity
                       accessibilityRole="button"
@@ -1874,10 +2395,12 @@ export default function IntelliSokoScreen() {
                       onPress={() => {
                         setGuidedError(false);
                         if (guidedStep === 'periodStart') {
+                          setDatePickerTarget(null);
                           setGuidedStep('periodEnd');
-                        } else if (parseDateInput(periodEnd).getTime() < parseDateInput(periodStart).getTime()) {
+                        } else if (parsePeriodInput(periodEnd, 'end').getTime() < parsePeriodInput(periodStart, 'start').getTime()) {
                           setGuidedError(true);
                         } else {
+                          setDatePickerTarget(null);
                           setGuidedStep('sharedCost');
                         }
                       }}
@@ -1885,20 +2408,7 @@ export default function IntelliSokoScreen() {
                       <Text style={styles.buttonText}>{tr('guideContinue')}</Text>
                     </TouchableOpacity>
                     <Text style={styles.note}>{tr('guideContinueHint')}</Text>
-                    {datePickerTarget && (
-                      <DateTimePicker
-                        value={parseDateInput(datePickerTarget === 'start' ? periodStart : periodEnd)}
-                        mode="date"
-                        onChange={(_, date) => {
-                          if (date) {
-                            const selectedDate = formatDateInput(date);
-                            if (datePickerTarget === 'start') setPeriodStart(selectedDate);
-                            else setPeriodEnd(selectedDate);
-                          }
-                          setDatePickerTarget(null);
-                        }}
-                      />
-                    )}
+                    {renderPeriodPicker()}
                   </>
                 )}
 
@@ -2027,6 +2537,45 @@ export default function IntelliSokoScreen() {
         {!guidedStep && selectedBusiness && (
           <>
             <View style={styles.panel}>
+              <Text style={styles.panelTitle}>{tr('sessionHistory')}</Text>
+              {sessionHistory.map(item => (
+                <TouchableOpacity
+                  key={item.id}
+                  accessibilityRole="button"
+                  accessibilityHint={tr('openSessionHint')}
+                  style={[
+                    styles.chip,
+                    selectedSessionId === item.id ? styles.chipActive : null,
+                    { alignSelf: 'flex-start' },
+                  ]}
+                  onPress={() => {
+                    if (selectedSessionId === item.id) return;
+                    setSession(null);
+                    setLatestRecommendation(null);
+                    setSelectedSessionId(item.id);
+                    setSessionReloadKey(value => value + 1);
+                  }}
+                >
+                  <Text style={[
+                    styles.chipText,
+                    selectedSessionId === item.id ? styles.chipTextActive : null,
+                  ]}>
+                    {`${formatPeriodDate(normalizePeriodInput(item.periodStart, 'start'), 'start')} ${formatPeriodTime(normalizePeriodInput(item.periodStart, 'start'), 'start')} – ${formatPeriodDate(normalizePeriodInput(item.periodEnd, 'end'), 'end')} ${formatPeriodTime(normalizePeriodInput(item.periodEnd, 'end'), 'end')} · ${tr(`sessionStatus${String(item.status || 'ACTIVE').toLowerCase().replace(/^\w/, letter => letter.toUpperCase())}`)}`}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+              {!sessionHistory.length && <Text style={styles.note}>{tr('noPastSessions')}</Text>}
+              <TouchableOpacity
+                accessibilityRole="button"
+                style={[styles.button, { backgroundColor: '#1678b9' }]}
+                onPress={startNewSession}
+              >
+                <Text style={styles.buttonText}>{tr('newSession')}</Text>
+              </TouchableOpacity>
+              <Text style={styles.note}>{tr('openSessionHint')}</Text>
+            </View>
+
+            <View style={styles.panel}>
               <Text style={styles.panelTitle}>{t.organization}</Text>
               <View style={styles.row}>
                 <TouchableOpacity
@@ -2066,39 +2615,50 @@ export default function IntelliSokoScreen() {
             <View style={styles.panel}>
               <Text style={styles.panelTitle}>{t.period}</Text>
               <Text style={styles.label}>{tr('startDate')}</Text>
-              <TouchableOpacity
-                accessibilityRole="button"
-                accessibilityLabel={tr('chooseStartDate', { date: periodStart })}
-                accessibilityHint={tr('guideDateHint')}
-                onPress={() => setDatePickerTarget('start')}
-                style={[styles.input, { justifyContent: 'center' }]}
-              >
-                <Text style={{ color: '#222', fontWeight: '700' }}>{periodStart}</Text>
-              </TouchableOpacity>
+              <View style={styles.row}>
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel={tr('chooseStartDate', { date: formatPeriodDate(periodStart, 'start') })}
+                  accessibilityHint={tr('guideDateHint')}
+                  onPress={() => setDatePickerTarget('startDate')}
+                  style={[styles.input, { flexGrow: 1, justifyContent: 'center' }]}
+                >
+                  <Text style={{ color: '#222', fontWeight: '700' }}>{formatPeriodDate(periodStart, 'start')}</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel={`${tr('startTime')}: ${formatPeriodTime(periodStart, 'start')}`}
+                  accessibilityHint={tr('guideDateHint')}
+                  onPress={() => setDatePickerTarget('startTime')}
+                  style={[styles.input, { justifyContent: 'center' }]}
+                >
+                  <Text style={styles.note}>{tr('startTime')}</Text>
+                  <Text style={{ color: '#222', fontWeight: '700' }}>{formatPeriodTime(periodStart, 'start')}</Text>
+                </TouchableOpacity>
+              </View>
               <Text style={styles.label}>{tr('endDate')}</Text>
-              <TouchableOpacity
-                accessibilityRole="button"
-                accessibilityLabel={tr('chooseEndDate', { date: periodEnd })}
-                accessibilityHint={tr('guideDateHint')}
-                onPress={() => setDatePickerTarget('end')}
-                style={[styles.input, { justifyContent: 'center' }]}
-              >
-                <Text style={{ color: '#222', fontWeight: '700' }}>{periodEnd}</Text>
-              </TouchableOpacity>
-              {datePickerTarget && (
-                <DateTimePicker
-                  value={parseDateInput(datePickerTarget === 'start' ? periodStart : periodEnd)}
-                  mode="date"
-                  onChange={(_, date) => {
-                    if (date) {
-                      const selectedDate = formatDateInput(date);
-                      if (datePickerTarget === 'start') setPeriodStart(selectedDate);
-                      else setPeriodEnd(selectedDate);
-                    }
-                    setDatePickerTarget(null);
-                  }}
-                />
-              )}
+              <View style={styles.row}>
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel={tr('chooseEndDate', { date: formatPeriodDate(periodEnd, 'end') })}
+                  accessibilityHint={tr('guideDateHint')}
+                  onPress={() => setDatePickerTarget('endDate')}
+                  style={[styles.input, { flexGrow: 1, justifyContent: 'center' }]}
+                >
+                  <Text style={{ color: '#222', fontWeight: '700' }}>{formatPeriodDate(periodEnd, 'end')}</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel={`${tr('endTime')}: ${formatPeriodTime(periodEnd, 'end')}`}
+                  accessibilityHint={tr('guideDateHint')}
+                  onPress={() => setDatePickerTarget('endTime')}
+                  style={[styles.input, { justifyContent: 'center' }]}
+                >
+                  <Text style={styles.note}>{tr('endTime')}</Text>
+                  <Text style={{ color: '#222', fontWeight: '700' }}>{formatPeriodTime(periodEnd, 'end')}</Text>
+                </TouchableOpacity>
+              </View>
+              {renderPeriodPicker()}
               <Text style={styles.label}>{t.sharedCosts}</Text>
               <CurrencyInput
                 value={numberValue(sharedCost)}
@@ -2142,7 +2702,13 @@ export default function IntelliSokoScreen() {
                   accessibilityRole="button"
                   accessibilityHint={tr('savePeriodHint')}
                   style={[styles.button, { backgroundColor: '#1678b9' }]}
-                  onPress={() => void saveSession({ ...session, periodStart, periodEnd, goal, organizationId: selectedOrganizationId || undefined, sharedCost: numberValue(sharedCost), sharedCostAllocation })}
+                  onPress={() => {
+                    if (parsePeriodInput(periodEnd, 'end').getTime() < parsePeriodInput(periodStart, 'start').getTime()) {
+                      Alert.alert(tr('title'), tr('guideInvalidPeriod'));
+                      return;
+                    }
+                    void saveSession({ ...session, periodStart, periodEnd, goal, organizationId: selectedOrganizationId || undefined, sharedCost: numberValue(sharedCost), sharedCostAllocation });
+                  }}
                 >
                   <Text style={styles.buttonText}>{t.savePeriod}</Text>
                 </TouchableOpacity>
@@ -2166,15 +2732,34 @@ export default function IntelliSokoScreen() {
                     {activeBatch && (
                       <View style={{ marginTop: 4 }}>
                         <Text style={styles.label}>{tr('startingStock')}</Text>
-                        <TextInput
-                          style={styles.input}
-                          keyboardType="numeric"
-                          value={String(activeBatch.quantityAcquired || '')}
-                          placeholder="0"
-                          placeholderTextColor="#444"
-                          onChangeText={value => void updateBatch(activeBatch.adId, { quantityAcquired: numberValue(value) })}
-                        />
-                        <Text style={styles.note}>{tr('guideQuantityHint')}</Text>
+                        {isIntelliSokoStockRecorded(activeBatch) ? (
+                          <>
+                            <Text style={styles.note}>{activeBatch.quantityAcquired}</Text>
+                            <Text style={styles.note}>{tr('stockLocked')}</Text>
+                          </>
+                        ) : (
+                          <>
+                            <TextInput
+                              style={styles.input}
+                              keyboardType="numeric"
+                              value={stockDrafts[activeBatch.adId] ?? ''}
+                              placeholder="1"
+                              placeholderTextColor="#444"
+                              onChangeText={value => setStockDrafts(previous => ({
+                                ...previous,
+                                [activeBatch.adId]: value,
+                              }))}
+                            />
+                            <Text style={styles.note}>{tr('guideQuantityHint')}</Text>
+                            <TouchableOpacity
+                              accessibilityRole="button"
+                              style={[styles.button, { backgroundColor: '#1678b9' }]}
+                              onPress={() => void saveStartingStock(activeBatch)}
+                            >
+                              <Text style={styles.buttonText}>{tr('saveStock')}</Text>
+                            </TouchableOpacity>
+                          </>
+                        )}
                         <Text style={styles.note}>{tr('remaining')}: {batchMetrics(activeBatch).remaining}</Text>
                         <Text style={styles.note}>{tr('remainingStockHint')}</Text>
                       </View>
@@ -2287,10 +2872,17 @@ export default function IntelliSokoScreen() {
                   {latestRecommendation?.decision === 'PENDING' && (
                     <View style={{ marginTop: 10 }}>
                       <Text style={styles.panelTitle}>{tr('pendingRecommendation')}</Text>
-                      <Text style={styles.note}>{tr('recommendedPriceConfidence', {
-                        price: formatCurrency(Number(latestRecommendation.recommendedPrice) || 0),
-                        confidence: Number(latestRecommendation.confidenceScore) || 0,
-                      })}</Text>
+                      <Text style={styles.note}>
+                        {latestRecommendation.modelVersion === 'intellisoko-demand-v2'
+                          ? tr('recommendedPriceSellThrough', {
+                            price: formatCurrency(Number(latestRecommendation.recommendedPrice) || 0),
+                            probability: Math.round((Number(latestRecommendation.sellThroughProbability) || 0) * 100),
+                          })
+                          : tr('recommendedPriceConfidence', {
+                            price: formatCurrency(Number(latestRecommendation.recommendedPrice) || 0),
+                            confidence: Number(latestRecommendation.confidenceScore) || 0,
+                          })}
+                      </Text>
                       <TouchableOpacity style={[styles.button, { backgroundColor: '#1678b9' }]} onPress={() => void decideRecommendation('APPROVED')}>
                         <Text style={styles.buttonText}>{tr('approveRecommendation')}</Text>
                       </TouchableOpacity>

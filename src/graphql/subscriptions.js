@@ -949,6 +949,96 @@ export const onDeleteNonLoans = /* GraphQL */ `
     }
   }
 `;
+export const onCreateCashTransfer = /* GraphQL */ `
+  subscription OnCreateCashTransfer(
+    $filter: ModelSubscriptionCashTransferFilterInput
+    $owner: String
+  ) {
+    onCreateCashTransfer(filter: $filter, owner: $owner) {
+      id
+      senderAccount
+      receiverAccount
+      senderType
+      receiverType
+      senderName
+      receiverName
+      transactionType
+      amount
+      enteredAmount
+      fee
+      totalDebited
+      benefitAmount
+      companyFee
+      currency
+      description
+      status
+      owner
+      createdAt
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const onUpdateCashTransfer = /* GraphQL */ `
+  subscription OnUpdateCashTransfer(
+    $filter: ModelSubscriptionCashTransferFilterInput
+    $owner: String
+  ) {
+    onUpdateCashTransfer(filter: $filter, owner: $owner) {
+      id
+      senderAccount
+      receiverAccount
+      senderType
+      receiverType
+      senderName
+      receiverName
+      transactionType
+      amount
+      enteredAmount
+      fee
+      totalDebited
+      benefitAmount
+      companyFee
+      currency
+      description
+      status
+      owner
+      createdAt
+      updatedAt
+      __typename
+    }
+  }
+`;
+export const onDeleteCashTransfer = /* GraphQL */ `
+  subscription OnDeleteCashTransfer(
+    $filter: ModelSubscriptionCashTransferFilterInput
+    $owner: String
+  ) {
+    onDeleteCashTransfer(filter: $filter, owner: $owner) {
+      id
+      senderAccount
+      receiverAccount
+      senderType
+      receiverType
+      senderName
+      receiverName
+      transactionType
+      amount
+      enteredAmount
+      fee
+      totalDebited
+      benefitAmount
+      companyFee
+      currency
+      description
+      status
+      owner
+      createdAt
+      updatedAt
+      __typename
+    }
+  }
+`;
 export const onCreateBizSlsReq = /* GraphQL */ `
   subscription OnCreateBizSlsReq(
     $filter: ModelSubscriptionBizSlsReqFilterInput
@@ -2495,6 +2585,7 @@ export const onCreateBizna = /* GraphQL */ `
   subscription OnCreateBizna($filter: ModelSubscriptionBiznaFilterInput) {
     onCreateBizna(filter: $filter) {
       BusKntct
+      sokoAdSequence
       busName
       pw
       TtlEarnings
@@ -2607,6 +2698,7 @@ export const onUpdateBizna = /* GraphQL */ `
   subscription OnUpdateBizna($filter: ModelSubscriptionBiznaFilterInput) {
     onUpdateBizna(filter: $filter) {
       BusKntct
+      sokoAdSequence
       busName
       pw
       TtlEarnings
@@ -2719,6 +2811,7 @@ export const onDeleteBizna = /* GraphQL */ `
   subscription OnDeleteBizna($filter: ModelSubscriptionBiznaFilterInput) {
     onDeleteBizna(filter: $filter) {
       BusKntct
+      sokoAdSequence
       busName
       pw
       TtlEarnings
@@ -3585,6 +3678,7 @@ export const onCreateCompany = /* GraphQL */ `
       agentwithdrawalFee
       performanceReadFee
       performanceDownloadFee
+      intelliSokoFee
       agentCom
       sagentCom
       companyCom
@@ -3758,6 +3852,7 @@ export const onUpdateCompany = /* GraphQL */ `
       agentwithdrawalFee
       performanceReadFee
       performanceDownloadFee
+      intelliSokoFee
       agentCom
       sagentCom
       companyCom
@@ -3931,6 +4026,7 @@ export const onDeleteCompany = /* GraphQL */ `
       agentwithdrawalFee
       performanceReadFee
       performanceDownloadFee
+      intelliSokoFee
       agentCom
       sagentCom
       companyCom
@@ -7060,6 +7156,7 @@ export const onCreateIntelliSokoBatch = /* GraphQL */ `
       category
       itemCode
       quantityAcquired
+      stockRecordedAt
       quantitySold
       quantityRemaining
       quantityDamaged
@@ -7097,6 +7194,7 @@ export const onUpdateIntelliSokoBatch = /* GraphQL */ `
       category
       itemCode
       quantityAcquired
+      stockRecordedAt
       quantitySold
       quantityRemaining
       quantityDamaged
@@ -7134,6 +7232,7 @@ export const onDeleteIntelliSokoBatch = /* GraphQL */ `
       category
       itemCode
       quantityAcquired
+      stockRecordedAt
       quantitySold
       quantityRemaining
       quantityDamaged

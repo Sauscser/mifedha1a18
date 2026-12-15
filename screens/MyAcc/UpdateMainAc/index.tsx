@@ -92,6 +92,9 @@ const MyLoanAccount = props => {
   const AddPalPalBeneficiary = () => {
     safeNavigateFrom(navigation, 'AddPalPalBeneficiary');
   };
+  const ViewCashTransferHistory = () => {
+    safeNavigateFrom(navigation, 'CashTransferHistory', { accountType: 'Individual' });
+  };
   return <SafeAreaView>
       <ScrollView>
  
@@ -110,7 +113,18 @@ const MyLoanAccount = props => {
               </View>
             </Pressable>
 
-       
+            <Pressable
+              onPress={ViewCashTransferHistory}
+              style={({ pressed }) => [
+                { backgroundColor: '#eaf7fb', borderColor: '#86cfe2', borderRadius: 10, borderWidth: 1, margin: 12, padding: 16 },
+                pressed && { opacity: 0.75 },
+              ]}
+              accessibilityRole="button"
+            >
+              <Text style={{ color: '#176a83', fontSize: 16, fontWeight: '700', textAlign: 'center' }}>
+                View cash transfer history
+              </Text>
+            </Pressable>
 
     </ScrollView>
     </SafeAreaView>;

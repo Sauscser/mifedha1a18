@@ -521,6 +521,8 @@ import B2PPayCashReq from "../../screens/CredSls/PayCash/B2P/B2PPayCashReq";
 import B2PPayCashVw2Grant from "../../screens/CredSls/PayCash/B2P/B2PPayCashVw2Grant";
 import B2PPayCash from "../../screens/CredSls/PayCash/B2P/B2PPayCash";
 import P2BPayCash from "../../screens/CredSls/PayCash/P2B/PayCash2";
+import SendCash from "../../screens/CredSls/PayCash/SendCash";
+import CashTransferHistory from "../../screens/CredSls/PayCash/CashTransferHistory";
 import PenaliseMember from "../../screens/Chama/PenaliseMember";
 import ChamaDtls from "../../screens/Chama/ViewChamaActivities/Membership/ChamaDtls";
 import VwMbrSubsDirectly from "../../screens/Chama/ViewChamaActivities/MmbrSubs";
@@ -676,7 +678,7 @@ export const HomeStackScreenNames = Array.from(new Set([
   'MakeTransportBizDpsts','TransportDetails','AcceptTransportRequest',
   'ViewChama2CommitTransport','VwBeneficiaryContriDtls','WithdrawFundsFromMap',
   'ViewGrp2ConfirmDividends','ViewGrp2ShareDividends','SendMmbrsMny','VwChamaMembers',
-  'PayCash3','VwBizDpstsMFN','ViewBiznaShareSent2Pal','VwBiz2AddItem',
+  'PayCash3','PayCashQuick','SendCash','CashTransferHistory','VwBizDpstsMFN','ViewBiznaShareSent2Pal','VwBiz2AddItem',
   'VwBenCreatorContriDtls','RegBankAdmin','ViewAsProdCreator','CascadePaymentsScreen',
   'GroupControlTable','PaystackTNC','ViewMFBankAdmin','ViewSyncedGrpBenefits',
   'ViewSyncedGrpLoansOut','ViewSyncedGrpWithdrawals','ViewSyncedGrpdividends',
@@ -1176,6 +1178,8 @@ const HomeNavigator = ({ navigation, route }: any) => {
       <Stack.Screen name={'PayPalDposit'} component={PayPalDposit} />     
 
       <Stack.Screen name={'PayCash'} component={PayCash} />
+      <Stack.Screen name={'SendCash'} component={SendCash} />
+      <Stack.Screen name={'CashTransferHistory'} component={CashTransferHistory} />
       <Stack.Screen name={'VwCashPayRec'} component={VwCashPayRec} /> 
 
       <Stack.Screen name={'VwCashPaySent'} component={VwCashPaySent} />
@@ -1225,6 +1229,7 @@ const HomeNavigator = ({ navigation, route }: any) => {
       
       <Stack.Screen name={'LoanChms'} component={LoanChm} />
       <Stack.Screen name={'SrchItemAds'} component={SrchItemAd} />
+      <Stack.Screen name={'PayCashQuick'} component={SrchItemAd} />
       <Stack.Screen name={'PartialPayFlow'} component={PartialPayFlow} />
       <Stack.Screen name={'SrchLoanAds'} component={SrchLoanAd} />
       

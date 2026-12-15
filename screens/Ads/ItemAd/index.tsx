@@ -9,7 +9,7 @@ import * as ImageManipulator from 'expo-image-manipulator';
 import { getCurrentUser, fetchUserAttributes } from 'aws-amplify/auth';
 import { generateClient } from 'aws-amplify/api';
 import { uploadData, getUrl } from 'aws-amplify/storage';
-import { createAveragePrices, createSokoAd } from '../../../src/graphql/mutations';
+import { createAveragePrices, createSokoAd, updateBizna } from '../../../src/graphql/mutations';
 import { getSMAccount, getBizna, listPersonels, listAveragePrices } from '../../../src/graphql/queries';
 import { useRoute } from '@react-navigation/native';
 import { useExchange } from '../../../src/contexts/ExchangeContext';
@@ -19,6 +19,129 @@ import { convertForeignToKsh } from '../../../src/utils/exchange';
 
 const client = generateClient();
 const MAX_IMAGE_SIZE_MB = 5;
+const MAX_SEQUENCE_ALLOCATION_ATTEMPTS = 20;
+
+const getGraphqlErrorText = (error: any) => {
+  const errors = Array.isArray(error?.errors) ? error.errors : [];
+  return [
+    error?.message,
+    error?.errorType,
+    error?.name,
+    ...errors.flatMap((item: any) => [item?.message, item?.errorType, item?.extensions?.code]),
+  ].filter(Boolean).join(' ');
+};
+
+const isConditionalConflict = (error: any) => (
+  /ConditionalCheckFailedException|conditional request failed|condition.*failed|ConflictUnhandled|ConflictError|already exists|duplicate/i.test(getGraphqlErrorText(error))
+);
+
+const loadBiznaByKey = async (businessKey: string) => {
+  const result: any = await client.graphql({
+    query: getBizna,
+    variables: { BusKntct: businessKey },
+  });
+  if (result?.errors?.length) {
+    throw new Error(result.errors.map((error: any) => error.message).filter(Boolean).join('; '));
+  }
+  const business = result?.data?.getBizna;
+  if (!business?.BusKntct) throw new Error('Business account was not found while reserving an item ID.');
+  return business;
+};
+
+const reserveNextSokoAdSequence = async (initialBusiness: any) => {
+  let business = initialBusiness;
+  for (let attempt = 0; attempt < MAX_SEQUENCE_ALLOCATION_ATTEMPTS; attempt += 1) {
+    const businessKey = business?.BusKntct;
+    if (!businessKey) {
+      if (__DEV__) {
+        console.log('[ItemAd] Cannot reserve item ID: business account key is missing', {
+          businessValueType: typeof business,
+          hasBusinessObject: Boolean(business && typeof business === 'object'),
+        });
+      }
+      throw new Error('Business account is required to reserve an item ID.');
+    }
+    const currentValue = business.sokoAdSequence;
+    const currentSequence = currentValue == null ? 0 : Number(currentValue);
+    if (__DEV__) {
+      console.log('[ItemAd] Reserving item ID sequence', {
+        hasBusinessAccount: true,
+        currentSequence,
+        attempt: attempt + 1,
+      });
+    }
+    if (!Number.isSafeInteger(currentSequence) || currentSequence < 0 || currentSequence >= 2147483647) {
+      throw new Error('The business item ID sequence is invalid or exhausted.');
+    }
+    const nextSequence = currentSequence + 1;
+    const condition = currentValue == null
+      ? { sokoAdSequence: { attributeExists: false } }
+      : { sokoAdSequence: { eq: currentSequence } };
+
+    try {
+      const updateResult: any = await client.graphql({
+        query: updateBizna,
+        variables: {
+          input: { BusKntct: businessKey, sokoAdSequence: nextSequence },
+          condition,
+        },
+      });
+      if (updateResult?.errors?.length) {
+        if (!isConditionalConflict(updateResult)) {
+          throw new Error(updateResult.errors.map((error: any) => error.message).filter(Boolean).join('; '));
+        }
+      } else if (Number(updateResult?.data?.updateBizna?.sokoAdSequence) === nextSequence) {
+        return nextSequence;
+      } else {
+        throw new Error('Business item ID sequence update returned no confirmation.');
+      }
+    } catch (error) {
+      if (!isConditionalConflict(error)) throw error;
+    }
+
+    business = await loadBiznaByKey(businessKey);
+  }
+
+  throw new Error('Could not reserve a unique item number because of repeated concurrent updates.');
+};
+
+const createSokoAdWithBusinessId = async (initialBusiness: any, adInput: Record<string, any>) => {
+  let business = initialBusiness;
+  for (let attempt = 0; attempt < MAX_SEQUENCE_ALLOCATION_ATTEMPTS; attempt += 1) {
+    const sequence = await reserveNextSokoAdSequence(business);
+    const id = `${sequence}-${business.BusKntct}`;
+    if (__DEV__) {
+      console.log('[ItemAd] Creating SokoAd with reserved item ID', {
+        sequence,
+        hasBusinessAccount: Boolean(business?.BusKntct),
+      });
+    }
+    try {
+      const createResult: any = await client.graphql({
+        query: createSokoAd,
+        variables: { input: { ...adInput, id } },
+      });
+      if (createResult?.errors?.length) {
+        if (isConditionalConflict(createResult)) {
+          business = await loadBiznaByKey(business.BusKntct);
+          continue;
+        }
+        throw new Error(createResult.errors.map((error: any) => error.message).filter(Boolean).join('; '));
+      }
+      if (!createResult?.data?.createSokoAd?.id) throw new Error('SokoAd creation returned no created record.');
+      return createResult.data.createSokoAd;
+    } catch (error) {
+      if (isConditionalConflict(error)) {
+        business = await loadBiznaByKey(business.BusKntct);
+        continue;
+      }
+      throw error;
+    }
+  }
+
+  throw new Error('Could not create an item after repeated ID conflicts.');
+};
+
 const formatAndValidateUrl = url => {
   if (!url) return '';
   let formatted = url.trim();
@@ -61,7 +184,6 @@ const CreateBiz = () => {
   const [itemPhotoUri, setItemPhotoUri] = useState(null);
   const [photoLoading, setPhotoLoading] = useState(false);
   const [businessOwnerNationality, setBusinessOwnerNationality] = useState<string | null>(null);
-  const PriceInKsh = convertForeignToKsh(formData.itemPrice, businessOwnerNationality);
   const route = useRoute();
   const pulseAnim = useRef(new Animated.Value(1)).current;
   const [isUrlValid, setIsUrlValid] = useState(false);
@@ -99,9 +221,11 @@ const CreateBiz = () => {
         });
         const ownerNat = smRes?.data?.getSMAccount?.nationality || null;
         setBusinessOwnerNationality(ownerNat);
-        console.log('✅ Business owner nationality:', ownerNat);
-        console.log(PriceInKsh);
-        console.log(formData.itemPrice);
+        if (__DEV__) {
+          console.log('[ItemAd] Business owner currency loaded', {
+            hasNationality: Boolean(ownerNat),
+          });
+        }
       }
     } catch (e) {
       console.warn('⚠️ Could not fetch business owner nationality:', e);
@@ -248,8 +372,26 @@ const CreateBiz = () => {
       setIsLoading(false);
       return;
     }
+    const enteredPrice = Number.parseFloat(itemPrice);
+    if (__DEV__) {
+      console.log('[ItemAd] Price conversion input', {
+        enteredPrice,
+        hasNationality: Boolean(businessOwnerNationality),
+      });
+    }
+    if (!Number.isFinite(enteredPrice) || enteredPrice <= 0) {
+      Alert.alert(t.error, t.enterValidPrice);
+      setIsLoading(false);
+      return;
+    }
     // Convert user-entered price to the CHF base currency used for backend amounts.
-    const priceInChf = await convertForeignToKsh(parseFloat(itemPrice), businessOwnerNationality);
+    const priceInChf = await convertForeignToKsh(enteredPrice, businessOwnerNationality);
+    if (__DEV__) {
+      console.log('[ItemAd] Price conversion output', {
+        priceInChf,
+        isFinite: Number.isFinite(priceInChf),
+      });
+    }
     if (!Number.isFinite(priceInChf) || priceInChf <= 0) {
       Alert.alert(t.error, t.enterValidPrice);
       setIsLoading(false);
@@ -294,34 +436,38 @@ const CreateBiz = () => {
         Alert.alert(t.accessDenied, t.notStaff);
         return;
       }
-      await client.graphql({
-        query: createSokoAd,
-        variables: {
-          input: {
-            sokokntct: route.params.BusinessRegNo,
-            sokotown: formattedUrl,
-            sokolnprcntg: 1,
-            sokolpymntperiod: 1,
-            sokodesc: itemDesc,
-            sokoname: itemName || '',
-            itemSpecifications: itemSpecifications || '',
-            itemCodeBar: ItemCode,
-            itemPhoto: itemPhotoKey,
-            // Keep the backend price in CHF; format user-facing amounts in the signed-in user's currency.
-            sokoprice: priceInChf,
-            latitude: business.latitude,
-            longitude: business.longitude,
-            itemBrand: brandName || '',
-            bizContact: business.bizContact,
-            bizName: business.busName,
-            businessType: business.businessType,
-            itemUnit: itemUnit,
-            unitQuantity: parseFloat(unitQuantity),
-            owner: user.userId,
-            Nationality: businessOwnerNationality,
-            purchaseType: formData.purchaseType
-          }
-        }
+      if (!business?.BusKntct) {
+        throw new Error('Business account was not found for the item ad.');
+      }
+      if (__DEV__) {
+        console.log('[ItemAd] Business loaded for item creation', {
+          hasBusinessAccount: true,
+          hasSequence: business.sokoAdSequence != null,
+        });
+      }
+      const createdAd = await createSokoAdWithBusinessId(business, {
+        sokokntct: business.BusKntct,
+        sokotown: formattedUrl,
+        sokolnprcntg: 1,
+        sokolpymntperiod: 1,
+        sokodesc: itemDesc,
+        sokoname: itemName || '',
+        itemSpecifications: itemSpecifications || '',
+        itemCodeBar: ItemCode,
+        itemPhoto: itemPhotoKey,
+        // Keep the backend price in CHF; format user-facing amounts in the signed-in user's currency.
+        sokoprice: priceInChf,
+        latitude: business.latitude,
+        longitude: business.longitude,
+        itemBrand: brandName || '',
+        bizContact: business.bizContact,
+        bizName: business.busName,
+        businessType: business.businessType,
+        itemUnit: itemUnit,
+        unitQuantity: parseFloat(unitQuantity),
+        owner: user.userId,
+        Nationality: businessOwnerNationality,
+        purchaseType: formData.purchaseType
       });
       const itemExistence = await client.graphql({
         query: listAveragePrices,
@@ -380,7 +526,7 @@ const CreateBiz = () => {
         priceInUserCurrency = t.userCurrencyUnavailable || 'Unavailable (exchange rate unavailable)';
       }
 
-      Alert.alert(t.success, `${t.itemAdvertised}\n\nPrice: ${priceInUserCurrency}`);
+      Alert.alert(t.success, `${t.itemAdvertised}\n\n${t.itemIdLabel}: ${createdAd.id}\n\nPrice: ${priceInUserCurrency}`);
       clearForm();
     } catch (err) {
       console.error(err);

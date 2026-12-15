@@ -125,6 +125,9 @@ ViewMinutes: {
       FunderClearBill:undefined;
             UpdateExRates2:undefined;
             PartialPayFlow: undefined;
+      PayCashQuick: undefined;
+      SendCash: undefined;
+      CashTransferHistory: { accountType?: 'Individual' | 'Business'; direction?: 'sent' | 'received' } | undefined;
 
       
       FloatLnReq: {grpContact:string}

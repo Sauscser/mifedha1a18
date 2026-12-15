@@ -17,7 +17,7 @@ import { translations } from './translation';
 import { ShoppingModeProvider, useShoppingMode } from '../ShoppingModeContext';
 import { generateClient } from 'aws-amplify/api';
 import { getCurrentUser, fetchUserAttributes } from 'aws-amplify/auth';
-import { listSokoAds, getBizna, getCompany, getSMAccount, listCovCreditSellers, listCvrdGroupLoans, listSMLoansCovereds, listBiznas } from '../../../../src/graphql/queries';
+import { listSokoAds, getSokoAd, getBizna, getCompany, getSMAccount, listCovCreditSellers, listCvrdGroupLoans, listSMLoansCovereds, listBiznas } from '../../../../src/graphql/queries';
 import { createBenefitContributions2, createNonLoans, updateCompany, updateSMAccount, updateBizna, createMarketConsumption, recordJuuFullPaymentEvent } from '../../../../src/graphql/mutations';
 import { getUrl } from 'aws-amplify/storage';
 import { countryToCurrency, formatAmountSync, convertForeignToKsh, getExRatesForNationality, getUserNationalityByEmail, BASE_EXCHANGE_SYMBOL } from '../../../../src/utils/exchange';
@@ -71,7 +71,8 @@ const PLACEHOLDERS: Record<string,string> = {
   cheapestRank: 'Cost Rank',
   bizName: 'BizName'
 };
-function SalesItemMapScreenInner({ navigation }: { navigation: any }) {
+function SalesItemMapScreenInner({ navigation, route }: { navigation: any; route?: any }) {
+    const isPayCashQuick = route?.name === 'PayCashQuick';
     // Fetch signed-in user's email and then fetch Biznas
     const fetchUserEmailAndBiznas = async () => {
       console.log('fetchUserEmailAndBiznas CALLED');

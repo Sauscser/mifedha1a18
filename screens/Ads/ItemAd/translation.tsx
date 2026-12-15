@@ -31,6 +31,7 @@ export const translations = {
     notStaff: "Not staff of this business.",
     success: "Success",
     itemAdvertised: "Item successfully advertised.",
+    itemIdLabel: "Item ID",
     failedToCreateAd: "Failed to create ad."
   },
   ar: {
@@ -63,6 +64,7 @@ export const translations = {
     notStaff: "لست موظفًا في هذا العمل.",
     success: "نجاح",
     itemAdvertised: "تم الإعلان عن المنتج بنجاح.",
+    itemIdLabel: "معرّف المنتج",
     failedToCreateAd: "فشل إنشاء الإعلان."
   },
   zh: {
@@ -95,6 +97,7 @@ export const translations = {
     notStaff: "不是该业务的员工。",
     success: "成功",
     itemAdvertised: "商品成功发布。",
+    itemIdLabel: "商品编号",
     failedToCreateAd: "广告创建失败。"
   },
   ru: {
@@ -127,6 +130,7 @@ export const translations = {
     notStaff: "Не сотрудник этого бизнеса.",
     success: "Успех",
     itemAdvertised: "Товар успешно рекламирован.",
+    itemIdLabel: "ID товара",
     failedToCreateAd: "Не удалось создать объявление."
   },
   sw: {
@@ -159,6 +163,7 @@ export const translations = {
     notStaff: "Sio mfanyakazi wa biashara hii.",
     success: "Mafanikio",
     itemAdvertised: "Bidhaa imetangazwa kwa mafanikio.",
+    itemIdLabel: "Kitambulisho cha bidhaa",
     failedToCreateAd: "Imeshindwa kuunda tangazo."
   },
   fr: {
@@ -191,6 +196,7 @@ export const translations = {
     notStaff: "Pas membre du personnel de cette entreprise.",
     success: "Succès",
     itemAdvertised: "Article annoncé avec succès.",
+    itemIdLabel: "Identifiant de l’article",
     failedToCreateAd: "Échec de la création de l'annonce."
   },
   es: {
@@ -223,6 +229,7 @@ export const translations = {
     notStaff: "No es personal de este negocio.",
     success: "Éxito",
     itemAdvertised: "Artículo anunciado exitosamente.",
+    itemIdLabel: "ID del artículo",
     failedToCreateAd: "Error al crear el anuncio."
   },
   de: {
@@ -255,6 +262,7 @@ export const translations = {
     notStaff: "Kein Mitarbeiter dieses Geschäfts.",
     success: "Erfolg",
     itemAdvertised: "Artikel erfolgreich beworben.",
+    itemIdLabel: "Artikel-ID",
     failedToCreateAd: "Anzeige konnte nicht erstellt werden."
   },
   pt: {
@@ -287,6 +295,7 @@ export const translations = {
     notStaff: "Não é funcionário deste negócio.",
     success: "Sucesso",
     itemAdvertised: "Item anunciado com sucesso.",
+    itemIdLabel: "ID do item",
     failedToCreateAd: "Falha ao criar anúncio."
   },
   it: {
@@ -319,6 +328,7 @@ export const translations = {
     notStaff: "Non sei personale di questa azienda.",
     success: "Successo",
     itemAdvertised: "Articolo pubblicizzato con successo.",
+    itemIdLabel: "ID articolo",
     failedToCreateAd: "Impossibile creare annuncio."
   },
   he: {
@@ -351,6 +361,7 @@ export const translations = {
     notStaff: "אינך עובד בעסק זה.",
     success: "הצלחה",
     itemAdvertised: "הפריט פורסם בהצלחה.",
+    itemIdLabel: "מזהה פריט",
     failedToCreateAd: "נכשל ביצירת מודעה."
   },
   hi: {
@@ -383,6 +394,7 @@ export const translations = {
     notStaff: "इस व्यवसाय का कर्मचारी नहीं है।",
     success: "सफलता",
     itemAdvertised: "आइटम सफलतापूर्वक विज्ञापित किया गया।",
+    itemIdLabel: "आइटम ID",
     failedToCreateAd: "विज्ञापन बनाने में विफल।"
   },
   am: {
@@ -415,6 +427,7 @@ export const translations = {
     notStaff: "የዚህ ንግድ ሰራተኛ አይደለም።",
     success: "ስኬት",
     itemAdvertised: "እቃ በተሳካ ሁኔታ ታወቀ።",
+    itemIdLabel: "የእቃ መለያ",
     failedToCreateAd: "ማስታወቂያ ማቅረብ አልተሳካም።"
   }
 };

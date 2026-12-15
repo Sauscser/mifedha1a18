@@ -14,6 +14,7 @@ import {
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { generateClient } from 'aws-amplify/api';
 import { fetchUserAttributes, getCurrentUser } from 'aws-amplify/auth';
+import { Observable } from 'zen-observable-ts';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useAuthenticator } from '@aws-amplify/ui-react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -47,6 +48,11 @@ import {
   listBiznas,
   listBusinessPerformanceRecords,
 } from '../../../src/graphql/queries';
+import {
+  onCreateBusinessPerformanceRecord,
+  onUpdateBusinessPerformanceRecord,
+  onDeleteBusinessPerformanceRecord,
+} from '../../../src/graphql/subscriptions';
 import BusinessHeatmap from './BusinessHeatmap';
 import BusinessTargets, { BusinessPerformanceTarget } from './BusinessTargets';
 import CalendarPicker from './CalendarPicker';
@@ -1338,7 +1344,11 @@ const BusinessPerformanceScreen = () => {
       try {
         const businessRecords = await fetchPerformanceRecords(accountIds);
         if (active) {
-          setRecords(businessRecords);
+          setRecords(currentRecords => {
+            const recordsById = new Map(businessRecords.map(record => [record.id, record]));
+            currentRecords.forEach(record => recordsById.set(record.id, record));
+            return Array.from(recordsById.values());
+          });
           setReportAsOf(new Date());
         }
       } catch (error) {
@@ -1365,6 +1375,67 @@ const BusinessPerformanceScreen = () => {
       : selectedBusiness ? [selectedBusiness.BusKntct] : [],
     [selectedOrganization, selectedBusiness]
   );
+  useEffect(() => {
+    if (!selectedAccountIds.length) return;
+
+    let active = true;
+    const accountIdSet = new Set(selectedAccountIds);
+    const upsertRecord = (record: PerformanceRecord | null | undefined) => {
+      if (!active || !record?.id || !accountIdSet.has(record.businessAccount)) return;
+      setRecords(currentRecords => {
+        const recordsById = new Map(currentRecords.map(current => [current.id, current]));
+        recordsById.set(record.id, record);
+        return Array.from(recordsById.values());
+      });
+      setReportAsOf(new Date());
+    };
+    const removeRecord = (record: PerformanceRecord | null | undefined) => {
+      if (!active || !record?.id || !accountIdSet.has(record.businessAccount)) return;
+      setRecords(currentRecords => currentRecords.filter(current => current.id !== record.id));
+    };
+    const subscribe = (
+      query: string,
+      resultKey: string,
+      businessAccount: string,
+      handler: (record: PerformanceRecord | null | undefined) => void,
+      eventName: string,
+    ) => (client.graphql({
+      query,
+      variables: { filter: { businessAccount: { eq: businessAccount } } },
+    }) as unknown as Observable<any>).subscribe({
+      next: (result: any) => handler(result?.data?.[resultKey]),
+      error: error => console.error(`Business performance ${eventName} subscription failed:`, error),
+    });
+
+    const subscriptions = selectedAccountIds.flatMap(businessAccount => [
+      subscribe(
+        onCreateBusinessPerformanceRecord,
+        'onCreateBusinessPerformanceRecord',
+        businessAccount,
+        upsertRecord,
+        'create',
+      ),
+      subscribe(
+        onUpdateBusinessPerformanceRecord,
+        'onUpdateBusinessPerformanceRecord',
+        businessAccount,
+        upsertRecord,
+        'update',
+      ),
+      subscribe(
+        onDeleteBusinessPerformanceRecord,
+        'onDeleteBusinessPerformanceRecord',
+        businessAccount,
+        removeRecord,
+        'delete',
+      ),
+    ]);
+
+    return () => {
+      active = false;
+      subscriptions.forEach(subscription => subscription.unsubscribe());
+    };
+  }, [selectedAccountIds]);
   const businessRecords = useMemo(() => {
     if (!selectedAccountIds.length) return [];
     return filterPerformanceRecords(records, selectedAccountIds, fromDate, toDate, reportAsOf);
