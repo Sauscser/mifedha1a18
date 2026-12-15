@@ -4,7 +4,7 @@ This document describes the business performance analytics currently implemented
 
 ## Entry points
 
-- On the Credit Sales screen, **View My Business Performance** opens the report.
+- On the Credit Sales screen, **My Business Performance** opens the report.
 - **Link Business Branches**, immediately after it, opens the organization linking flow.
 - Both routes lead to `BusinessPerformance`; the second passes a navigation flag to open the linking dialog after the screen loads.
 

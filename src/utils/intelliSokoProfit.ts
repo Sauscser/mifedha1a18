@@ -1,0 +1,73 @@
+export type IntelliSokoSharedCostMethod = 'quantity' | 'revenue' | 'equal';
+
+export type IntelliSokoCostAllocationBatch = {
+  id: string;
+  quantityAcquired: number;
+  revenue: number;
+};
+
+export const allocateIntelliSokoSharedCost = (
+  batches: IntelliSokoCostAllocationBatch[],
+  batchId: string,
+  sharedCost: number,
+  method: IntelliSokoSharedCostMethod,
+) => {
+  if (!batches.length || sharedCost <= 0) return 0;
+  if (method === 'equal') return sharedCost / batches.length;
+
+  const basisForBatch = (batch: IntelliSokoCostAllocationBatch) => method === 'quantity'
+    ? Math.max(0, batch.quantityAcquired)
+    : Math.max(0, batch.revenue);
+  const totalBasis = batches.reduce((sum, batch) => sum + basisForBatch(batch), 0);
+  if (totalBasis <= 0) return sharedCost / batches.length;
+
+  const selectedBatch = batches.find(batch => batch.id === batchId);
+  if (!selectedBatch) return 0;
+  return sharedCost * basisForBatch(selectedBatch) / totalBasis;
+};
+
+export const calculateIntelliSokoBatchProfit = (input: {
+  revenue: number;
+  quantityAcquired: number;
+  quantitySold: number;
+  unitCost: number;
+  transportCost: number;
+  marketFees: number;
+  allocatedSharedCost: number;
+  hasUnmatchedRevenue: boolean;
+}) => {
+  const directCostPerUnit = input.quantityAcquired > 0
+    ? (input.transportCost + input.marketFees) / input.quantityAcquired
+    : 0;
+  const itemCostPerUnit = input.quantityAcquired > 0
+    ? input.unitCost + directCostPerUnit
+    : null;
+  const itemCost = input.quantityAcquired * input.unitCost
+    + input.transportCost
+    + input.marketFees;
+  const realizedCost = input.quantitySold * (input.unitCost + directCostPerUnit)
+    + input.allocatedSharedCost;
+  const profitInputsReconciled = !input.hasUnmatchedRevenue
+    && Number.isFinite(input.quantitySold)
+    && Number.isFinite(input.quantityAcquired)
+    && input.quantitySold >= 0
+    && input.quantitySold <= input.quantityAcquired;
+
+  return {
+    itemCostPerUnit,
+    totalCost: itemCost + input.allocatedSharedCost,
+    realizedCost,
+    profit: profitInputsReconciled ? input.revenue - realizedCost : null,
+  };
+};
+
+export const calculateIntelliSokoScenarioProfit = (input: {
+  unitsSold: number;
+  pricePerUnit: number;
+  unitCost: number;
+  directCostPerUnit: number;
+  allocatedSharedCost: number;
+}) => (
+  input.unitsSold * (input.pricePerUnit - input.unitCost - input.directCostPerUnit)
+  - input.allocatedSharedCost
+);

@@ -1,0 +1,144 @@
+import {
+  allocateIntelliSokoSharedCost,
+  calculateIntelliSokoBatchProfit,
+  calculateIntelliSokoScenarioProfit,
+} from './intelliSokoProfit';
+
+describe('allocateIntelliSokoSharedCost', () => {
+  const batches = [
+    { id: 'a', quantityAcquired: 2, revenue: 300 },
+    { id: 'b', quantityAcquired: 6, revenue: 100 },
+  ];
+
+  it('allocates shared cost by the selected batch basis', () => {
+    expect(allocateIntelliSokoSharedCost(batches, 'a', 80, 'quantity')).toBe(20);
+    expect(allocateIntelliSokoSharedCost(batches, 'a', 80, 'revenue')).toBe(60);
+    expect(allocateIntelliSokoSharedCost(batches, 'a', 80, 'equal')).toBe(40);
+  });
+
+  it('splits evenly when the selected basis has no values', () => {
+    const noSales = batches.map(batch => ({ ...batch, revenue: 0 }));
+    expect(allocateIntelliSokoSharedCost(noSales, 'a', 60, 'revenue')).toBe(30);
+  });
+
+  it('allocates the entire shared cost across all batches', () => {
+    const allocations = batches.map(batch =>
+      allocateIntelliSokoSharedCost(batches, batch.id, 80, 'quantity'),
+    );
+    expect(allocations.reduce((total, allocation) => total + allocation, 0)).toBe(80);
+  });
+
+  it('deducts shared cost exactly once from combined profit when item costs are zero', () => {
+    const profits = batches.map(batch => {
+      const allocatedSharedCost = allocateIntelliSokoSharedCost(batches, batch.id, 80, 'quantity');
+      return calculateIntelliSokoBatchProfit({
+        revenue: batch.revenue,
+        quantityAcquired: batch.quantityAcquired,
+        quantitySold: 1,
+        unitCost: 0,
+        transportCost: 0,
+        marketFees: 0,
+        allocatedSharedCost,
+        hasUnmatchedRevenue: false,
+      }).profit;
+    });
+
+    expect(profits.reduce((total, profit) => total + (profit || 0), 0)).toBe(320);
+  });
+});
+
+describe('calculateIntelliSokoBatchProfit', () => {
+  it('subtracts unit purchase, direct and allocated shared costs', () => {
+    const metrics = calculateIntelliSokoBatchProfit({
+      revenue: 900,
+      quantityAcquired: 10,
+      quantitySold: 4,
+      unitCost: 100,
+      transportCost: 200,
+      marketFees: 100,
+      allocatedSharedCost: 50,
+      hasUnmatchedRevenue: false,
+    });
+
+    expect(metrics.itemCostPerUnit).toBe(130);
+    expect(metrics.totalCost).toBe(1350);
+    expect(metrics.realizedCost).toBe(570);
+    expect(metrics.profit).toBe(330);
+  });
+
+  it('does not report profit when sales revenue and recognized quantities do not reconcile', () => {
+    const metrics = calculateIntelliSokoBatchProfit({
+      revenue: 600,
+      quantityAcquired: 0,
+      quantitySold: 0,
+      unitCost: 0,
+      transportCost: 0,
+      marketFees: 0,
+      allocatedSharedCost: 0,
+      hasUnmatchedRevenue: true,
+    });
+
+    expect(metrics.profit).toBeNull();
+    expect(metrics.itemCostPerUnit).toBeNull();
+  });
+
+  it('treats zero itemized costs as valid and still deducts allocated shared costs', () => {
+    const metrics = calculateIntelliSokoBatchProfit({
+      revenue: 500,
+      quantityAcquired: 10,
+      quantitySold: 2,
+      unitCost: 0,
+      transportCost: 0,
+      marketFees: 0,
+      allocatedSharedCost: 75,
+      hasUnmatchedRevenue: false,
+    });
+
+    expect(metrics.itemCostPerUnit).toBe(0);
+    expect(metrics.totalCost).toBe(75);
+    expect(metrics.realizedCost).toBe(75);
+    expect(metrics.profit).toBe(425);
+  });
+
+  it('includes shared session cost in profit even before any sale', () => {
+    const metrics = calculateIntelliSokoBatchProfit({
+      revenue: 0,
+      quantityAcquired: 10,
+      quantitySold: 0,
+      unitCost: 0,
+      transportCost: 0,
+      marketFees: 0,
+      allocatedSharedCost: 75,
+      hasUnmatchedRevenue: false,
+    });
+
+    expect(metrics.profit).toBe(-75);
+  });
+
+  it('does not report profit when recorded sales exceed acquired stock', () => {
+    const metrics = calculateIntelliSokoBatchProfit({
+      revenue: 500,
+      quantityAcquired: 1,
+      quantitySold: 2,
+      unitCost: 0,
+      transportCost: 0,
+      marketFees: 0,
+      allocatedSharedCost: 75,
+      hasUnmatchedRevenue: false,
+    });
+
+    expect(metrics.profit).toBeNull();
+  });
+});
+
+describe('calculateIntelliSokoScenarioProfit', () => {
+  it('deducts zero-valued item costs and allocated shared cost from projected profit', () => {
+    expect(calculateIntelliSokoScenarioProfit({
+      unitsSold: 4,
+      pricePerUnit: 100,
+      unitCost: 0,
+      directCostPerUnit: 0,
+      allocatedSharedCost: 75,
+    })).toBe(325);
+  });
+});

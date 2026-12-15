@@ -53,7 +53,7 @@ const translations = {
     intelliSoko: "intelliSoko",
     openIntelliSoko: "Open intelliSoko",
     businessPerformance: "Business Performance",
-    viewMyBusinessPerformance: "View My Business Performance",
+    viewMyBusinessPerformance: "My Business Performance",
     linkBusinessBranches: "Link Business Branches"
   },
   ar: {
@@ -105,7 +105,7 @@ const translations = {
     transferOwnership: "نقل الملكية",
     receiveOwnership: "استلام الملكية",
     businessPerformance: "أداء الأعمال",
-    viewMyBusinessPerformance: "عرض أداء أعمالي",
+    viewMyBusinessPerformance: "أداء أعمالي",
     linkBusinessBranches: "ربط فروع الأعمال"
   },
   zh: {
@@ -157,7 +157,7 @@ const translations = {
     transferOwnership: "转让所有权",
     receiveOwnership: "接收所有权",
     businessPerformance: "企业业绩",
-    viewMyBusinessPerformance: "查看我的企业业绩",
+    viewMyBusinessPerformance: "我的企业业绩",
     linkBusinessBranches: "关联企业分店"
   },
   ru: {
@@ -261,7 +261,7 @@ const translations = {
     transferOwnership: "Hamisha Umiliki",
     receiveOwnership: "Pokea Umiliki",
     businessPerformance: "Utendaji wa Biashara",
-    viewMyBusinessPerformance: "Tazama Utendaji wa Biashara Yangu",
+    viewMyBusinessPerformance: "Utendaji wa Biashara Yangu",
     linkBusinessBranches: "Unganisha Matawi ya Biashara"
   },
   fr: {
@@ -312,7 +312,7 @@ const translations = {
     transferOwnership: "Transférer la propriété",
     receiveOwnership: "Recevoir la propriété",
     businessPerformance: "Performances de l’entreprise",
-    viewMyBusinessPerformance: "Voir les performances de mon entreprise",
+    viewMyBusinessPerformance: "Performances de mon entreprise",
     linkBusinessBranches: "Associer les succursales"
   },
   es: {
@@ -363,7 +363,7 @@ const translations = {
     transferOwnership: "Transferir propiedad",
     receiveOwnership: "Recibir propiedad",
     businessPerformance: "Rendimiento empresarial",
-    viewMyBusinessPerformance: "Ver el rendimiento de mi empresa",
+    viewMyBusinessPerformance: "Rendimiento de mi empresa",
     linkBusinessBranches: "Vincular sucursales"
   },
   de: {
@@ -414,7 +414,7 @@ const translations = {
     transferOwnership: "Eigentum übertragen",
     receiveOwnership: "Eigentum erhalten",
     businessPerformance: "Geschäftsleistung",
-    viewMyBusinessPerformance: "Meine Geschäftsleistung anzeigen",
+    viewMyBusinessPerformance: "Meine Geschäftsleistung",
     linkBusinessBranches: "Geschäftsfilialen verknüpfen"
   },
   pt: {
@@ -465,7 +465,7 @@ const translations = {
     transferOwnership: "Transferir Propriedade",
     receiveOwnership: "Receber Propriedade",
     businessPerformance: "Desempenho empresarial",
-    viewMyBusinessPerformance: "Ver meu desempenho empresarial",
+    viewMyBusinessPerformance: "Meu desempenho empresarial",
     linkBusinessBranches: "Vincular filiais empresariais"
   },
   it: {
@@ -516,7 +516,7 @@ const translations = {
     transferOwnership: "Trasferisci Proprietà",
     receiveOwnership: "Ricevi Proprietà",
     businessPerformance: "Prestazioni aziendali",
-    viewMyBusinessPerformance: "Visualizza le mie prestazioni aziendali",
+    viewMyBusinessPerformance: "Le prestazioni della mia azienda",
     linkBusinessBranches: "Collega filiali aziendali"
   },
   he: {
@@ -567,7 +567,7 @@ const translations = {
     transferOwnership: "העבר בעלות",
     receiveOwnership: "קבל בעלות",
     businessPerformance: "ביצועי העסק",
-    viewMyBusinessPerformance: "הצגת ביצועי העסק שלי",
+    viewMyBusinessPerformance: "ביצועי העסק שלי",
     linkBusinessBranches: "קישור סניפי העסק"
   },
   hi: {
@@ -618,7 +618,7 @@ const translations = {
     transferOwnership: "स्वामित्व स्थानांतरित करें",
     receiveOwnership: "स्वामित्व प्राप्त करें",
     businessPerformance: "व्यावसायिक प्रदर्शन",
-    viewMyBusinessPerformance: "मेरा व्यावसायिक प्रदर्शन देखें",
+    viewMyBusinessPerformance: "मेरा व्यावसायिक प्रदर्शन",
     linkBusinessBranches: "व्यावसायिक शाखाएँ लिंक करें"
   },
   am: {
@@ -669,7 +669,7 @@ const translations = {
     transferOwnership: "ባለቤትነት ያስተላልፉ",
     receiveOwnership: "ባለቤትነት ያግኙ",
     businessPerformance: "የንግድ አፈጻጸም",
-    viewMyBusinessPerformance: "የኔን የንግድ አፈጻጸም ይመልከቱ",
+    viewMyBusinessPerformance: "የኔ የንግድ አፈጻጸም",
     linkBusinessBranches: "የንግድ ቅርንጫፎችን አገናኝ"
   },
 };
