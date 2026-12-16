@@ -783,6 +783,9 @@ const CascadePaymentsScreen = () => {
                 businessAccount: sellerContact,
                 recordType: 'REVENUE',
                 amountKes: sellerRevenue,
+                feesKes: itemFee,
+                originalAmount: itemAmount,
+                currency: 'CHF',
               });
             }
 
