@@ -2996,16 +2996,10 @@ const BusinessPerformanceScreen = () => {
         </>
       )}
 
-      {selectedBusiness && !selectedOrganization && <View style={{ flexDirection: 'row', gap: 10, marginTop: 18 }}>
-        <TouchableOpacity
-          onPress={() => openManualEntry('REVENUE')}
-          style={{ flex: 1, padding: 13, borderRadius: 9, backgroundColor: '#14804a', alignItems: 'center' }}
-        >
-          <Text style={{ color: '#fff', fontWeight: '800' }}>{t('addOutsideRevenue')}</Text>
-        </TouchableOpacity>
+      {selectedBusiness && !selectedOrganization && <View style={{ marginTop: 18 }}>
         <TouchableOpacity
           onPress={() => openManualEntry('EXPENSE')}
-          style={{ flex: 1, padding: 13, borderRadius: 9, backgroundColor: '#c46919', alignItems: 'center' }}
+          style={{ padding: 13, borderRadius: 9, backgroundColor: '#c46919', alignItems: 'center' }}
         >
           <Text style={{ color: '#fff', fontWeight: '800' }}>{t('addOutsideExpense')}</Text>
         </TouchableOpacity>
