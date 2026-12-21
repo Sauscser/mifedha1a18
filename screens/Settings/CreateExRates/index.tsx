@@ -101,7 +101,7 @@ const AdminSignIn = props => {
   }, [PWFour]);
   return <View>
               <View style={styles.image}>
-                <ScrollView>
+                <ScrollView keyboardShouldPersistTaps="handled">
                   <View style={styles.loanTitleView}>
                     <Text style={styles.title}>Fill Details Below</Text>
                   </View>

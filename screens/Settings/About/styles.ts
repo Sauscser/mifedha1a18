@@ -1,4 +1,4 @@
-import { StyleSheet, Dimensions } from 'react-native';
+import { StyleSheet } from 'react-native';
 const styles = StyleSheet.create({
   image: {
     width: '100%',
@@ -14,7 +14,8 @@ const styles = StyleSheet.create({
   loanTitleView: {
     backgroundColor: 'white',
     marginHorizontal: 10,
-    width: Dimensions.get('screen').width - 20,
+    width: 'auto',
+    alignSelf: 'stretch',
     height: 40,
     borderRadius: 5,
     marginTop: 30,
@@ -24,9 +25,10 @@ const styles = StyleSheet.create({
     top: 10
   },
   sendLoanView: {
-    backgroundColor: 'skyblue',
+    backgroundColor: '#f1f5f9',
     marginHorizontal: 10,
-    width: Dimensions.get('screen').width - 20,
+    width: 'auto',
+    alignSelf: 'stretch',
     height: 90,
     borderRadius: 20,
     marginTop: 30,
@@ -38,32 +40,34 @@ const styles = StyleSheet.create({
   sendLoanText: {
     fontSize: 20,
     fontWeight: 'bold',
-    color: 'white',
+    color: '#344955',
     justifyContent: 'center',
     alignItems: 'center',
     marginLeft: 30
   },
   sendLoanButton: {
-    backgroundColor: '#fff',
+    backgroundColor: '#147c83',
     height: 45,
     borderRadius: 30,
     marginHorizontal: 10,
-    width: Dimensions.get('screen').width - 20,
+    width: 'auto',
+    alignSelf: 'stretch',
     justifyContent: 'center',
     alignItems: 'center',
     marginTop: 30,
-    marginBottom: 400
+    marginBottom: 24,
   },
   sendLoanButtonText: {
     fontSize: 15,
     fontWeight: 'bold',
-    color: 'black'
+    color: '#ffffff'
   },
   sendLoanView2: {
-    backgroundColor: 'skyblue',
+    backgroundColor: '#f1f5f9',
     marginHorizontal: 10,
-    width: Dimensions.get('screen').width - 20,
-    height: "20%",
+    width: 'auto',
+    alignSelf: 'stretch',
+    minHeight: 100,
     borderRadius: 20,
     marginTop: 30,
     justifyContent: 'center',
@@ -74,7 +78,7 @@ const styles = StyleSheet.create({
   sendLoanInput2: {
     backgroundColor: 'white',
     width: "96%",
-    height: "70%",
+    minHeight: 44,
     borderRadius: 10,
     marginTop: "2%",
     justifyContent: 'center',
@@ -83,7 +87,7 @@ const styles = StyleSheet.create({
   sendLoanInput: {
     backgroundColor: 'white',
     width: "96%",
-    height: "70%",
+    minHeight: 44,
     borderRadius: 10,
     marginTop: "2%",
     justifyContent: 'center',

@@ -254,7 +254,7 @@ const AdminSignIn = props => {
   }, [PWTwos]);
   return <View>
               <View style={styles.image}>
-                <ScrollView>
+                <ScrollView keyboardShouldPersistTaps="handled">
                 <TouchableOpacity onPress={GoHome} style={styles.loanTitleView}>
                     <Text style={styles.title}>Go Home</Text>
                   </TouchableOpacity>

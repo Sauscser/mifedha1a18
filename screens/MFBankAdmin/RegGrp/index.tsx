@@ -89,7 +89,7 @@ const CreateAdminForm = () => {
   };
   return <View>
       <View style={styles.image}>
-        <ScrollView>
+        <ScrollView keyboardShouldPersistTaps="handled">
           <View style={styles.loanTitleView}>
             <Text style={styles.title}>Fill Account Details Below</Text>
           </View>

@@ -141,7 +141,7 @@ const AdminWthdwl = props => {
   return <View>
       <View>
         
-        <ScrollView>
+        <ScrollView keyboardShouldPersistTaps="handled">
           <View style={styles.amountTitleView}>
             <Text style={styles.title}>Fill Account Details Below</Text>
           </View>

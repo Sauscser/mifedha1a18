@@ -290,6 +290,12 @@ const HomeScreen = () => {
             </TouchableOpacity>
           </View>
 
+          <View style={styles.productContainer}>
+            <TouchableOpacity style={styles.productButton} onPress={() => navigateTo('IntelliSoko')}>
+              <Text style={styles.productButtonText}>IntelliSoko</Text>
+            </TouchableOpacity>
+          </View>
+
           {/* ================= COMB BUTTON ================= */}
           <LinearGradient colors={['#72ebd8', '#34a4a1']} style={styles.loanButton}>
             <TouchableOpacity style={styles.loanContainer} onPress={() => navigateTo('ViewMessages')}>

@@ -8,7 +8,7 @@ const SettinsHm = props => {
 
   const settingsSections = [
     {
-      title: '👤 Admin Management',
+      title: 'Admin Management',
       color: '#0066CC',
       items: [
         { label: 'Create Bank Admin', onPress: () => navigation.navigate('RegBankAdmin') },
@@ -18,7 +18,7 @@ const SettinsHm = props => {
       ],
     },
     {
-      title: '🔐 Security & Privacy',
+      title: 'Security & Privacy',
       color: '#27AE60',
       items: [
         { label: 'Update Password', onPress: () => navigation.navigate('Passwordsss') },
@@ -28,7 +28,7 @@ const SettinsHm = props => {
       ],
     },
     {
-      title: '💼 Company Settings',
+      title: 'Company Settings',
       color: '#E67E22',
       items: [
         { label: 'View Company Details', onPress: () => navigation.navigate('VwCompDtlss') },
@@ -38,7 +38,7 @@ const SettinsHm = props => {
       ],
     },
     {
-      title: '📋 Policies & Info',
+      title: 'Policies & Information',
       color: '#8E44AD',
       items: [
         { label: 'Update Policy', onPress: () => navigation.navigate('Policyss') },
@@ -48,7 +48,7 @@ const SettinsHm = props => {
       ],
     },
     {
-      title: '💱 Exchange Rates',
+      title: 'Exchange Rates',
       color: '#C0392B',
       items: [
         { label: 'Update Exchange Rates', onPress: () => navigation.navigate('UpdateExRates') },
@@ -57,7 +57,7 @@ const SettinsHm = props => {
       ],
     },
     {
-      title: '💰 Commissions & Fees',
+      title: 'Commissions & Fees',
       color: '#16A085',
       items: [
         { label: 'Update Commission', onPress: () => navigation.navigate('Commissionss') },
@@ -65,7 +65,7 @@ const SettinsHm = props => {
       ],
     },
     {
-      title: '🔗 Configuration',
+      title: 'Configuration',
       color: '#2980B9',
       items: [
         { label: 'Add URL Links', onPress: () => navigation.navigate('UrlLinks') },
@@ -81,6 +81,9 @@ const SettinsHm = props => {
           <Pressable
             key={idx}
             onPress={item.onPress}
+            accessibilityRole="button"
+            accessibilityLabel={item.label}
+            hitSlop={4}
             style={({ pressed }) => [
               styles.settingItem,
               pressed && styles.settingItemPressed,
@@ -96,10 +99,10 @@ const SettinsHm = props => {
 
   return (
     <SafeAreaView style={styles.safeAreaContainer}>
-      <ScrollView style={styles.scrollContainer} showsVerticalScrollIndicator={true}>
+      <ScrollView keyboardShouldPersistTaps="handled" style={styles.scrollContainer} showsVerticalScrollIndicator={true}>
         <View style={styles.headerContainer}>
-          <Text style={styles.headerTitle}>Settings</Text>
-          <Text style={styles.headerSubtitle}>Manage your system configuration</Text>
+          <Text style={styles.headerTitle}>MiFedha Admin</Text>
+          <Text style={styles.headerSubtitle}>Manage administrators and system configuration</Text>
         </View>
 
         <View style={styles.contentContainer}>

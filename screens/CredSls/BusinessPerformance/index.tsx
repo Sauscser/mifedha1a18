@@ -44,6 +44,7 @@ import {
   businessOrganizationsByCreator,
   biznasByCreatorEmail,
   getBusinessOrganization,
+  listBusinessOrganizations,
   listBiznas,
   listBusinessPerformanceRecords,
 } from '../../../src/graphql/queries';
@@ -1038,7 +1039,7 @@ const BusinessPerformanceTrendChart = ({
   );
 };
 
-const BusinessPerformanceScreen = () => {
+const BusinessPerformanceScreen = ({ bankAdminMode = false }: { bankAdminMode?: boolean }) => {
   const t = useBusinessPerformanceTranslation();
   const { signOut } = useAuthenticator();
   const navigation = useNavigation<any>();
@@ -1049,6 +1050,7 @@ const BusinessPerformanceScreen = () => {
   const [selectedBusiness, setSelectedBusiness] = useState<Business | null>(null);
   const [organizations, setOrganizations] = useState<BusinessOrganization[]>([]);
   const [selectedOrganizationId, setSelectedOrganizationId] = useState('');
+  const [businessSearch, setBusinessSearch] = useState('');
   const [records, setRecords] = useState<PerformanceRecord[]>([]);
   const [reportTargets, setReportTargets] = useState<BusinessPerformanceTarget[]>([]);
   const [reportHistory, setReportHistory] = useState<BusinessPerformanceReportView[]>([]);
@@ -1095,7 +1097,7 @@ const BusinessPerformanceScreen = () => {
   const [chartSelection, setChartSelection] = useState<ChartSelection>('all');
   const [heatmapSelection, setHeatmapSelection] = useState<HeatmapRegionSelection>({});
   const [showEntryDatePicker, setShowEntryDatePicker] = useState(false);
-  const [fromDate, setFromDate] = useState(startOfDay(new Date(Date.now() - 29 * DAY_MS)));
+  const [fromDate, setFromDate] = useState(startOfDay(new Date()));
   const [toDate, setToDate] = useState(startOfDay(new Date()));
   const [reportAsOf, setReportAsOf] = useState(new Date());
   const [datePickerTarget, setDatePickerTarget] = useState<'from' | 'to' | null>(null);
@@ -1187,7 +1189,8 @@ const BusinessPerformanceScreen = () => {
   ].join('|');
   const reportIsAuthorized = authorizedReportKey === reportSelectionKey;
   const coveredMonths = getCoveredMonthFraction(fromDate, toDate);
-  const reportFeesReady = Boolean(reportFeeRates) && !reportFeeSettingsLoading && !reportFeeSettingsFailed;
+  const reportFeesReady = bankAdminMode
+    || (Boolean(reportFeeRates) && !reportFeeSettingsLoading && !reportFeeSettingsFailed);
   const viewFeeChf = reportFeeRates
     ? Number((coveredMonths * reportFeeRates.performanceReadFee * REPORT_FEE_BASE_CHF).toFixed(2))
     : 0;
@@ -1196,6 +1199,12 @@ const BusinessPerformanceScreen = () => {
     : 0;
 
   const loadReportFeeSettings = useCallback(async () => {
+    if (bankAdminMode) {
+      setReportFeeRates(null);
+      setReportFeeSettingsLoading(false);
+      setReportFeeSettingsFailed(false);
+      return;
+    }
     setReportFeeSettingsLoading(true);
     setReportFeeSettingsFailed(false);
     try {
@@ -1213,7 +1222,7 @@ const BusinessPerformanceScreen = () => {
     } finally {
       setReportFeeSettingsLoading(false);
     }
-  }, []);
+  }, [bankAdminMode]);
 
   useEffect(() => {
     const unsubscribe = navigation.addListener('focus', () => {
@@ -1309,38 +1318,55 @@ const BusinessPerformanceScreen = () => {
         nextToken = page.nextToken || null;
       } while (nextToken);
 
-      const administeredBusinesses = allBusinesses.filter((business: any) =>
-        Array.from({ length: 50 }, (_, index) => business[`Admin${index + 1}`])
-          .some(adminEmail => typeof adminEmail === 'string' && adminEmail.trim().toLowerCase() === normalizedEmail)
-      );
+      const administeredBusinesses = bankAdminMode
+        ? allBusinesses
+        : allBusinesses.filter((business: any) =>
+          Array.from({ length: 50 }, (_, index) => business[`Admin${index + 1}`])
+            .some(adminEmail => typeof adminEmail === 'string' && adminEmail.trim().toLowerCase() === normalizedEmail)
+        );
       let createdBusinessRows: Business[] = [];
-      let createdBusinessToken: string | null = null;
-      do {
-        const result: any = await client.graphql({
-          query: biznasByCreatorEmail,
-          variables: { email: signedInEmail, limit: 500, nextToken: createdBusinessToken },
-        });
-        const page = result?.data?.biznasByCreatorEmail;
-        if (!page || !Array.isArray(page.items)) {
-          throw new Error('The creator business lookup returned no business records.');
-        }
-        createdBusinessRows = createdBusinessRows.concat(page.items.filter(Boolean));
-        createdBusinessToken = page.nextToken || null;
-      } while (createdBusinessToken);
       let ownedOrganizations: Array<{ id: string; name: string; createdByEmail: string }> = [];
       let organizationToken: string | null = null;
-      do {
-        const result: any = await client.graphql({
-          query: businessOrganizationsByCreator,
-          variables: { createdByEmail: signedInEmail, limit: 500, nextToken: organizationToken },
-        });
-        const page = result?.data?.businessOrganizationsByCreator;
-        if (!page || !Array.isArray(page.items)) {
-          throw new Error('The organization lookup returned no organization records.');
-        }
-        ownedOrganizations = ownedOrganizations.concat(page.items.filter(Boolean));
-        organizationToken = page.nextToken || null;
-      } while (organizationToken);
+      if (bankAdminMode) {
+        do {
+          const result: any = await client.graphql({
+            query: listBusinessOrganizations,
+            variables: { limit: 500, nextToken: organizationToken },
+          });
+          const page = result?.data?.listBusinessOrganizations;
+          if (!page || !Array.isArray(page.items)) {
+            throw new Error('The organization lookup returned no organization records.');
+          }
+          ownedOrganizations = ownedOrganizations.concat(page.items.filter(Boolean));
+          organizationToken = page.nextToken || null;
+        } while (organizationToken);
+      } else {
+        let createdBusinessToken: string | null = null;
+        do {
+          const result: any = await client.graphql({
+            query: biznasByCreatorEmail,
+            variables: { email: signedInEmail, limit: 500, nextToken: createdBusinessToken },
+          });
+          const page = result?.data?.biznasByCreatorEmail;
+          if (!page || !Array.isArray(page.items)) {
+            throw new Error('The creator business lookup returned no business records.');
+          }
+          createdBusinessRows = createdBusinessRows.concat(page.items.filter(Boolean));
+          createdBusinessToken = page.nextToken || null;
+        } while (createdBusinessToken);
+        do {
+          const result: any = await client.graphql({
+            query: businessOrganizationsByCreator,
+            variables: { createdByEmail: signedInEmail, limit: 500, nextToken: organizationToken },
+          });
+          const page = result?.data?.businessOrganizationsByCreator;
+          if (!page || !Array.isArray(page.items)) {
+            throw new Error('The organization lookup returned no organization records.');
+          }
+          ownedOrganizations = ownedOrganizations.concat(page.items.filter(Boolean));
+          organizationToken = page.nextToken || null;
+        } while (organizationToken);
+      }
 
       const visibleOrganizationIds = Array.from(new Set([
         ...administeredBusinesses.map((business: Business) => business.organizationId).filter(Boolean),
@@ -1361,9 +1387,10 @@ const BusinessPerformanceScreen = () => {
           ...organization,
           branches: allBusinesses.filter((business: Business) => business.organizationId === organization.id),
         }))
-        .filter(organization =>
-          organization.createdByEmail?.trim().toLowerCase() === normalizedEmail
-          || organization.branches.some(branch => administeredIds.has(branch.BusKntct))
+        .filter(organization => bankAdminMode
+          ? organization.branches.length > 0
+          : organization.createdByEmail?.trim().toLowerCase() === normalizedEmail
+            || organization.branches.some(branch => administeredIds.has(branch.BusKntct))
         );
       setBusinesses(administeredBusinesses);
       setCreatedBusinesses(createdBusinessRows);
@@ -1372,9 +1399,11 @@ const BusinessPerformanceScreen = () => {
         visibleOrganizations.some(organization => organization.id === current) ? current : ''
       );
       setSelectedBusiness(current =>
-        administeredBusinesses.find(business => business.BusKntct === current?.BusKntct)
-        || administeredBusinesses[0]
-        || null
+        bankAdminMode
+          ? null
+          : administeredBusinesses.find(business => business.BusKntct === current?.BusKntct)
+            || administeredBusinesses[0]
+            || null
       );
     } catch (error) {
       console.error('Failed to load business performance data:', error);
@@ -1382,7 +1411,7 @@ const BusinessPerformanceScreen = () => {
     } finally {
       setLoading(false);
     }
-  }, [t]);
+  }, [bankAdminMode, t]);
 
   useEffect(() => {
     loadBusinessesAndRecords();
@@ -2292,6 +2321,41 @@ const BusinessPerformanceScreen = () => {
         return;
       }
     }
+    if (bankAdminMode) {
+      if (action === 'view') {
+        setAuthorizedReportKey(reportSelectionKey);
+        try {
+          await saveReportHistoryEntry();
+        } catch (error) {
+          console.error('Failed to save private business performance report history:', error);
+          setReportHistorySaveFailed(true);
+        }
+      } else if (preparedPdfUri) {
+        let downloadStarted = false;
+        try {
+          if (Platform.OS === 'web') {
+            const safeBusinessName = (selectedOrganization?.name || selectedBusiness?.busName || t('selectBusiness'))
+              .trim()
+              .replace(/[^a-z0-9]+/gi, '-')
+              .replace(/^-|-$/g, '');
+            const fileName = `NiSenti-Business-Performance-${safeBusinessName}-${fromDate.toISOString().slice(0, 10)}-to-${toDate.toISOString().slice(0, 10)}.pdf`;
+            downloadPdf(preparedPdfUri, fileName);
+          } else {
+            await shareFile(preparedPdfUri, t('downloadReport'));
+          }
+          downloadStarted = true;
+        } catch (error) {
+          console.error('Failed to download the bank-admin business performance report:', error);
+          Alert.alert(t('reportExportFailed'), t('tryAgain'));
+        } finally {
+          if (Platform.OS === 'web' && !downloadStarted) {
+            discardPdfDownload(preparedPdfUri);
+          }
+        }
+      }
+      return;
+    }
+
     let amount: string;
     try {
       amount = formatReportFee(amountChf);
@@ -2370,7 +2434,7 @@ const BusinessPerformanceScreen = () => {
     const payerBranches = selectedOrganization?.branches
       || (selectedBusiness ? [selectedBusiness] : []);
     if (!payerBranches.length) return;
-    if (!selectedPayer && selectedOrganization && payerBranches.length > 1) {
+    if (!bankAdminMode && !selectedPayer && selectedOrganization && payerBranches.length > 1) {
       setPayerAction(action);
       setPayerPickerVisible(true);
       return;
@@ -2524,6 +2588,30 @@ const BusinessPerformanceScreen = () => {
   const creatorOrganizations = organizations.filter(
     organization => organization.createdByEmail?.trim().toLowerCase() === signedInEmail
   );
+  const searchTerm = businessSearch.trim().toLowerCase();
+  const organizationById = new Map(organizations.map(organization => [organization.id, organization]));
+  const matchesBusinessSearch = (business: Business) => {
+    const adminEmails = Array.from({ length: 50 }, (_, index) => business[`Admin${index + 1}`]);
+    return [business.busName, business.BusKntct, business.email, ...adminEmails]
+      .some(value => typeof value === 'string' && value.toLowerCase().includes(searchTerm));
+  };
+  const matchesOrganizationSearch = (organization: BusinessOrganization) =>
+    organization.name.toLowerCase().includes(searchTerm);
+  const displayedBusinesses = bankAdminMode && searchTerm
+    ? businesses.filter(business => {
+      const organization = business.organizationId
+        ? organizationById.get(business.organizationId)
+        : undefined;
+      return matchesBusinessSearch(business)
+        || Boolean(organization && matchesOrganizationSearch(organization));
+    })
+    : businesses;
+  const displayedOrganizations = bankAdminMode && searchTerm
+    ? organizations.filter(organization =>
+      matchesOrganizationSearch(organization)
+      || organization.branches.some(matchesBusinessSearch)
+    )
+    : organizations;
   const closeOrganizationModal = () => {
     setOrganizationModalVisible(false);
     setOrganizationName('');
@@ -2650,7 +2738,11 @@ const BusinessPerformanceScreen = () => {
   let viewReportLabel: string;
   let downloadFeeDisplay: string;
   let reportFeeCurrencyAvailable = true;
-  if (reportFeeSettingsLoading) {
+  if (bankAdminMode) {
+    reportFeeDisclosure = '';
+    viewReportLabel = t('viewReport', { amount: '0' });
+    downloadFeeDisplay = '';
+  } else if (reportFeeSettingsLoading) {
     reportFeeCurrencyAvailable = false;
     reportFeeDisclosure = t('reportFeesLoading');
     viewReportLabel = t('reportFeesLoading');
@@ -2715,6 +2807,52 @@ const BusinessPerformanceScreen = () => {
         {t('performanceSummary')}
       </Text>
 
+      {bankAdminMode && (
+        <TextInput
+          value={businessSearch}
+          onChangeText={value => {
+            setBusinessSearch(value);
+            setAuthorizedReportKey('');
+            setSelectedBusiness(null);
+            setSelectedOrganizationId('');
+          }}
+          placeholder="Search business, parent organisation or admin email"
+          accessibilityLabel="Search business, parent organisation or admin email"
+          autoCapitalize="none"
+          autoCorrect={false}
+          style={{
+            marginTop: 14,
+            paddingHorizontal: 12,
+            paddingVertical: 11,
+            borderWidth: 1,
+            borderColor: '#ccd5dc',
+            borderRadius: 9,
+            color: '#243a4a',
+          }}
+        />
+      )}
+
+      <TouchableOpacity
+        accessibilityRole="button"
+        accessibilityLabel="Open IntelliSoko"
+        onPress={() => navigation.navigate('IntelliSoko')}
+        style={{
+          alignSelf: 'flex-start',
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 8,
+          marginTop: 14,
+          marginBottom: 14,
+          paddingHorizontal: 14,
+          paddingVertical: 10,
+          borderRadius: 9,
+          backgroundColor: '#147c83',
+        }}
+      >
+        <Ionicons name="analytics-outline" size={20} color="#fff" />
+        <Text style={{ color: '#fff', fontSize: 14, fontWeight: '700' }}>IntelliSoko</Text>
+      </TouchableOpacity>
+
       <View style={{
         flexDirection: 'row',
         alignItems: 'center',
@@ -2751,11 +2889,11 @@ const BusinessPerformanceScreen = () => {
         </TouchableOpacity>
       </View>
 
-      {organizations.length > 0 && (
+      {displayedOrganizations.length > 0 && (
         <>
           <Text style={{ marginTop: 15, fontWeight: '700', color: '#344955' }}>{t('organizations')}</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 8 }}>
-            {organizations.map(organization => (
+            {displayedOrganizations.map(organization => (
               <TouchableOpacity
                 key={organization.id}
                 onPress={() => {
@@ -2780,11 +2918,11 @@ const BusinessPerformanceScreen = () => {
         </>
       )}
 
-      {businesses.length > 0 && (
+      {displayedBusinesses.length > 0 && (
         <>
           <Text style={{ marginTop: 15, fontWeight: '700', color: '#344955' }}>{t('individualBranches')}</Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 16 }}>
-        {businesses.map(business => (
+        {displayedBusinesses.map(business => (
           <TouchableOpacity
             key={business.BusKntct}
             onPress={() => {
@@ -2809,7 +2947,13 @@ const BusinessPerformanceScreen = () => {
         </>
       )}
 
-      {(creatorBusinesses.length >= 2 || (creatorBusinesses.length > 0 && creatorOrganizations.length > 0)) && (
+      {bankAdminMode && searchTerm && displayedBusinesses.length === 0 && displayedOrganizations.length === 0 && (
+        <Text style={{ color: '#63727d', marginTop: 16 }}>
+          No businesses or organisations match that search.
+        </Text>
+      )}
+
+      {!bankAdminMode && (creatorBusinesses.length >= 2 || (creatorBusinesses.length > 0 && creatorOrganizations.length > 0)) && (
         <View style={{ marginTop: 8 }}>
           {creatorBusinesses.length >= 2 && (
             <TouchableOpacity onPress={() => openOrganizationModal()} style={{ paddingVertical: 7 }}>
@@ -2867,7 +3011,7 @@ const BusinessPerformanceScreen = () => {
         <Text style={{ color: '#b42318', marginTop: 8 }}>{t('dateOrderError')}</Text>
       )}
 
-      <View style={{ marginTop: 12, padding: 12, borderRadius: 9, backgroundColor: '#fff8e8' }}>
+      {!bankAdminMode && <View style={{ marginTop: 12, padding: 12, borderRadius: 9, backgroundColor: '#fff8e8' }}>
         <Text style={{ color: '#704d00', lineHeight: 20 }}>{reportFeeDisclosure}</Text>
         {reportFeeSettingsFailed && (
           <TouchableOpacity
@@ -2878,14 +3022,14 @@ const BusinessPerformanceScreen = () => {
             <Text style={{ color: '#1678b9', fontWeight: '700' }}>{t('tryAgain')}</Text>
           </TouchableOpacity>
         )}
-      </View>
+      </View>}
 
       {!reportIsAuthorized && (
         <TouchableOpacity
           accessibilityRole="button"
           accessibilityLabel={viewReportLabel}
-          accessibilityState={{ disabled: reportFeeProcessing || reportExporting || recordsLoading || recordsLoadFailed || !selectedAccountIds.length || fromDate > toDate || !reportFeeCurrencyAvailable || !reportFeesReady, busy: reportFeeProcessing }}
-          disabled={reportFeeProcessing || reportExporting || recordsLoading || recordsLoadFailed || !selectedAccountIds.length || fromDate > toDate || !reportFeeCurrencyAvailable || !reportFeesReady}
+          accessibilityState={{ disabled: reportFeeProcessing || reportExporting || recordsLoading || recordsLoadFailed || !selectedAccountIds.length || fromDate > toDate || (!bankAdminMode && (!reportFeeCurrencyAvailable || !reportFeesReady)), busy: reportFeeProcessing }}
+          disabled={reportFeeProcessing || reportExporting || recordsLoading || recordsLoadFailed || !selectedAccountIds.length || fromDate > toDate || (!bankAdminMode && (!reportFeeCurrencyAvailable || !reportFeesReady))}
           onPress={() => startReportAction('view')}
           style={{
             flexDirection: 'row',
@@ -2894,7 +3038,7 @@ const BusinessPerformanceScreen = () => {
             padding: 12,
             marginTop: 12,
             borderRadius: 9,
-            backgroundColor: reportFeeProcessing || reportExporting || recordsLoading || recordsLoadFailed || !selectedAccountIds.length || fromDate > toDate || !reportFeesReady ? '#aab8c2' : '#1678b9',
+            backgroundColor: reportFeeProcessing || reportExporting || recordsLoading || recordsLoadFailed || !selectedAccountIds.length || fromDate > toDate || (!bankAdminMode && !reportFeesReady) ? '#aab8c2' : '#1678b9',
           }}
         >
           {reportFeeProcessing
@@ -2909,9 +3053,9 @@ const BusinessPerformanceScreen = () => {
       {reportIsAuthorized && businessRecords.length > 0 && (
         <TouchableOpacity
           accessibilityRole="button"
-          accessibilityLabel={`${t('downloadReport')} · ${downloadFeeDisplay}`}
-          accessibilityState={{ disabled: reportFeeProcessing || reportExporting || !reportFeeCurrencyAvailable || !reportFeesReady, busy: reportExporting || reportFeeProcessing }}
-          disabled={reportFeeProcessing || reportExporting || !reportFeeCurrencyAvailable || !reportFeesReady}
+          accessibilityLabel={bankAdminMode ? t('downloadReport') : `${t('downloadReport')} · ${downloadFeeDisplay}`}
+          accessibilityState={{ disabled: reportFeeProcessing || reportExporting || (!bankAdminMode && (!reportFeeCurrencyAvailable || !reportFeesReady)), busy: reportExporting || reportFeeProcessing }}
+          disabled={reportFeeProcessing || reportExporting || (!bankAdminMode && (!reportFeeCurrencyAvailable || !reportFeesReady))}
           onPress={() => startReportAction('download')}
           style={{
             flexDirection: 'row',
@@ -2920,7 +3064,7 @@ const BusinessPerformanceScreen = () => {
             padding: 12,
             marginTop: 12,
             borderRadius: 9,
-            backgroundColor: reportFeeProcessing || reportExporting || !reportFeesReady ? '#aab8c2' : '#1678b9',
+            backgroundColor: reportFeeProcessing || reportExporting || (!bankAdminMode && !reportFeesReady) ? '#aab8c2' : '#1678b9',
           }}
         >
           {reportExporting || reportFeeProcessing
@@ -2929,7 +3073,7 @@ const BusinessPerformanceScreen = () => {
           <Text style={{ color: '#fff', fontWeight: '800' }}>
             {reportExporting ? t('reportExporting') : reportFeeProcessing
               ? t('reportExportingFee')
-              : `${t('downloadReport')} · ${downloadFeeDisplay}`}
+              : bankAdminMode ? t('downloadReport') : `${t('downloadReport')} · ${downloadFeeDisplay}`}
           </Text>
         </TouchableOpacity>
       )}
@@ -3061,6 +3205,7 @@ const BusinessPerformanceScreen = () => {
               email={signedInEmail}
               formatMoney={formatMoney}
               onTargetsChange={handleReportTargetsChange}
+              readOnly={bankAdminMode}
             />
           )}
           {selectedOrganization && (
@@ -3073,6 +3218,7 @@ const BusinessPerformanceScreen = () => {
               email={signedInEmail}
               formatMoney={formatMoney}
               onTargetsChange={handleReportTargetsChange}
+              readOnly={bankAdminMode}
             />
           )}
 
@@ -3085,16 +3231,10 @@ const BusinessPerformanceScreen = () => {
         </>
       )}
 
-      {selectedBusiness && !selectedOrganization && <View style={{ flexDirection: 'row', gap: 10, marginTop: 18 }}>
-        <TouchableOpacity
-          onPress={() => openManualEntry('REVENUE')}
-          style={{ flex: 1, padding: 13, borderRadius: 9, backgroundColor: '#14804a', alignItems: 'center' }}
-        >
-          <Text style={{ color: '#fff', fontWeight: '800' }}>{t('addOutsideRevenue')}</Text>
-        </TouchableOpacity>
+      {!bankAdminMode && selectedBusiness && !selectedOrganization && <View style={{ marginTop: 18 }}>
         <TouchableOpacity
           onPress={() => openManualEntry('EXPENSE')}
-          style={{ flex: 1, padding: 13, borderRadius: 9, backgroundColor: '#c46919', alignItems: 'center' }}
+          style={{ alignSelf: 'stretch', padding: 13, borderRadius: 9, backgroundColor: '#c46919', alignItems: 'center' }}
         >
           <Text style={{ color: '#fff', fontWeight: '800' }}>{t('addOutsideExpense')}</Text>
         </TouchableOpacity>

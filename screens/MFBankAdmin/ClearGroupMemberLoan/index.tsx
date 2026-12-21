@@ -632,7 +632,7 @@ ${minutes ? `
   };
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 16 }}>
+    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16 }}>
       {/* Header with two export buttons */}
       <View style={styles.headerRow}>
         <Text style={styles.header}>Select a Group</Text>
@@ -788,7 +788,7 @@ ${minutes ? `
                 ) : approvingMembers.length === 0 ? (
                   <Text style={styles.emptyText}>No approvals recorded yet</Text>
                 ) : (
-                  <ScrollView style={{ maxHeight: 200 }} nestedScrollEnabled contentContainerStyle={{ flexGrow: 0 }}>
+                  <ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: 200 }} nestedScrollEnabled contentContainerStyle={{ flexGrow: 0 }}>
                     {approvingMembers.map((member, idx) => (
                       <View key={idx} style={styles.memberRow}>
                         <Text><Text style={{ fontWeight: '700' }}>Name:</Text> {member.memberName}</Text>
@@ -862,7 +862,7 @@ ${minutes ? `
       {/* Text viewer modal */}
       <Modal visible={!!selectedText} transparent>
         <View style={styles.textModal}>
-          <ScrollView style={styles.textBox}>
+          <ScrollView keyboardShouldPersistTaps="handled" style={styles.textBox}>
             <Text>{selectedText}</Text>
           </ScrollView>
           <TouchableOpacity style={styles.closeBtn} onPress={() => setSelectedText(null)}>
@@ -896,7 +896,7 @@ ${minutes ? `
                 </TouchableOpacity>
               </View>
 
-              <ScrollView style={{ backgroundColor: '#fff', maxHeight: 600 }}>
+              <ScrollView keyboardShouldPersistTaps="handled" style={{ backgroundColor: '#fff', maxHeight: 600 }}>
                 <View style={{ padding: 16 }}>
                   <Text style={{ fontWeight: '700', marginBottom: 6 }}>Credit Score</Text>
                   <Text style={{ marginBottom: 6 }}>{Number(memberCreditInfo?.creditScore || 0)}%</Text>
@@ -980,7 +980,7 @@ ${minutes ? `
           {loadingMinutes ? (
             <ActivityIndicator size="large" color="#e29d58" />
           ) : (
-            <ScrollView style={styles.minutesModal}>
+            <ScrollView keyboardShouldPersistTaps="handled" style={styles.minutesModal}>
               <View style={styles.minutesCard}>
                 <Text style={styles.groupTitle}>{selectedGroup?.grpName} — Minutes</Text>
                 <Text style={styles.date}>📅 {selectedMinutes?.meetingDate}</Text>

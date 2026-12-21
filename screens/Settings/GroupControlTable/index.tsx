@@ -13,7 +13,7 @@ const AdminSignIn = props => {
   const [PWTwos, setPWTwo] = useState("");
   const [ownr, setownr] = useState(null);
   const GoHome = () => {
-    navigation.navigate('Homes');
+    navigation.navigate('SttinsHm');
   };
   const fetchExDtls = async () => {
     const userInfo = await getCurrentUser();
@@ -92,7 +92,7 @@ const AdminSignIn = props => {
   }, [PWTwos]);
   return <View>
               <View style={styles.image}>
-                <ScrollView>
+                <ScrollView keyboardShouldPersistTaps="handled">
                 <TouchableOpacity onPress={GoHome} style={styles.loanTitleView}>
                     <Text style={styles.title}>Go Home</Text>
                   </TouchableOpacity>

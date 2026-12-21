@@ -160,7 +160,7 @@ const UpdtSMPW = props => {
   return <View style={styles.image}>
                    <View style={styles.scrollVw}>
 
-                   <ScrollView>
+                   <ScrollView keyboardShouldPersistTaps="handled">
            
            <View style={styles.loanTitleView}>
              <Text style={styles.title}>Fill Ac Details Below</Text>

@@ -22,11 +22,11 @@ const UpdtSMPW = props => {
     navigation.navigate("VwCompPrivacys");
   };
   const GoHome = () => {
-    navigation.navigate('Homes');
+    navigation.navigate('SttinsHm');
   };
   return <View>
               <View style={styles.image}>
-                <ScrollView>    
+                <ScrollView keyboardShouldPersistTaps="handled">
                   
                     
                     <Pressable onPress={GoHome} style={styles.sendLoanButton}>

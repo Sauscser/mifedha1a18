@@ -249,7 +249,7 @@ ${failedList.length > 0 ? '❌ Failed countries:\n' + failedList.slice(0, 5).joi
 
   return (
     <View style={{ padding: 20, flex: 1 }}>
-      <ScrollView showsVerticalScrollIndicator={true}>
+      <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={true}>
         <Text style={{ fontSize: 20, fontWeight: 'bold', marginBottom: 12 }}>
           Create All Exchange Rates
         </Text>

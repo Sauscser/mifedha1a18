@@ -49,7 +49,11 @@ const DrawerScreens = ({ user, signOut }: any) => (
     <Drawer.Screen name="MiFedha Admin 2" component={MFAdmSgnIn} />
     <Drawer.Screen name="Bank Admin" component={SignInBankAdm} />
     <Drawer.Screen name="MFBankAdmin" component={MFBankAdmin} />
-    <Drawer.Screen name="MiFedha Admin 1" component={MFSetting} />
+    <Drawer.Screen
+      name="MiFedha Admin 1"
+      component={MFSetting}
+      options={{ drawerItemStyle: { display: 'none' } }}
+    />
     <Drawer.Screen name="Reference" component={Ref} />
   </Drawer.Navigator>
 );

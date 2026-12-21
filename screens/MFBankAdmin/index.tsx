@@ -1,184 +1,94 @@
 import React from 'react';
 import { useNavigation } from '@react-navigation/native';
-import { View, Text, ImageBackground, Pressable, FlatList, SafeAreaView, ScrollView } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { Pressable, SafeAreaView, ScrollView, Text, View } from 'react-native';
 import styles from './styles';
-import { LinearGradient } from 'expo-linear-gradient';
-const Section = ({
-  title,
-  options
-}) => <View style={styles.clientsView}>
-    <Text style={styles.salesText}>{title}</Text>
-    <View style={styles.viewForClientsAndTitle}>
-      {options.map(({
-      label,
-      onPress,
-      style
-    }, index) => <Pressable key={index} onPress={onPress} style={style || styles.viewForClientsPressables}>
-          <LinearGradient colors={['#FF8C00', '#00BFFF']} // Orange to Sky Blue gradient
-      start={{
-        x: 0,
-        y: 0
-      }} // Gradient starts from the top left (vertical direction)
-      end={{
-        x: 1,
-        y: 1
-      }} // Gradient ends at the bottom right (vertical and horizontal)
-      style={styles.clientsPressableGradient}>
-            <Text style={styles.salesPressableText}>{label}</Text>
-          </LinearGradient>
-        </Pressable>)}
-    </View>
-  </View>;
-const RegKFKubwa = props => {
-  const navigation = useNavigation();
-  const goToBuyFloat = () => {
-    navigation.navigate('BuyFloatBnkAdm');
-  };
-  const RegPwnBrkrss = () => {
-    navigation.navigate('RegPwnBrkrs');
-  };
-  const AdjustUsrLimitsss = () => {
-    navigation.navigate('AdjustUsrLimitss');
-  };
-  const DActvteMFAds = () => {
-    navigation.navigate('DActvteMFAd');
-  };
-  const PwnBrkrRegss = () => {
-    navigation.navigate('PwnBrkrRegss');
-  };
-  const ChamaRegss = () => {
-    navigation.navigate('ChamaRegss');
-  };
-  const DActivateMFN = () => {
-    navigation.navigate('DActvteMFN');
-  };
-  const ClearGroupMemberLoan = () => {
-    navigation.navigate('ClearGroupMemberLoan');
-  };
-  const SyncGrpWithdrawals = () => {
-    navigation.navigate('SyncGrpWithdrawals');
-  };
-  const ApplyMFKubwa = () => {
-    navigation.navigate('AddMFKubwas');
-  };
-  const SyncGrpLoansOut = () => {
-    navigation.navigate('SyncGrpLoansOut');
-  };
-  const SyncGrpdividends = () => {
-    navigation.navigate('SyncGrpdividends');
-  };
-  const UpdateBankAdminAc = () => {
-    navigation.navigate('UpdateBankAdminAc');
-  };
-  const RegGrp = () => {
-    navigation.navigate('RegGrp');
-  };
-  const WithdrawBankAdmin = () => {
-    navigation.navigate('WithdrawBankAdmin');
-  };
-  const SyncGrpBenefits = () => {
-    navigation.navigate('SyncGrpBenefits');
-  };
-  const ViewSyncedGrpdividends = () => {
-    navigation.navigate('ViewSyncedGrpdividends');
-  };
-  const ViewSyncedGrpLoansOut = () => {
-    navigation.navigate('ViewSyncedGrpLoansOut');
-  };
-  const ViewSyncedGrpWithdrawals = () => {
-    navigation.navigate('ViewSyncedGrpWithdrawals');
-  };
-  const ViewSyncedGrpBenefits = () => {
-    navigation.navigate('ViewSyncedGrpBenefits');
-  };
-  const ViewMFBankAdmin = () => {
-    navigation.navigate('ViewMFBankAdmin');
-  };
-  return <SafeAreaView>
-      <ScrollView>
-      <LinearGradient colors={['#FF8C00', 'skyblue', 'white']} // Linear gradient for orange hues
-      start={{
-        x: 0,
-        y: 0
-      }} // Gradient starts from the top left (vertical direction)
-      end={{
-        x: 1,
-        y: 1
-      }} style={styles.clientsPressableGradient}>
-            
-        <Section title="Account" options={[{
-          label: 'Register Group',
-          onPress: RegGrp,
-          style: styles.ClientsPressables
-        }, {
-          label: 'Clear Group Member Loan Applications',
-          onPress: ClearGroupMemberLoan,
-          style: styles.ClientsPressables
-        }, {
-          label: 'Apply MFKubwa Account',
-          onPress: ApplyMFKubwa,
-          style: styles.ClientsPressables
-        }, {
-          label: 'Update Bank Admin Account',
-          onPress: UpdateBankAdminAc,
-          style: styles.ClientsPressables
-        }, {
-          label: 'Top up Float',
-          onPress: goToBuyFloat,
-          style: styles.ClientsPressables
-        }, {
-          label: 'Withdraw Earnings',
-          onPress: WithdrawBankAdmin,
-          style: styles.ClientsPressables
-        }, {
-          label: 'View Account',
-          onPress: ViewMFBankAdmin,
-          style: styles.ClientsPressables
-        }]} />
 
-        <Section title="Sync" options={[{
-          label: 'Sync Group Loans',
-          onPress: SyncGrpLoansOut,
-          style: styles.ClientsPressables
-        }, {
-          label: 'Sync Group Dividends',
-          onPress: SyncGrpdividends,
-          style: styles.ClientsPressables
-        }, {
-          label: 'Sync Group Withdrawals',
-          onPress: SyncGrpWithdrawals,
-          style: styles.ClientsPressables
-        }, {
-          label: 'Sync Group Benefits',
-          onPress: SyncGrpBenefits,
-          style: styles.ClientsPressables
-        }]} />
-
-        <Section title="View Syncs" options={[{
-          label: 'View Synced Group Benefits',
-          onPress: ViewSyncedGrpBenefits,
-          style: styles.ClientsPressables
-        }, {
-          label: 'View Synced Group Withdrawals',
-          onPress: ViewSyncedGrpWithdrawals,
-          style: styles.ClientsPressables
-        }, {
-          label: 'View Synced Group Loans',
-          onPress: ViewSyncedGrpLoansOut,
-          style: styles.ClientsPressables
-        }, {
-          label: 'View Synced Group DIvidends',
-          onPress: ViewSyncedGrpdividends,
-          style: styles.ClientsPressables
-        }]} />
-
-
-
-        
-
-      </LinearGradient>
-      </ScrollView>
-      
-    </SafeAreaView>;
+type DashboardAction = {
+  label: string;
+  icon: keyof typeof Ionicons.glyphMap;
+  route: string;
 };
-export default RegKFKubwa;
+
+const sections: Array<{ title: string; actions: DashboardAction[] }> = [
+  {
+    title: 'Account',
+    actions: [
+      { label: 'NiSenti Analytics', icon: 'analytics-outline', route: 'BusinessAnalytics' },
+      { label: 'Register Group', icon: 'people-outline', route: 'RegGrp' },
+      { label: 'Clear Group Member Loan Applications', icon: 'checkmark-done-outline', route: 'ClearGroupMemberLoan' },
+      { label: 'Apply for MFKubwa Account', icon: 'business-outline', route: 'AddMFKubwas' },
+      { label: 'Update Bank Admin Account', icon: 'person-circle-outline', route: 'UpdateBankAdminAc' },
+      { label: 'Top up Float', icon: 'add-circle-outline', route: 'BuyFloatBnkAdm' },
+      { label: 'Withdraw Earnings', icon: 'arrow-down-circle-outline', route: 'WithdrawBankAdmin' },
+      { label: 'View Account', icon: 'person-outline', route: 'ViewMFBankAdmin' },
+    ],
+  },
+  {
+    title: 'Sync Group Data',
+    actions: [
+      { label: 'Sync Group Loans', icon: 'cloud-upload-outline', route: 'SyncGrpLoansOut' },
+      { label: 'Sync Group Dividends', icon: 'cloud-upload-outline', route: 'SyncGrpdividends' },
+      { label: 'Sync Group Withdrawals', icon: 'cloud-upload-outline', route: 'SyncGrpWithdrawals' },
+      { label: 'Sync Group Benefits', icon: 'cloud-upload-outline', route: 'SyncGrpBenefits' },
+    ],
+  },
+  {
+    title: 'View Synced Data',
+    actions: [
+      { label: 'Group Benefits', icon: 'documents-outline', route: 'ViewSyncedGrpBenefits' },
+      { label: 'Group Withdrawals', icon: 'documents-outline', route: 'ViewSyncedGrpWithdrawals' },
+      { label: 'Group Loans', icon: 'documents-outline', route: 'ViewSyncedGrpLoansOut' },
+      { label: 'Group Dividends', icon: 'documents-outline', route: 'ViewSyncedGrpdividends' },
+    ],
+  },
+];
+
+const BankAdminDashboard = () => {
+  const navigation = useNavigation<any>();
+
+  return (
+    <SafeAreaView style={styles.dashboardSafeArea}>
+      <ScrollView keyboardShouldPersistTaps="handled"
+        contentContainerStyle={styles.dashboardContent}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.dashboardHeader}>
+          <Text style={styles.eyebrow}>BANK ADMINISTRATION</Text>
+          <Text style={styles.dashboardTitle}>Welcome back</Text>
+          <Text style={styles.dashboardSubtitle}>
+            Manage your account, group services and business analytics.
+          </Text>
+        </View>
+
+        {sections.map(section => (
+          <View key={section.title} style={styles.sectionCard}>
+            <Text style={styles.sectionTitle}>{section.title}</Text>
+            <View style={styles.actionGrid}>
+              {section.actions.map(action => (
+                <Pressable
+                  key={action.route}
+                  accessibilityRole="button"
+                  accessibilityLabel={action.label}
+                  onPress={() => navigation.navigate(action.route)}
+                  style={({ pressed }) => [
+                    styles.actionCard,
+                    pressed && styles.actionCardPressed,
+                  ]}
+                >
+                  <View style={styles.actionIcon}>
+                    <Ionicons name={action.icon} size={21} color="#147c83" />
+                  </View>
+                  <Text style={styles.actionLabel}>{action.label}</Text>
+                  <Ionicons name="chevron-forward" size={17} color="#718096" />
+                </Pressable>
+              ))}
+            </View>
+          </View>
+        ))}
+      </ScrollView>
+    </SafeAreaView>
+  );
+};
+
+export default BankAdminDashboard;

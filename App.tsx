@@ -17,6 +17,7 @@ import {
 } from 'react-native';
 import {
   NavigationContainer,
+  DrawerActions,
   type NavigatorScreenParams,
 } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -26,6 +27,7 @@ import {
   DrawerItemList,
 } from '@react-navigation/drawer';
 import BusinessPerformanceScreen from './screens/CredSls/BusinessPerformance';
+import IntelliSokoScreen from './screens/CredSls/IntelliSoko';
 import BankAdminHome from './screens/MFBankAdmin';
 import RegGrp from './screens/MFBankAdmin/RegGrp';
 import ClearGroupMemberLoan from './screens/MFBankAdmin/ClearGroupMemberLoan';
@@ -78,6 +80,7 @@ Amplify.configure(awsconfig);
 
 type BankAdminParamList = {
   MFBankAdmin: undefined;
+  BusinessAnalytics: undefined;
   RegGrp: undefined;
   ClearGroupMemberLoan: undefined;
   AddMFKubwas: undefined;
@@ -125,6 +128,7 @@ type MiFedhaAdminOneParamList = {
 
 type DrawerParamList = {
   BusinessAnalytics: undefined;
+  IntelliSoko: undefined;
   BankAdmin: NavigatorScreenParams<BankAdminParamList> | undefined;
   MiFedhaAdminOne: NavigatorScreenParams<MiFedhaAdminOneParamList> | undefined;
 };
@@ -143,10 +147,96 @@ const companyOwnerQuery = /* GraphQL */ `
   }
 `;
 
+const bankAdminTitles: Record<keyof BankAdminParamList, string> = {
+  MFBankAdmin: 'Bank Admin dashboard',
+  BusinessAnalytics: 'NiSenti Analytics',
+  RegGrp: 'Register Group',
+  ClearGroupMemberLoan: 'Clear Group Member Loans',
+  AddMFKubwas: 'Apply for MFKubwa Account',
+  UpdateBankAdminAc: 'Update Bank Admin Account',
+  BuyFloatBnkAdm: 'Top up Float',
+  WithdrawBankAdmin: 'Withdraw Earnings',
+  ViewMFBankAdmin: 'Bank Admin Account',
+  SyncGrpLoansOut: 'Sync Group Loans',
+  SyncGrpdividends: 'Sync Group Dividends',
+  SyncGrpWithdrawals: 'Sync Group Withdrawals',
+  SyncGrpBenefits: 'Sync Group Benefits',
+  ViewSyncedGrpBenefits: 'Synced Group Benefits',
+  ViewSyncedGrpWithdrawals: 'Synced Group Withdrawals',
+  ViewSyncedGrpLoansOut: 'Synced Group Loans',
+  ViewSyncedGrpdividends: 'Synced Group Dividends',
+};
+
+const adminOneTitles: Record<keyof MiFedhaAdminOneParamList, string> = {
+  Homes: 'NiSenti Analytics',
+  SignIn: 'MiFedha Admin Sign In',
+  SttinsHm: 'MiFedha Admin dashboard',
+  RegBankAdmin: 'Register Bank Admin',
+  CrtAdmin: 'Create MiFedha Admin',
+  DeactAdms: 'Deactivate Admin',
+  GroupControlTable: 'Group Control',
+  Passwordsss: 'Password Settings',
+  Privacyss: 'Privacy Settings',
+  Alertss: 'Alert Settings',
+  TCss: 'Terms and Conditions',
+  VwCompDtlss: 'Company Details',
+  Maximumss: 'Account Limits',
+  UpdtVatComss: 'VAT Commission',
+  CompAbt: 'Company Profile',
+  Policyss: 'Company Policy',
+  Aboutss: 'About MiFedha',
+  Recommendationsss: 'Recommendations',
+  Contactsss: 'Contact Information',
+  UpdateExRates: 'Update Exchange Rates',
+  CreateExRates: 'Create Exchange Rate',
+  CreateAllExRates: 'Create Exchange Rates',
+  Commissionss: 'Commission Settings',
+  TransactionFeess: 'Transaction Fees',
+  UrlLinks: 'URL Links',
+};
+
 function BankAdminNavigator() {
   return (
-    <BankAdminStack.Navigator id="BankAdminStack" screenOptions={{ headerShown: false }}>
+    <BankAdminStack.Navigator
+      id="BankAdminStack"
+      screenOptions={({ navigation, route }) => ({
+        headerShown: true,
+        headerStyle: { backgroundColor: '#ffffff' },
+        headerTintColor: '#17324d',
+        headerTitleStyle: { fontWeight: '700' },
+        headerTitle: bankAdminTitles[route.name],
+        headerLeft: route.name === 'MFBankAdmin'
+          ? () => (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Open navigation menu"
+              onPress={() => navigation.getParent()?.dispatch(DrawerActions.toggleDrawer())}
+              style={{ paddingRight: 12, paddingVertical: 8 }}
+            >
+              <Text style={{ color: '#147c83', fontWeight: '700' }}>Menu</Text>
+            </Pressable>
+          )
+          : undefined,
+        headerRight: route.name === 'MFBankAdmin'
+          ? undefined
+          : () => (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Return to Bank Admin dashboard"
+              onPress={() => navigation.navigate('MFBankAdmin')}
+              style={{ paddingHorizontal: 10, paddingVertical: 8 }}
+            >
+              <Text style={{ color: '#147c83', fontWeight: '700' }}>Dashboard</Text>
+            </Pressable>
+          ),
+      })}
+    >
       <BankAdminStack.Screen name="MFBankAdmin" component={BankAdminHome} />
+      <BankAdminStack.Screen
+        name="BusinessAnalytics"
+        children={() => <BusinessPerformanceScreen bankAdminMode />}
+        options={{ headerShown: true, title: 'NiSenti Analytics' }}
+      />
       <BankAdminStack.Screen name="RegGrp" component={RegGrp} />
       <BankAdminStack.Screen name="ClearGroupMemberLoan" component={ClearGroupMemberLoan} />
       <BankAdminStack.Screen name="AddMFKubwas" component={AddMFKubwa} />
@@ -171,7 +261,37 @@ function MiFedhaAdminOneNavigator() {
     <MiFedhaAdminOneStack.Navigator
       id="MiFedhaAdminOneStack"
       initialRouteName="SignIn"
-      screenOptions={{ headerShown: false }}
+      screenOptions={({ navigation, route }) => ({
+        headerShown: true,
+        headerStyle: { backgroundColor: '#ffffff' },
+        headerTintColor: '#17324d',
+        headerTitleStyle: { fontWeight: '700' },
+        headerTitle: adminOneTitles[route.name],
+        headerLeft: route.name === 'SttinsHm' || route.name === 'SignIn'
+          ? () => (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Open navigation menu"
+              onPress={() => navigation.getParent()?.dispatch(DrawerActions.toggleDrawer())}
+              style={{ paddingRight: 12, paddingVertical: 8 }}
+            >
+              <Text style={{ color: '#147c83', fontWeight: '700' }}>Menu</Text>
+            </Pressable>
+          )
+          : undefined,
+        headerRight: route.name === 'SttinsHm' || route.name === 'SignIn'
+          ? undefined
+          : () => (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Return to MiFedha Admin dashboard"
+              onPress={() => navigation.navigate('SttinsHm')}
+              style={{ paddingHorizontal: 10, paddingVertical: 8 }}
+            >
+              <Text style={{ color: '#147c83', fontWeight: '700' }}>Dashboard</Text>
+            </Pressable>
+          ),
+      })}
     >
       <MiFedhaAdminOneStack.Screen name="Homes" component={BusinessPerformanceScreen} />
       <MiFedhaAdminOneStack.Screen name="SignIn" component={MiFedhaAdminOneSignIn} />
@@ -426,6 +546,14 @@ function AuthenticatedApp() {
               drawerItemStyle: hasCompanyOwnerAccess ? undefined : { display: 'none' },
             }}
           />
+          <Drawer.Screen
+            name="IntelliSoko"
+            component={IntelliSokoScreen}
+            options={{
+              title: 'IntelliSoko',
+              drawerItemStyle: { display: 'none' },
+            }}
+          />
           {hasBankAdminAccess && (
             <Drawer.Screen
               name="BankAdmin"
@@ -437,7 +565,10 @@ function AuthenticatedApp() {
             <Drawer.Screen
               name="MiFedhaAdminOne"
               component={MiFedhaAdminOneNavigator}
-              options={{ title: 'MiFedha Admin 1' }}
+              options={{
+                title: 'MiFedha Admin 1',
+                drawerItemStyle: { display: 'none' },
+              }}
             />
           )}
         </Drawer.Navigator>

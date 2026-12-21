@@ -64,6 +64,7 @@ type Props = {
   email: string;
   formatMoney: (amount: number) => string;
   onTargetsChange?: (targets: Target[]) => void;
+  readOnly?: boolean;
 };
 
 const startOfDay = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate());
@@ -579,6 +580,7 @@ const BusinessTargets = ({
   email,
   formatMoney,
   onTargetsChange,
+  readOnly = false,
 }: Props) => {
   const t = useBusinessPerformanceTranslation();
   const [targets, setTargets] = useState<Target[]>([]);
@@ -971,25 +973,29 @@ const BusinessTargets = ({
             toDate={toDate}
             formatMoney={formatMoney}
           />
-          <View style={{ flexDirection: 'row', marginTop: 10 }}>
-            <TouchableOpacity onPress={editSelectedTarget} style={{ marginRight: 18 }}>
-              <Text style={{ color: '#1678b9', fontWeight: '700' }}>{t('editTarget')}</Text>
-            </TouchableOpacity>
-            <TouchableOpacity onPress={removeSelectedTarget}>
-              <Text style={{ color: '#b42318', fontWeight: '700' }}>{t('deleteTarget')}</Text>
-            </TouchableOpacity>
-          </View>
+          {!readOnly && (
+            <View style={{ flexDirection: 'row', marginTop: 10 }}>
+              <TouchableOpacity onPress={editSelectedTarget} style={{ marginRight: 18 }}>
+                <Text style={{ color: '#1678b9', fontWeight: '700' }}>{t('editTarget')}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={removeSelectedTarget}>
+                <Text style={{ color: '#b42318', fontWeight: '700' }}>{t('deleteTarget')}</Text>
+              </TouchableOpacity>
+            </View>
+          )}
         </>
       ) : (
         <Text style={{ color: '#63727d', marginTop: 10, fontSize: 12 }}>{t('noTargets')}</Text>
       )}
 
-      <TouchableOpacity
-        onPress={openNewTarget}
-        style={{ marginTop: 12, padding: 12, borderRadius: 9, backgroundColor: '#1678b9', alignItems: 'center' }}
-      >
-        <Text style={{ color: '#fff', fontWeight: '800' }}>{t('setTarget')}</Text>
-      </TouchableOpacity>
+      {!readOnly && (
+        <TouchableOpacity
+          onPress={openNewTarget}
+          style={{ marginTop: 12, padding: 12, borderRadius: 9, backgroundColor: '#1678b9', alignItems: 'center' }}
+        >
+          <Text style={{ color: '#fff', fontWeight: '800' }}>{t('setTarget')}</Text>
+        </TouchableOpacity>
+      )}
 
       <Modal visible={visible} transparent animationType="slide" onRequestClose={resetForm}>
         <View style={{ flex: 1, justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.45)', padding: 16 }}>
