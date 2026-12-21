@@ -177,3 +177,41 @@ export const forecastIntelliSokoDemand = (input: {
     evidenceTier,
   };
 };
+
+export const forecastIntelliSokoScenarioDemand = (input: {
+  quantityAcquired: number;
+  sales: IntelliSokoSaleObservation[];
+  stockRecordedAt?: string | null;
+  legacyStockStartAt?: string | null;
+  periodStartAt: string | number;
+  periodEndAt: string | number;
+  nowAt: string | number;
+  requestedForecastHours: number;
+}): IntelliSokoDemandForecast => {
+  const acquired = Number.isFinite(input.quantityAcquired)
+    ? Math.max(0, input.quantityAcquired)
+    : 0;
+  const historicalSalesQuantity = input.sales.reduce((total, sale) => {
+    const quantity = Number(sale.quantity);
+    return total + (Number.isFinite(quantity) && quantity > 0 ? quantity : 0);
+  }, 0);
+  const periodStart = validTime(input.periodStartAt);
+  const historicalForecast = forecastIntelliSokoDemand({
+    ...input,
+    quantityAcquired: acquired + historicalSalesQuantity,
+    stockRecordedAt: null,
+    legacyStockStartAt: Number.isFinite(periodStart)
+      ? new Date(periodStart).toISOString()
+      : null,
+  });
+  const stockForecast = forecastIntelliSokoDemand({
+    ...input,
+    requestedForecastHours: 0,
+  });
+
+  return {
+    ...historicalForecast,
+    expectedSold: Math.min(stockForecast.remainingStock, historicalForecast.expectedSold),
+    remainingStock: stockForecast.remainingStock,
+  };
+};

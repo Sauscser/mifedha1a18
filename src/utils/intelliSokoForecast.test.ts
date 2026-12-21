@@ -1,5 +1,6 @@
 import {
   forecastIntelliSokoDemand,
+  forecastIntelliSokoScenarioDemand,
   isIntelliSokoStockRecorded,
 } from './intelliSokoForecast';
 
@@ -14,6 +15,24 @@ describe('isIntelliSokoStockRecorded', () => {
 });
 
 describe('forecastIntelliSokoDemand', () => {
+  it('uses a single recorded sale to estimate velocity and a preliminary forecast', () => {
+    const forecast = forecastIntelliSokoDemand({
+      quantityAcquired: 10,
+      stockRecordedAt: startAt,
+      periodStartAt: startAt,
+      periodEndAt: '2026-12-02T00:00:00.000Z',
+      nowAt: '2026-12-01T12:00:00.000Z',
+      requestedForecastHours: 12,
+      sales: [{ quantity: 1, occurredAt: '2026-12-01T06:00:00.000Z' }],
+    });
+
+    expect(forecast.observedQuantitySold).toBe(1);
+    expect(forecast.observedSaleCount).toBe(1);
+    expect(forecast.exposureHours).toBe(12);
+    expect(forecast.expectedSold).toBeGreaterThan(0);
+    expect(forecast.evidenceTier).toBe('LIMITED');
+  });
+
   it('uses only in-stock exposure and caps the predictive range at remaining stock', () => {
     const forecast = forecastIntelliSokoDemand({
       quantityAcquired: 10,
@@ -76,5 +95,24 @@ describe('forecastIntelliSokoDemand', () => {
 
     expect(forecast.observedQuantitySold).toBe(1);
     expect(forecast.exposureHours).toBe(8);
+  });
+});
+
+describe('forecastIntelliSokoScenarioDemand', () => {
+  it('uses sales before stock entry for velocity without subtracting them from entered stock', () => {
+    const forecast = forecastIntelliSokoScenarioDemand({
+      quantityAcquired: 10,
+      stockRecordedAt: '2026-12-01T10:00:00.000Z',
+      periodStartAt: startAt,
+      periodEndAt: '2026-12-02T00:00:00.000Z',
+      nowAt: '2026-12-01T12:00:00.000Z',
+      requestedForecastHours: 12,
+      sales: [{ quantity: 1, occurredAt: '2026-12-01T06:00:00.000Z' }],
+    });
+
+    expect(forecast.observedQuantitySold).toBe(1);
+    expect(forecast.observedSaleCount).toBe(1);
+    expect(forecast.expectedSold).toBeGreaterThan(0);
+    expect(forecast.remainingStock).toBe(10);
   });
 });

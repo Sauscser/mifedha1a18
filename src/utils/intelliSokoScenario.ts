@@ -3,6 +3,12 @@ export type IntelliSokoPriceObservation = {
   quantity: number;
 };
 
+export const INTELLISOKO_FALLBACK_PRICE_ELASTICITIES = {
+  moreSensitive: -1.5,
+  base: -1,
+  lessSensitive: -0.5,
+} as const;
+
 export const getIntelliSokoRecordedSaleUnitPrice = (record: {
   amountKes: number;
   quantity?: number | null;
@@ -31,6 +37,26 @@ export const getIntelliSokoRecordedSaleUnitPrice = (record: {
 const clamp = (value: number, minimum: number, maximum: number) => (
   Math.min(maximum, Math.max(minimum, value))
 );
+
+export const calculateIntelliSokoDemandMultiplier = (
+  currentPrice: number,
+  scenarioPrice: number,
+  elasticity: number,
+) => {
+  if (
+    !Number.isFinite(currentPrice)
+    || currentPrice <= 0
+    || !Number.isFinite(scenarioPrice)
+    || scenarioPrice <= 0
+    || !Number.isFinite(elasticity)
+  ) return 1;
+
+  return clamp(
+    (scenarioPrice / currentPrice) ** clamp(elasticity, -3, 0),
+    0.2,
+    3,
+  );
+};
 
 export const estimateIntelliSokoPriceResponse = (
   observations: IntelliSokoPriceObservation[],
@@ -63,7 +89,12 @@ export const estimateIntelliSokoPriceResponse = (
     || !Number.isFinite(scenarioPrice)
     || scenarioPrice <= 0
   ) {
-    return { multiplier: 1, evidenceCount: validObservations.length, estimated: false };
+    return {
+      multiplier: 1,
+      elasticity: null,
+      evidenceCount: validObservations.length,
+      estimated: false,
+    };
   }
 
   const points = validObservations.map(observation => ({
@@ -74,7 +105,12 @@ export const estimateIntelliSokoPriceResponse = (
   const meanQuantity = points.reduce((sum, point) => sum + point.quantity, 0) / points.length;
   const variance = points.reduce((sum, point) => sum + (point.price - meanPrice) ** 2, 0);
   if (variance <= Number.EPSILON) {
-    return { multiplier: 1, evidenceCount: validObservations.length, estimated: false };
+    return {
+      multiplier: 1,
+      elasticity: null,
+      evidenceCount: validObservations.length,
+      estimated: false,
+    };
   }
 
   const covariance = points.reduce(
@@ -83,9 +119,14 @@ export const estimateIntelliSokoPriceResponse = (
   );
   const elasticity = covariance / variance;
   if (!Number.isFinite(elasticity) || elasticity >= -0.05) {
-    return { multiplier: 1, evidenceCount: validObservations.length, estimated: false };
+    return {
+      multiplier: 1,
+      elasticity: null,
+      evidenceCount: validObservations.length,
+      estimated: false,
+    };
   }
 
-  const multiplier = clamp((scenarioPrice / currentPrice) ** clamp(elasticity, -3, 0), 0.2, 3);
-  return { multiplier, evidenceCount: validObservations.length, estimated: true };
+  const multiplier = calculateIntelliSokoDemandMultiplier(currentPrice, scenarioPrice, elasticity);
+  return { multiplier, elasticity, evidenceCount: validObservations.length, estimated: true };
 };

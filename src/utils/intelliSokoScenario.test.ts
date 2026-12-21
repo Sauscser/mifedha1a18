@@ -1,6 +1,8 @@
 import {
+  calculateIntelliSokoDemandMultiplier,
   estimateIntelliSokoPriceResponse,
   getIntelliSokoRecordedSaleUnitPrice,
+  INTELLISOKO_FALLBACK_PRICE_ELASTICITIES,
 } from './intelliSokoScenario';
 
 describe('getIntelliSokoRecordedSaleUnitPrice', () => {
@@ -47,7 +49,12 @@ describe('estimateIntelliSokoPriceResponse', () => {
       { unitPrice: 10, quantity: 2 },
       { unitPrice: 10, quantity: 4 },
       { unitPrice: 10, quantity: 1 },
-    ], 10, 5)).toEqual({ multiplier: 1, evidenceCount: 3, estimated: false });
+    ], 10, 5)).toEqual({
+      multiplier: 1,
+      elasticity: null,
+      evidenceCount: 3,
+      estimated: false,
+    });
   });
 
   it('ignores negligible price differences that may come from rounding noise', () => {
@@ -70,5 +77,37 @@ describe('estimateIntelliSokoPriceResponse', () => {
 
     expect(result.multiplier).toBeGreaterThanOrEqual(0.2);
     expect(result.multiplier).toBeLessThanOrEqual(3);
+  });
+});
+
+describe('calculateIntelliSokoDemandMultiplier', () => {
+  it('reduces projected demand more under higher assumed price sensitivity', () => {
+    const priceSensitive = calculateIntelliSokoDemandMultiplier(
+      120,
+      500,
+      INTELLISOKO_FALLBACK_PRICE_ELASTICITIES.moreSensitive,
+    );
+    const base = calculateIntelliSokoDemandMultiplier(
+      120,
+      500,
+      INTELLISOKO_FALLBACK_PRICE_ELASTICITIES.base,
+    );
+    const lessSensitive = calculateIntelliSokoDemandMultiplier(
+      120,
+      500,
+      INTELLISOKO_FALLBACK_PRICE_ELASTICITIES.lessSensitive,
+    );
+
+    expect(priceSensitive).toBeLessThan(base);
+    expect(base).toBeLessThan(lessSensitive);
+    expect(lessSensitive).toBeLessThan(1);
+  });
+
+  it('increases projected demand when price is lowered', () => {
+    expect(calculateIntelliSokoDemandMultiplier(
+      120,
+      60,
+      INTELLISOKO_FALLBACK_PRICE_ELASTICITIES.base,
+    )).toBeGreaterThan(1);
   });
 });

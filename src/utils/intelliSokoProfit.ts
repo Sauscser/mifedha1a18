@@ -62,12 +62,14 @@ export const calculateIntelliSokoBatchProfit = (input: {
 };
 
 export const calculateIntelliSokoScenarioProfit = (input: {
+  realizedProfit: number | null;
   unitsSold: number;
   pricePerUnit: number;
   unitCost: number;
   directCostPerUnit: number;
-  allocatedSharedCost: number;
-}) => (
-  input.unitsSold * (input.pricePerUnit - input.unitCost - input.directCostPerUnit)
-  - input.allocatedSharedCost
-);
+}) => {
+  if (input.realizedProfit === null || !Number.isFinite(input.realizedProfit)) return null;
+
+  return input.realizedProfit
+    + input.unitsSold * (input.pricePerUnit - input.unitCost - input.directCostPerUnit);
+};

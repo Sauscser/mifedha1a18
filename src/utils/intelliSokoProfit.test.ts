@@ -132,13 +132,44 @@ describe('calculateIntelliSokoBatchProfit', () => {
 });
 
 describe('calculateIntelliSokoScenarioProfit', () => {
-  it('deducts zero-valued item costs and allocated shared cost from projected profit', () => {
+  it('adds forecast contribution to realized profit without charging shared costs twice', () => {
     expect(calculateIntelliSokoScenarioProfit({
+      realizedProfit: 75,
       unitsSold: 4,
       pricePerUnit: 100,
       unitCost: 0,
       directCostPerUnit: 0,
-      allocatedSharedCost: 75,
-    })).toBe(325);
+    })).toBe(475);
+  });
+
+  it('retains the profit from completed sales when no stock remains to forecast', () => {
+    const realized = calculateIntelliSokoBatchProfit({
+      revenue: 5 * 283 + 7 * 120,
+      quantityAcquired: 12,
+      quantitySold: 12,
+      unitCost: 100,
+      transportCost: 0,
+      marketFees: 0,
+      allocatedSharedCost: 0,
+      hasUnmatchedRevenue: false,
+    });
+
+    expect(calculateIntelliSokoScenarioProfit({
+      realizedProfit: realized.profit,
+      unitsSold: 0,
+      pricePerUnit: 283,
+      unitCost: 100,
+      directCostPerUnit: 0,
+    })).toBe(1055);
+  });
+
+  it('does not report a scenario profit when realized sales do not reconcile', () => {
+    expect(calculateIntelliSokoScenarioProfit({
+      realizedProfit: null,
+      unitsSold: 4,
+      pricePerUnit: 100,
+      unitCost: 0,
+      directCostPerUnit: 0,
+    })).toBeNull();
   });
 });

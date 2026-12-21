@@ -31,11 +31,14 @@ import {
 import { aggregateIntelliSokoRecordedSales } from '../../../src/utils/intelliSokoSales';
 import {
   forecastIntelliSokoDemand,
+  forecastIntelliSokoScenarioDemand,
   isIntelliSokoStockRecorded,
 } from '../../../src/utils/intelliSokoForecast';
 import {
+  calculateIntelliSokoDemandMultiplier,
   estimateIntelliSokoPriceResponse,
   getIntelliSokoRecordedSaleUnitPrice,
+  INTELLISOKO_FALLBACK_PRICE_ELASTICITIES,
 } from '../../../src/utils/intelliSokoScenario';
 import {
   biznasByCreatorEmail,
@@ -635,6 +638,7 @@ export default function IntelliSokoScreen() {
   const [stockDrafts, setStockDrafts] = useState<Record<string, string>>({});
   const [scenarioPrices, setScenarioPrices] = useState<Record<string, number>>({});
   const scenarioResetTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const scenarioProjectionLogAt = useRef(0);
   const [latestRecommendation, setLatestRecommendation] = useState<any>(null);
   const [guidedStep, setGuidedStep] = useState<GuidedSetupStep | null>(null);
   const [guidedBatchId, setGuidedBatchId] = useState('');
@@ -2448,7 +2452,7 @@ export default function IntelliSokoScreen() {
         || 0;
       const selectedPrice = Math.max(0.01, Number(scenarioPrices[batch.adId] ?? currentPrice) || 0.01);
       const metrics = batchMetrics(batch);
-      const forecast = forecastIntelliSokoDemand({
+      const forecast = forecastIntelliSokoScenarioDemand({
         quantityAcquired: batch.quantityAcquired,
         sales: metrics.records.map(record => ({
           quantity: Number(record.quantity) || 0,
@@ -2476,10 +2480,29 @@ export default function IntelliSokoScreen() {
         currentPrice,
         selectedPrice,
       );
-      const expectedSold = Number(Math.min(
+      const sensitivityElasticities = priceResponse.estimated
+        ? {
+          moreSensitive: priceResponse.elasticity ?? INTELLISOKO_FALLBACK_PRICE_ELASTICITIES.moreSensitive,
+          base: priceResponse.elasticity ?? INTELLISOKO_FALLBACK_PRICE_ELASTICITIES.base,
+          lessSensitive: priceResponse.elasticity ?? INTELLISOKO_FALLBACK_PRICE_ELASTICITIES.lessSensitive,
+        }
+        : INTELLISOKO_FALLBACK_PRICE_ELASTICITIES;
+      const expectedSoldForElasticity = (elasticity: number) => Number(Math.min(
         forecast.remainingStock,
-        forecast.expectedSold * priceResponse.multiplier,
+        forecast.expectedSold * (priceResponse.estimated
+          ? priceResponse.multiplier
+          : calculateIntelliSokoDemandMultiplier(currentPrice, selectedPrice, elasticity)),
       ).toFixed(1));
+      const expectedSalesScenarios = {
+        moreSensitive: expectedSoldForElasticity(sensitivityElasticities.moreSensitive),
+        base: expectedSoldForElasticity(sensitivityElasticities.base),
+        lessSensitive: expectedSoldForElasticity(sensitivityElasticities.lessSensitive),
+      };
+      const expectedRevenueScenarios = {
+        moreSensitive: selectedPrice * expectedSalesScenarios.moreSensitive,
+        base: selectedPrice * expectedSalesScenarios.base,
+        lessSensitive: selectedPrice * expectedSalesScenarios.lessSensitive,
+      };
       const historicalHighPrice = priceObservations.reduce(
         (maximum, observation) => Math.max(maximum, observation.unitPrice),
         0,
@@ -2488,49 +2511,92 @@ export default function IntelliSokoScreen() {
         batch,
         currentPrice,
         selectedPrice,
+        realizedProfit: metrics.profit,
         lowPrice: 0,
         highPrice: Math.max(currentPrice, historicalHighPrice),
-        expectedSold,
+        expectedSalesScenarios,
+        expectedRevenueScenarios,
+        sensitivityElasticities,
+        expectedSold: expectedSalesScenarios.base,
         observedQuantitySold: forecast.observedQuantitySold,
         observedSaleCount: forecast.observedSaleCount,
         salesEvidenceTier: forecast.evidenceTier,
-        projectedVelocity: forecastHours > 0 ? expectedSold / forecastHours : 0,
-        expectedRemaining: Math.max(0, forecast.remainingStock - expectedSold),
-        expectedRevenue: selectedPrice * expectedSold,
+        observedVelocity: forecast.exposureHours > 0
+          ? forecast.observedQuantitySold / forecast.exposureHours
+          : 0,
+        projectedVelocity: forecastHours > 0 ? expectedSalesScenarios.base / forecastHours : 0,
+        expectedRemaining: Math.max(0, forecast.remainingStock - expectedSalesScenarios.base),
+        expectedRevenue: expectedRevenueScenarios.base,
         directCostPerUnit: batch.quantityAcquired > 0
           ? (batch.transportCost + batch.marketFees) / batch.quantityAcquired
           : 0,
         priceResponseEstimated: priceResponse.estimated,
+        priceResponseElasticity: priceResponse.elasticity,
         priceEvidenceCount: priceResponse.evidenceCount,
       };
     });
-    const revenueBasis = products.map(product => ({
-      id: product.batch.adId,
-      quantityAcquired: Number(product.batch.quantityAcquired) || 0,
-      revenue: product.expectedRevenue,
-    }));
-
+    const responseCases = ['moreSensitive', 'base', 'lessSensitive'] as const;
     return products.map(product => {
-      const allocatedSharedCost = allocateIntelliSokoSharedCost(
-        revenueBasis,
-        product.batch.adId,
-        numberValue(sharedCost),
-        sharedCostAllocation,
+      const buildProjection = (responseCase: typeof responseCases[number]) => {
+        const expectedSold = product.expectedSalesScenarios[responseCase];
+        const expectedRevenue = product.expectedRevenueScenarios[responseCase];
+        const projectedProfit = calculateIntelliSokoScenarioProfit({
+          realizedProfit: product.realizedProfit,
+          unitsSold: expectedSold,
+          pricePerUnit: product.selectedPrice,
+          unitCost: product.batch.unitCost,
+          directCostPerUnit: product.directCostPerUnit,
+        });
+        return {
+          expectedSold,
+          expectedRevenue,
+          projectedProfit,
+          projectedVelocity: forecastHours > 0 ? expectedSold / forecastHours : 0,
+        };
+      };
+      const projections = {
+        moreSensitive: buildProjection('moreSensitive'),
+        base: buildProjection('base'),
+        lessSensitive: buildProjection('lessSensitive'),
+      };
+      const projectedProfits = responseCases.map(responseCase => projections[responseCase].projectedProfit);
+      const expectedSales = responseCases.map(responseCase => projections[responseCase].expectedSold);
+      const expectedRevenues = responseCases.map(responseCase => projections[responseCase].expectedRevenue);
+      const projectedVelocities = responseCases.map(responseCase => projections[responseCase].projectedVelocity);
+      const validProjectedProfits = projectedProfits.filter(
+        (profit): profit is number => profit !== null && Number.isFinite(profit),
       );
-      const projectedProfit = calculateIntelliSokoScenarioProfit({
-        unitsSold: product.expectedSold,
-        pricePerUnit: product.selectedPrice,
-        unitCost: product.batch.unitCost,
-        directCostPerUnit: product.directCostPerUnit,
-        allocatedSharedCost,
-      });
+      const baseProjection = projections.base;
       return {
         ...product,
-        allocatedSharedCost,
-        projectedProfit,
-        lowPrice: product.batch.unitCost
-          + product.directCostPerUnit
-          + allocatedSharedCost / Math.max(1, product.expectedSold),
+        projections,
+        expectedSold: baseProjection.expectedSold,
+        expectedRevenue: baseProjection.expectedRevenue,
+        projectedVelocity: baseProjection.projectedVelocity,
+        projectedProfit: baseProjection.projectedProfit,
+        expectedSalesRange: {
+          low: Math.min(...expectedSales),
+          high: Math.max(...expectedSales),
+        },
+        expectedRevenueRange: {
+          low: Math.min(...expectedRevenues),
+          high: Math.max(...expectedRevenues),
+        },
+        projectedVelocityRange: {
+          low: Math.min(...projectedVelocities),
+          high: Math.max(...projectedVelocities),
+        },
+        projectedProfitRange: validProjectedProfits.length === projectedProfits.length
+          ? {
+            low: Math.min(...validProjectedProfits),
+            high: Math.max(...validProjectedProfits),
+          }
+          : null,
+        lowPrice: product.realizedProfit === null || baseProjection.expectedSold <= 0
+          ? product.batch.unitCost + product.directCostPerUnit
+          : product.batch.unitCost
+            + product.directCostPerUnit
+            - product.realizedProfit / baseProjection.expectedSold,
       };
     });
   }, [
@@ -2543,11 +2609,34 @@ export default function IntelliSokoScreen() {
     sharedCostAllocation,
     scenarioPrices,
   ]);
-  const scenarioPortfolio = scenarioCards.reduce((totals, card) => ({
-    expectedSold: totals.expectedSold + card.expectedSold,
-    expectedRevenue: totals.expectedRevenue + card.expectedRevenue,
-    projectedProfit: totals.projectedProfit + card.projectedProfit,
-  }), { expectedSold: 0, expectedRevenue: 0, projectedProfit: 0 });
+  const portfolioForResponseCase = (responseCase: 'moreSensitive' | 'base' | 'lessSensitive') => (
+    scenarioCards.reduce((totals, card) => ({
+      expectedSold: totals.expectedSold + card.projections[responseCase].expectedSold,
+      expectedRevenue: totals.expectedRevenue + card.projections[responseCase].expectedRevenue,
+      projectedProfit: totals.projectedProfit === null || card.projections[responseCase].projectedProfit === null
+        ? null
+        : totals.projectedProfit + card.projections[responseCase].projectedProfit,
+    }), { expectedSold: 0, expectedRevenue: 0, projectedProfit: 0 as number | null })
+  );
+  const portfolioProjections = {
+    moreSensitive: portfolioForResponseCase('moreSensitive'),
+    base: portfolioForResponseCase('base'),
+    lessSensitive: portfolioForResponseCase('lessSensitive'),
+  };
+  const portfolioSales = Object.values(portfolioProjections).map(projection => projection.expectedSold);
+  const portfolioRevenues = Object.values(portfolioProjections).map(projection => projection.expectedRevenue);
+  const portfolioProfits = Object.values(portfolioProjections).map(projection => projection.projectedProfit);
+  const validPortfolioProfits = portfolioProfits.filter(
+    (profit): profit is number => profit !== null && Number.isFinite(profit),
+  );
+  const scenarioPortfolio = {
+    ...portfolioProjections.base,
+    expectedSoldRange: { low: Math.min(...portfolioSales), high: Math.max(...portfolioSales) },
+    expectedRevenueRange: { low: Math.min(...portfolioRevenues), high: Math.max(...portfolioRevenues) },
+    projectedProfitRange: validPortfolioProfits.length === portfolioProfits.length
+      ? { low: Math.min(...validPortfolioProfits), high: Math.max(...validPortfolioProfits) }
+      : null,
+  };
 
   useEffect(() => {
     if (!__DEV__ || !session) return;
@@ -2612,7 +2701,7 @@ export default function IntelliSokoScreen() {
           ? [{ unitPrice, quantity }]
           : [];
       });
-      const forecast = forecastIntelliSokoDemand({
+      const forecast = forecastIntelliSokoScenarioDemand({
         quantityAcquired: batch.quantityAcquired,
         sales: velocityRecords.map(record => ({
           quantity: Number(record.quantity) || 0,
@@ -2633,16 +2722,37 @@ export default function IntelliSokoScreen() {
         currentPrice,
         currentPrice * 0.9,
       );
+      const observedPrices = priceObservations.map(observation => observation.unitPrice);
+      const distinctObservedPrices = Array.from(new Set(observedPrices));
+      const lowestObservedPrice = observedPrices.length ? Math.min(...observedPrices) : null;
+      const highestObservedPrice = observedPrices.length ? Math.max(...observedPrices) : null;
 
       return {
         item: batch.name,
         salesRecordsForBusiness: businessRevenueRecords.length,
         recordMatches,
         matchedRecordsInSessionPeriod: velocityRecords.length,
+        observedVelocityUnitsPerHour: forecast.exposureHours > 0
+          ? forecast.observedQuantitySold / forecast.exposureHours
+          : 0,
         validPriceObservations: priceObservations,
-        priceResponseReadinessProbe: responseReadiness,
+        priceResponseEvidence: {
+          validObservationCount: priceObservations.length,
+          distinctPriceCount: distinctObservedPrices.length,
+          lowestPriceChf: lowestObservedPrice,
+          highestPriceChf: highestObservedPrice,
+          priceSpreadRatio: lowestObservedPrice && highestObservedPrice
+            ? highestObservedPrice / lowestObservedPrice
+            : null,
+          estimatedAtTestPriceTenPercentBelowCurrent: responseReadiness.estimated,
+          readinessResult: responseReadiness,
+        },
         forecastInputs: {
           quantityAcquired: batch.quantityAcquired,
+          historicalSalesQuantity: velocityRecords.reduce(
+            (total, record) => total + Math.max(0, Number(record.quantity) || 0),
+            0,
+          ),
           stockRecordedAt: batch.stockRecordedAt || null,
           legacyStockStartAt: batch.createdAt || null,
           periodStart,
@@ -2653,41 +2763,67 @@ export default function IntelliSokoScreen() {
       };
     });
 
-    console.log('[IntelliSoko scenario] sales and price-response diagnostics', {
+    const diagnosticLog = {
       analyticsRecordCount: analytics.length,
       selectedBusinessRecordCount: businessRecords.length,
       selectedBusinessRevenueRecordCount: businessRevenueRecords.length,
       recordTypeCounts,
       records: diagnosticRecords,
       itemDiagnostics: diagnostics,
-    });
+    };
+    console.log(
+      '[IntelliSoko scenario] sales and price-response diagnostics\n'
+      + JSON.stringify(diagnosticLog, null, 2),
+    );
   }, [session, analytics, ads, periodStart, periodEnd]);
 
   useEffect(() => {
     if (!__DEV__ || !session || !Object.keys(scenarioPrices).length) return undefined;
-    const timer = setTimeout(() => {
+    const logProjection = () => {
+      scenarioProjectionLogAt.current = Date.now();
       const loggedPortfolio = scenarioCards.reduce((totals, card) => ({
         forecastUnits: totals.forecastUnits + card.expectedSold,
         projectedRevenueChf: totals.projectedRevenueChf + card.expectedRevenue,
-        projectedProfitChf: totals.projectedProfitChf + card.projectedProfit,
-      }), { forecastUnits: 0, projectedRevenueChf: 0, projectedProfitChf: 0 });
-      console.log('[IntelliSoko scenario] updated draft projections', {
+        projectedProfitChf: totals.projectedProfitChf === null || card.projectedProfit === null
+          ? null
+          : totals.projectedProfitChf + card.projectedProfit,
+      }), { forecastUnits: 0, projectedRevenueChf: 0, projectedProfitChf: 0 as number | null });
+      const loggedPortfolioCases = {
+        moreSensitive: portfolioProjections.moreSensitive,
+        base: portfolioProjections.base,
+        lessSensitive: portfolioProjections.lessSensitive,
+      };
+      const projectionLog = {
+        draftPricesChf: scenarioPrices,
         items: scenarioCards.map(card => ({
           item: card.batch.name,
           currentPriceChf: card.currentPrice,
           testPriceChf: card.selectedPrice,
+          quantityAcquired: card.batch.quantityAcquired,
+          stockRecordedAt: card.batch.stockRecordedAt || null,
           observedUnits: card.observedQuantitySold,
           observedSalesRecords: card.observedSaleCount,
-          forecastUnits: card.expectedSold,
-          projectedRevenueChf: card.expectedRevenue,
-          projectedProfitChf: card.projectedProfit,
-          projectedUnitsPerHour: card.projectedVelocity,
+          observedUnitsPerHour: card.observedVelocity,
+          availableStockUnits: card.expectedRemaining + card.expectedSold,
+          sensitivityElasticities: card.sensitivityElasticities,
+          projections: card.projections,
           priceResponseEstimated: card.priceResponseEstimated,
           priceEvidenceCount: card.priceEvidenceCount,
         })),
         portfolio: loggedPortfolio,
-      });
-    }, 700);
+        portfolioSensitivityCases: loggedPortfolioCases,
+      };
+      console.log(
+        '[IntelliSoko scenario] drag projection update\n'
+        + JSON.stringify(projectionLog, null, 2),
+      );
+    };
+    const delay = Math.max(0, 300 - (Date.now() - scenarioProjectionLogAt.current));
+    if (delay === 0) {
+      logProjection();
+      return undefined;
+    }
+    const timer = setTimeout(logProjection, delay);
     return () => clearTimeout(timer);
   }, [session, scenarioPrices, scenarioCards]);
 
@@ -2730,6 +2866,10 @@ export default function IntelliSokoScreen() {
     if (!changedCards.length) {
       Alert.alert(tr('title'), tr('scenarioNoChanges'));
       resetScenarioPrices();
+      return;
+    }
+    if (changedCards.some(card => card.projectedProfit === null)) {
+      Alert.alert(tr('title'), tr('profitUnavailable'));
       return;
     }
     if (!session.cloudId || !ownerSub || changedCards.some(card => !card.batch.cloudId)) {
@@ -2819,19 +2959,28 @@ export default function IntelliSokoScreen() {
               expectedUnitsRemaining: card.expectedRemaining,
               expectedRevenue: card.expectedRevenue,
               expectedProfit: card.projectedProfit,
-              reasonCodes: ['OBSERVED_SALES_PRICE_RESPONSE'],
+              reasonCodes: [
+                card.priceResponseEstimated
+                  ? 'OBSERVED_SALES_PRICE_RESPONSE'
+                  : 'ASSUMED_PRICE_SENSITIVITY_RANGE',
+              ],
               explanation: card.priceResponseEstimated
                 ? 'Directional unit-demand estimate from observed completed-sale prices and quantities.'
-                : 'Directional unit-demand estimate uses observed sales velocity; there is not enough varied completed-sale price history to estimate a price response.',
+                : 'Base recommendation uses observed sales velocity with a clearly labelled assumed price-sensitivity range because completed-sale price history is insufficient.',
               assumptions: JSON.stringify({
                 model: card.priceResponseEstimated
                   ? 'OBSERVED_SALE_PRICE_QUANTITY'
-                  : 'OBSERVED_SALES_VELOCITY',
+                  : 'ASSUMED_PRICE_SENSITIVITY_RANGE',
                 priceResponseEstimated: card.priceResponseEstimated,
+                observedPriceElasticity: card.priceResponseElasticity,
+                assumedElasticities: card.priceResponseEstimated
+                  ? null
+                  : card.sensitivityElasticities,
                 completedSalesUsed: card.priceEvidenceCount,
                 upperPriceReference: card.highPrice,
+                projections: card.projections,
               }),
-              modelVersion: 'intellisoko-portfolio-v1',
+              modelVersion: 'intellisoko-portfolio-v2',
               decision: 'APPROVED',
               approvedPrice: card.selectedPrice,
               approvedAt: new Date().toISOString(),
@@ -3779,21 +3928,51 @@ export default function IntelliSokoScreen() {
                       <View style={[styles.row, { marginTop: 10 }]}>
                         <View style={styles.metric}>
                           <Text>{tr('scenarioEstimatedSales')}</Text>
-                          <Text style={styles.metricValue}>{card.expectedSold.toFixed(1)}</Text>
-                        </View>
-                        <View style={styles.metric}>
-                          <Text>{tr('scenarioProjectedRevenue')}</Text>
-                          <Text style={styles.metricValue}>{formatCurrency(card.expectedRevenue)}</Text>
-                        </View>
-                        <View style={styles.metric}>
-                          <Text>{tr('scenarioItemProfit')}</Text>
-                          <Text style={[styles.metricValue, { color: card.projectedProfit < 0 ? '#b42318' : '#167044' }]}>
-                            {formatCurrency(card.projectedProfit)}
+                          <Text style={styles.metricValue}>
+                            {tr('scenarioRangeWithBase', {
+                              base: card.expectedSold.toFixed(1),
+                              low: card.expectedSalesRange.low.toFixed(1),
+                              high: card.expectedSalesRange.high.toFixed(1),
+                            })}
                           </Text>
                         </View>
                         <View style={styles.metric}>
+                          <Text>{tr('scenarioProjectedRevenue')}</Text>
+                          <Text style={styles.metricValue}>
+                            {tr('scenarioRangeWithBase', {
+                              base: formatCurrency(card.expectedRevenue),
+                              low: formatCurrency(card.expectedRevenueRange.low),
+                              high: formatCurrency(card.expectedRevenueRange.high),
+                            })}
+                          </Text>
+                        </View>
+                        <View style={styles.metric}>
+                          <Text>{tr('scenarioItemProfit')}</Text>
+                          <Text style={[styles.metricValue, { color: !card.projectedProfitRange
+                            ? '#667085'
+                            : card.projectedProfitRange.low < 0 ? '#b42318' : '#167044' }]}>
+                            {!card.projectedProfitRange || card.projectedProfit === null
+                              ? tr('profitUnavailableShort')
+                              : tr('scenarioRangeWithBase', {
+                                base: formatCurrency(card.projectedProfit),
+                                low: formatCurrency(card.projectedProfitRange.low),
+                                high: formatCurrency(card.projectedProfitRange.high),
+                              })}
+                          </Text>
+                        </View>
+                        <View style={styles.metric}>
+                          <Text>{tr('scenarioObservedVelocity')}</Text>
+                          <Text style={styles.metricValue}>{card.observedVelocity.toFixed(2)}</Text>
+                        </View>
+                        <View style={styles.metric}>
                           <Text>{tr('scenarioProjectedVelocity')}</Text>
-                          <Text style={styles.metricValue}>{card.projectedVelocity.toFixed(2)}</Text>
+                          <Text style={styles.metricValue}>
+                            {tr('scenarioRangeWithBase', {
+                              base: card.projectedVelocity.toFixed(2),
+                              low: card.projectedVelocityRange.low.toFixed(2),
+                              high: card.projectedVelocityRange.high.toFixed(2),
+                            })}
+                          </Text>
                         </View>
                       </View>
                       <Text style={styles.note}>
@@ -3808,17 +3987,41 @@ export default function IntelliSokoScreen() {
                           model: card.priceResponseEstimated ? tr('scenarioObservedResponse') : tr('scenarioVelocityOnly'),
                         })}
                       </Text>
+                      {!card.priceResponseEstimated && (
+                        <Text style={styles.note}>{tr('scenarioSensitivityAssumptions')}</Text>
+                      )}
+                      <Text style={styles.note}>
+                        {card.observedSaleCount > 0
+                          ? tr('scenarioMoreSalesHint')
+                          : tr('scenarioNoSalesInPeriodHint')}
+                      </Text>
                     </View>
                   ))}
                   <View style={[styles.metric, { marginTop: 12 }]}>
                     <Text>{tr('scenarioPortfolioProjection')}</Text>
-                    <Text style={[styles.metricValue, { color: scenarioPortfolio.projectedProfit < 0 ? '#b42318' : '#167044' }]}>
-                      {formatCurrency(scenarioPortfolio.projectedProfit)}
+                    <Text style={[styles.metricValue, { color: !scenarioPortfolio.projectedProfitRange
+                      ? '#667085'
+                      : scenarioPortfolio.projectedProfitRange.low < 0 ? '#b42318' : '#167044' }]}>
+                      {!scenarioPortfolio.projectedProfitRange || scenarioPortfolio.projectedProfit === null
+                        ? tr('profitUnavailableShort')
+                        : tr('scenarioRangeWithBase', {
+                          base: formatCurrency(scenarioPortfolio.projectedProfit),
+                          low: formatCurrency(scenarioPortfolio.projectedProfitRange.low),
+                          high: formatCurrency(scenarioPortfolio.projectedProfitRange.high),
+                        })}
                     </Text>
                     <Text style={styles.note}>
                       {tr('scenarioPortfolioSales', {
-                        units: scenarioPortfolio.expectedSold.toFixed(1),
-                        revenue: formatCurrency(scenarioPortfolio.expectedRevenue),
+                        units: tr('scenarioRangeWithBase', {
+                          base: scenarioPortfolio.expectedSold.toFixed(1),
+                          low: scenarioPortfolio.expectedSoldRange.low.toFixed(1),
+                          high: scenarioPortfolio.expectedSoldRange.high.toFixed(1),
+                        }),
+                        revenue: tr('scenarioRangeWithBase', {
+                          base: formatCurrency(scenarioPortfolio.expectedRevenue),
+                          low: formatCurrency(scenarioPortfolio.expectedRevenueRange.low),
+                          high: formatCurrency(scenarioPortfolio.expectedRevenueRange.high),
+                        }),
                       })}
                     </Text>
                   </View>
