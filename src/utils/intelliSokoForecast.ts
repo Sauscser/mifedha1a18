@@ -8,6 +8,11 @@ export type IntelliSokoEvidenceTier = 'LIMITED' | 'MODERATE' | 'STRONG';
 export type IntelliSokoDemandForecast = {
   observedQuantitySold: number;
   observedSaleCount: number;
+  historicalQuantitySold: number;
+  historicalSaleCount: number;
+  historicalExposureHours: number;
+  demandEvidenceQuantitySold: number;
+  demandEvidenceExposureHours: number;
   remainingStock: number;
   exposureHours: number;
   forecastHours: number;
@@ -73,6 +78,9 @@ export const forecastIntelliSokoDemand = (input: {
   sales: IntelliSokoSaleObservation[];
   stockRecordedAt?: string | null;
   legacyStockStartAt?: string | null;
+  priorQuantitySold?: number;
+  priorSaleCount?: number;
+  priorExposureHours?: number;
   periodStartAt: string | number;
   periodEndAt: string | number;
   nowAt: string | number;
@@ -118,18 +126,38 @@ export const forecastIntelliSokoDemand = (input: {
 
   const remainingStock = Math.max(0, quantityAcquired - observedQuantitySold);
   const exposureHours = Math.max(0, (actualExposureEndAt - stockStartAt) / HOUR_MS);
+  const historicalQuantitySold = input.priorQuantitySold !== undefined
+    && Number.isFinite(input.priorQuantitySold)
+    ? Math.max(0, input.priorQuantitySold)
+    : 0;
+  const historicalSaleCount = input.priorSaleCount !== undefined
+    && Number.isFinite(input.priorSaleCount)
+    ? Math.max(0, input.priorSaleCount)
+    : 0;
+  const historicalExposureHours = input.priorExposureHours !== undefined
+    && Number.isFinite(input.priorExposureHours)
+    ? Math.max(0, input.priorExposureHours)
+    : 0;
+  const demandEvidenceQuantitySold = observedQuantitySold + historicalQuantitySold;
+  const demandEvidenceExposureHours = exposureHours + historicalExposureHours;
+  const demandEvidenceSaleCount = observedSaleCount + historicalSaleCount;
   const evidenceTier: IntelliSokoEvidenceTier = !input.stockRecordedAt
-    || exposureHours < 24
-    || observedSaleCount < 3
+    || demandEvidenceExposureHours < 24
+    || demandEvidenceSaleCount < 3
     ? 'LIMITED'
-    : exposureHours >= 168 && observedSaleCount >= 10
+    : demandEvidenceExposureHours >= 168 && demandEvidenceSaleCount >= 10
       ? 'STRONG'
       : 'MODERATE';
 
-  if (remainingStock <= 0 || exposureHours <= 0 || forecastHours <= 0) {
+  if (remainingStock <= 0 || demandEvidenceExposureHours <= 0 || forecastHours <= 0) {
     return {
       observedQuantitySold,
       observedSaleCount,
+      historicalQuantitySold,
+      historicalSaleCount,
+      historicalExposureHours,
+      demandEvidenceQuantitySold,
+      demandEvidenceExposureHours,
       remainingStock,
       exposureHours,
       forecastHours,
@@ -143,8 +171,9 @@ export const forecastIntelliSokoDemand = (input: {
   }
 
   const saleThreshold = Math.ceil(remainingStock);
-  const posteriorShape = observedQuantitySold + 0.5;
-  const successProbability = exposureHours / (exposureHours + forecastHours);
+  const posteriorShape = demandEvidenceQuantitySold + 0.5;
+  const successProbability = demandEvidenceExposureHours
+    / (demandEvidenceExposureHours + forecastHours);
   let cumulativeProbability = 0;
   let expectedSold = 0;
   let lowerSold: number | null = null;
@@ -166,6 +195,11 @@ export const forecastIntelliSokoDemand = (input: {
   return {
     observedQuantitySold,
     observedSaleCount,
+    historicalQuantitySold,
+    historicalSaleCount,
+    historicalExposureHours,
+    demandEvidenceQuantitySold,
+    demandEvidenceExposureHours,
     remainingStock,
     exposureHours,
     forecastHours,
@@ -181,6 +215,12 @@ export const forecastIntelliSokoDemand = (input: {
 export const forecastIntelliSokoScenarioDemand = (input: {
   quantityAcquired: number;
   sales: IntelliSokoSaleObservation[];
+  historicalSales?: IntelliSokoSaleObservation[];
+  historicalPrior?: {
+    quantitySold: number;
+    saleCount: number;
+    exposureHours: number;
+  };
   stockRecordedAt?: string | null;
   legacyStockStartAt?: string | null;
   periodStartAt: string | number;
@@ -188,24 +228,69 @@ export const forecastIntelliSokoScenarioDemand = (input: {
   nowAt: string | number;
   requestedForecastHours: number;
 }): IntelliSokoDemandForecast => {
+  const { historicalSales: priorSales = [], ...forecastInput } = input;
   const acquired = Number.isFinite(input.quantityAcquired)
     ? Math.max(0, input.quantityAcquired)
     : 0;
-  const historicalSalesQuantity = input.sales.reduce((total, sale) => {
-    const quantity = Number(sale.quantity);
-    return total + (Number.isFinite(quantity) && quantity > 0 ? quantity : 0);
-  }, 0);
   const periodStart = validTime(input.periodStartAt);
+  const stockStart = validTime(input.stockRecordedAt || input.legacyStockStartAt || '');
+  const observationEnd = Math.min(validTime(input.nowAt), validTime(input.periodEndAt));
+  const historicalSales = priorSales
+    .map(sale => ({ ...sale, timestamp: validTime(sale.occurredAt) }))
+    .filter(sale =>
+      Number.isFinite(sale.timestamp)
+      && sale.quantity > 0
+      && sale.timestamp < periodStart
+      && sale.timestamp <= observationEnd
+    );
+  const historicalSalesQuantity = historicalSales.reduce((total, sale) => total + sale.quantity, 0);
+  const firstHistoricalSaleAt = historicalSales.reduce(
+    (earliest, sale) => Math.min(earliest, sale.timestamp),
+    Number.POSITIVE_INFINITY,
+  );
+  const fallbackExposureHours = Number.isFinite(firstHistoricalSaleAt)
+    ? Math.max(0, (periodStart - firstHistoricalSaleAt) / HOUR_MS)
+    : 0;
+  const historicalPrior = input.historicalPrior
+    && Number.isFinite(input.historicalPrior.quantitySold)
+    && Number.isFinite(input.historicalPrior.saleCount)
+    && Number.isFinite(input.historicalPrior.exposureHours)
+    && input.historicalPrior.exposureHours > 0
+    ? input.historicalPrior
+    : null;
+  const historicalQuantitySold = historicalPrior
+    ? Math.max(0, historicalPrior.quantitySold)
+    : historicalSalesQuantity;
+  const historicalSaleCount = historicalPrior
+    ? Math.max(0, historicalPrior.saleCount)
+    : historicalSales.length;
+  const historicalExposureHours = historicalPrior
+    ? Math.max(0, historicalPrior.exposureHours)
+    : fallbackExposureHours;
+  const hasSalesBeforeStockStart = Number.isFinite(stockStart)
+    && input.sales.some(sale => {
+      const timestamp = validTime(sale.occurredAt);
+      return Number.isFinite(timestamp)
+        && timestamp >= periodStart
+        && timestamp < stockStart
+        && timestamp <= observationEnd;
+    });
+  const sessionDemandStart = Number.isFinite(stockStart) && !hasSalesBeforeStockStart
+    ? Math.max(periodStart, stockStart)
+    : periodStart;
   const historicalForecast = forecastIntelliSokoDemand({
-    ...input,
-    quantityAcquired: acquired + historicalSalesQuantity,
+    ...forecastInput,
+    quantityAcquired: acquired + historicalQuantitySold,
     stockRecordedAt: null,
-    legacyStockStartAt: Number.isFinite(periodStart)
-      ? new Date(periodStart).toISOString()
+    priorQuantitySold: historicalQuantitySold,
+    priorSaleCount: historicalSaleCount,
+    priorExposureHours: historicalExposureHours,
+    legacyStockStartAt: Number.isFinite(sessionDemandStart)
+      ? new Date(sessionDemandStart).toISOString()
       : null,
   });
   const stockForecast = forecastIntelliSokoDemand({
-    ...input,
+    ...forecastInput,
     requestedForecastHours: 0,
   });
 

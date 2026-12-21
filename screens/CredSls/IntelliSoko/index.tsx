@@ -26,7 +26,9 @@ import { calculateIntelliSokoScenarioFee } from '../../../src/utils/intelliSokoB
 import {
   allocateIntelliSokoSharedCost,
   calculateIntelliSokoBatchProfit,
+  calculateIntelliSokoScenarioBreakEvenPrice,
   calculateIntelliSokoScenarioProfit,
+  INTELLISOKO_MIN_SCENARIO_PRICE,
 } from '../../../src/utils/intelliSokoProfit';
 import { aggregateIntelliSokoRecordedSales } from '../../../src/utils/intelliSokoSales';
 import {
@@ -34,6 +36,11 @@ import {
   forecastIntelliSokoScenarioDemand,
   isIntelliSokoStockRecorded,
 } from '../../../src/utils/intelliSokoForecast';
+import {
+  summarizeIntelliSokoHistoricalStock,
+  summarizeIntelliSokoSaleHistory,
+  type IntelliSokoHistoricalStockRecord,
+} from '../../../src/utils/intelliSokoHistory';
 import {
   calculateIntelliSokoDemandMultiplier,
   estimateIntelliSokoPriceResponse,
@@ -51,9 +58,6 @@ import {
   listIntelliSokoSaleEvents,
   listIntelliSokoOfflineQueues,
   listIntelliSokoRecommendations,
-  listIntelliSokoScenarioRuns,
-  listIntelliSokoBatchOutcomes,
-  listIntelliSokoSellerMemories,
   businessOrganizationsByCreator,
   getBusinessOrganization,
   getSMAccount,
@@ -70,18 +74,13 @@ import {
   deleteIntelliSokoSession,
   updateIntelliSokoSession,
   createIntelliSokoBatch,
-  deleteIntelliSokoBatch,
   updateIntelliSokoBatch,
   createIntelliSokoSaleEvent,
-  deleteIntelliSokoSaleEvent,
   createIntelliSokoRecommendation,
   deleteIntelliSokoRecommendation,
   updateIntelliSokoRecommendation,
-  deleteIntelliSokoScenarioRun,
   createIntelliSokoBatchOutcome,
-  deleteIntelliSokoBatchOutcome,
   createIntelliSokoSellerMemory,
-  deleteIntelliSokoSellerMemory,
   createIntelliSokoOfflineQueue,
   updateIntelliSokoOfflineQueue,
   deleteIntelliSokoOfflineQueue,
@@ -147,6 +146,7 @@ const INTELLISOKO_FEE_UPDATE_COMPANY = /* GraphQL */ `
 const styles = {
   page: { flex: 1, backgroundColor: '#f4f7f9' },
   content: { padding: 16, paddingBottom: 40 },
+  contentWithStickyScenario: { paddingBottom: 220 },
   title: { fontSize: 24, fontWeight: '800' as const, color: '#17324d', marginBottom: 4 },
   subtitle: { color: '#5d6d7a', lineHeight: 20, marginBottom: 16 },
   panel: { backgroundColor: '#fff', borderRadius: 8, padding: 14, marginBottom: 12, borderWidth: 1, borderColor: '#dde7ed' },
@@ -166,24 +166,80 @@ const styles = {
   guidePanel: { backgroundColor: '#edf7fc', borderColor: '#91c8e7' },
   guideStep: { color: '#1678b9', fontWeight: '800' as const, marginBottom: 8 },
   scenarioCard: { backgroundColor: '#f7fafb', borderWidth: 1, borderColor: '#e2eaef', borderRadius: 8, padding: 12, marginTop: 10 },
-  scenarioTrack: { height: 34, borderRadius: 6, overflow: 'hidden' as const, marginTop: 12, marginBottom: 4, position: 'relative' as const, backgroundColor: '#e8eef1' },
+  scenarioSticky: {
+    position: 'absolute' as const,
+    left: 12,
+    right: 12,
+    bottom: 8,
+    zIndex: 5,
+    elevation: 8,
+    backgroundColor: '#fff',
+    borderWidth: 1,
+    borderColor: '#c7d7e0',
+    borderRadius: 10,
+    padding: 12,
+    shadowColor: '#000',
+    shadowOpacity: 0.16,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 },
+  },
+  scenarioStickyHeader: { flexDirection: 'row' as const, alignItems: 'center' as const },
+  scenarioStickyTitle: { flex: 1, color: '#17324d', fontWeight: '800' as const },
+  scenarioStickyValue: { maxWidth: '52%' as const, marginLeft: 8, fontSize: 18, fontWeight: '800' as const, textAlign: 'right' as const },
+  scenarioStickyDetails: { borderTopWidth: 1, borderTopColor: '#e2eaef', marginTop: 10, paddingTop: 8 },
+  scenarioTrackContainer: { position: 'relative' as const, height: 112 },
+  scenarioTrack: { height: 34, borderRadius: 6, overflow: 'hidden' as const, marginTop: 38, position: 'relative' as const, backgroundColor: '#e8eef1' },
   scenarioDanger: { position: 'absolute' as const, top: 0, bottom: 0, backgroundColor: '#f4c7c3' },
   scenarioSafe: { position: 'absolute' as const, top: 0, bottom: 0, backgroundColor: '#cdebd6' },
   scenarioThreshold: { position: 'absolute' as const, top: 0, bottom: 0, width: 2, backgroundColor: '#8a3128' },
   scenarioCurrentReference: { position: 'absolute' as const, top: 0, bottom: 0, width: 2, backgroundColor: '#344054', marginLeft: -1 },
   scenarioTestPrice: { position: 'absolute' as const, top: 0, bottom: 0, width: 8, backgroundColor: '#1678b9', marginLeft: -4 },
-  scenarioMarkerLabel: { fontSize: 11, color: '#425466', marginTop: 6 },
+  scenarioMarkerTopPointer: { position: 'absolute' as const, top: 24, width: 14, alignItems: 'center' as const, zIndex: 2 },
+  scenarioMarkerBottomPointer: { position: 'absolute' as const, top: 72, width: 14, alignItems: 'center' as const, zIndex: 2 },
+  scenarioMarkerTopLabel: { position: 'absolute' as const, top: 0, alignItems: 'center' as const },
+  scenarioMarkerBottomLabel: { position: 'absolute' as const, top: 86, alignItems: 'center' as const },
+  scenarioMarkerLabel: { fontSize: 10, fontWeight: '700' as const, textAlign: 'center' as const },
+};
+
+type ScenarioExplanationDisclosureProps = {
+  text: string;
+  expandLabel: string;
+  collapseLabel: string;
+};
+
+const ScenarioExplanationDisclosure = ({
+  text,
+  expandLabel,
+  collapseLabel,
+}: ScenarioExplanationDisclosureProps) => {
+  const [expanded, setExpanded] = useState(false);
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'flex-start', marginTop: 4 }}>
+      <TouchableOpacity
+        accessibilityRole="button"
+        accessibilityLabel={expanded ? collapseLabel : expandLabel}
+        accessibilityHint={text}
+        accessibilityState={{ expanded }}
+        style={{ width: 28, height: 28, alignItems: 'center', justifyContent: 'center' }}
+        onPress={() => setExpanded(value => !value)}
+      >
+        <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={18} color="#425466" />
+      </TouchableOpacity>
+      {expanded && <Text style={[styles.note, { flex: 1, marginLeft: 4 }]}>{text}</Text>}
+    </View>
+  );
 };
 
 type ScenarioPriceBarProps = {
   price: number;
   currentPrice: number;
-  lowPrice: number;
-  highPrice: number;
+  lowPrice: number | null;
   lowPriceLabel: string;
-  currentPriceLabel: string;
-  testPriceLabel: string;
-  highPriceLabel: string;
+  highPrice: number;
+  lowMarkerTag: string;
+  adMarkerTag: string;
+  testMarkerTag: string;
+  highMarkerTag: string;
   formatCurrency: (amount: number) => string;
   onPriceChange: (price: number) => void;
   disabled?: boolean;
@@ -193,19 +249,21 @@ const ScenarioPriceBar = ({
   price,
   currentPrice,
   lowPrice,
-  highPrice,
   lowPriceLabel,
-  currentPriceLabel,
-  testPriceLabel,
-  highPriceLabel,
+  highPrice,
+  lowMarkerTag,
+  adMarkerTag,
+  testMarkerTag,
+  highMarkerTag,
   formatCurrency,
   onPriceChange,
   disabled = false,
 }: ScenarioPriceBarProps) => {
   const [width, setWidth] = useState(0);
   const [lockedMaximum, setLockedMaximum] = useState<number | null>(null);
-  const minimum = 0.01;
-  const maximum = Math.max(highPrice * 1.5, lowPrice * 1.5, 1);
+  const minimum = INTELLISOKO_MIN_SCENARIO_PRICE;
+  const lowMarkerPrice = lowPrice ?? minimum;
+  const maximum = Math.max(highPrice * 1.5, lowMarkerPrice * 1.5, price * 1.25, 1);
   const displayMaximum = lockedMaximum ?? maximum;
   const positionFor = (value: number) => (
     Math.min(1, Math.max(0, (value - minimum) / (displayMaximum - minimum))) * width
@@ -215,39 +273,104 @@ const ScenarioPriceBar = ({
     const ratio = Math.min(1, Math.max(0, locationX / width));
     onPriceChange(Number((minimum + ratio * (domainMaximum - minimum)).toFixed(2)));
   };
-  const lowPosition = positionFor(lowPrice);
+  const lowPosition = positionFor(lowMarkerPrice);
   const highPosition = positionFor(highPrice);
   const currentPosition = positionFor(currentPrice);
   const testPricePosition = positionFor(price);
-
+  const markerLabelWidth = Math.min(100, width / 2);
+  const markerLabelLeft = (position: number) => (
+    Math.min(
+      Math.max(0, width - markerLabelWidth),
+      Math.max(0, position - markerLabelWidth / 2),
+    )
+  );
+  const getPairedMarkerLabelLeft = (anchorPosition: number, otherPosition: number): [number, number] => {
+    let anchorLeft = markerLabelLeft(anchorPosition);
+    let otherLeft = markerLabelLeft(otherPosition);
+    const overlaps = anchorLeft < otherLeft + markerLabelWidth
+      && otherLeft < anchorLeft + markerLabelWidth;
+    if (overlaps) {
+      if (anchorPosition <= otherPosition) {
+        anchorLeft = Math.min(anchorLeft, Math.max(0, width - markerLabelWidth * 2));
+        otherLeft = anchorLeft + markerLabelWidth;
+      } else {
+        anchorLeft = Math.max(anchorLeft, markerLabelWidth);
+        otherLeft = anchorLeft - markerLabelWidth;
+      }
+    }
+    return [anchorLeft, otherLeft];
+  };
+  const [lowLabelLeft, adLabelLeft] = getPairedMarkerLabelLeft(lowPosition, currentPosition);
+  const [testLabelLeft, highLabelLeft] = getPairedMarkerLabelLeft(testPricePosition, highPosition);
   return (
     <>
-      <View
-        style={styles.scenarioTrack}
-        onLayout={event => setWidth(event.nativeEvent.layout.width)}
-        onStartShouldSetResponder={() => !disabled}
-        onMoveShouldSetResponder={() => !disabled}
-        onResponderGrant={event => {
-          setLockedMaximum(maximum);
-          changePriceAt(event.nativeEvent.locationX, maximum);
-        }}
-        onResponderMove={event => changePriceAt(event.nativeEvent.locationX)}
-        onResponderRelease={() => setLockedMaximum(null)}
-        onResponderTerminate={() => setLockedMaximum(null)}
-        accessibilityRole="adjustable"
-        accessibilityLabel={`Selling price ${formatCurrency(price)}`}
-      >
-        <View pointerEvents="none" style={[styles.scenarioDanger, { left: 0, width: lowPosition }]} />
-        <View pointerEvents="none" style={[styles.scenarioSafe, { left: lowPosition, width: Math.max(0, highPosition - lowPosition) }]} />
-        <View pointerEvents="none" style={[styles.scenarioDanger, { left: highPosition, right: 0 }]} />
-        <View pointerEvents="none" style={[styles.scenarioThreshold, { left: lowPosition }]} />
-        <View pointerEvents="none" style={[styles.scenarioThreshold, { left: highPosition }]} />
-        <View pointerEvents="none" style={[styles.scenarioTestPrice, { left: testPricePosition }]} />
-        <View pointerEvents="none" style={[styles.scenarioCurrentReference, { left: currentPosition }]} />
+      <View style={styles.scenarioTrackContainer}>
+        <View
+          style={styles.scenarioTrack}
+          onLayout={event => setWidth(event.nativeEvent.layout.width)}
+          onStartShouldSetResponder={() => !disabled}
+          onMoveShouldSetResponder={() => !disabled}
+          onResponderGrant={event => {
+            setLockedMaximum(maximum);
+            changePriceAt(event.nativeEvent.locationX, maximum);
+          }}
+          onResponderMove={event => changePriceAt(event.nativeEvent.locationX)}
+          onResponderRelease={() => setLockedMaximum(null)}
+          onResponderTerminate={() => setLockedMaximum(null)}
+          accessibilityRole="adjustable"
+          accessibilityLabel={`Selling price ${formatCurrency(price)}`}
+        >
+          {lowPrice === null ? (
+            <View pointerEvents="none" style={[styles.scenarioDanger, { left: 0, right: 0 }]} />
+          ) : (
+            <>
+              <View pointerEvents="none" style={[styles.scenarioDanger, { left: 0, width: lowPosition }]} />
+              <View pointerEvents="none" style={[styles.scenarioSafe, { left: lowPosition, width: Math.max(0, highPosition - lowPosition) }]} />
+              <View pointerEvents="none" style={[styles.scenarioDanger, { left: highPosition, right: 0 }]} />
+            </>
+          )}
+          <View pointerEvents="none" style={[styles.scenarioThreshold, { left: lowPosition }]} />
+          <View pointerEvents="none" style={[styles.scenarioThreshold, { left: highPosition }]} />
+          <View pointerEvents="none" style={[styles.scenarioTestPrice, { left: testPricePosition }]} />
+          <View pointerEvents="none" style={[styles.scenarioCurrentReference, { left: currentPosition }]} />
+        </View>
+        {width > 0 && (
+          <>
+            <View pointerEvents="none" style={[styles.scenarioMarkerTopPointer, { left: lowPosition - 7 }]}>
+              <Ionicons name="caret-down" size={14} color="#8a3128" />
+            </View>
+            <View pointerEvents="none" style={[styles.scenarioMarkerTopPointer, { left: currentPosition - 7 }]}>
+              <Ionicons name="caret-down" size={14} color="#344054" />
+            </View>
+            <View pointerEvents="none" style={[styles.scenarioMarkerBottomPointer, { left: testPricePosition - 7 }]}>
+              <Ionicons name="caret-up" size={14} color="#1678b9" />
+            </View>
+            <View pointerEvents="none" style={[styles.scenarioMarkerBottomPointer, { left: highPosition - 7 }]}>
+              <Ionicons name="caret-up" size={14} color="#8a3128" />
+            </View>
+            <View pointerEvents="none" style={[styles.scenarioMarkerTopLabel, { left: lowLabelLeft, width: markerLabelWidth }]}>
+              <Text numberOfLines={2} style={[styles.scenarioMarkerLabel, { color: '#8a3128' }]}>
+                {lowPriceLabel} ({lowMarkerTag})
+              </Text>
+            </View>
+            <View pointerEvents="none" style={[styles.scenarioMarkerTopLabel, { left: adLabelLeft, width: markerLabelWidth }]}>
+              <Text numberOfLines={2} style={[styles.scenarioMarkerLabel, { color: '#344054' }]}>
+                {formatCurrency(currentPrice)} ({adMarkerTag})
+              </Text>
+            </View>
+            <View pointerEvents="none" style={[styles.scenarioMarkerBottomLabel, { left: testLabelLeft, width: markerLabelWidth }]}>
+              <Text numberOfLines={2} style={[styles.scenarioMarkerLabel, { color: '#1678b9' }]}>
+                {formatCurrency(price)} ({testMarkerTag})
+              </Text>
+            </View>
+            <View pointerEvents="none" style={[styles.scenarioMarkerBottomLabel, { left: highLabelLeft, width: markerLabelWidth }]}>
+              <Text numberOfLines={2} style={[styles.scenarioMarkerLabel, { color: '#8a3128' }]}>
+                {formatCurrency(highPrice)} ({highMarkerTag})
+              </Text>
+            </View>
+          </>
+        )}
       </View>
-      <Text style={styles.scenarioMarkerLabel}>
-        {`${lowPriceLabel}: ${formatCurrency(lowPrice)}   ● ${currentPriceLabel}: ${formatCurrency(currentPrice)}   ● ${testPriceLabel}: ${formatCurrency(price)}   ● ${highPriceLabel}: ${formatCurrency(highPrice)}`}
-      </Text>
     </>
   );
 };
@@ -326,6 +449,20 @@ type AnalyticsRecord = {
   description?: string | null;
 };
 
+type IntelliSokoSaleEventRecord = {
+  id: string;
+  businessAccount: string;
+  batchId?: string | null;
+  adId?: string | null;
+  quantity: number;
+  unitPrice?: number | null;
+  occurredAt: string;
+  sourceReference?: string | null;
+  idempotencyKey?: string | null;
+  reconciliationStatus?: string | null;
+  paymentStatus?: string | null;
+};
+
 type Batch = {
   cloudId?: string;
   localId?: string;
@@ -373,6 +510,7 @@ type SessionHistoryItem = {
   periodEnd: string;
   goal: string;
   status: string;
+  hiddenFromHistory?: boolean | null;
   organizationId?: string;
   sharedCost?: number | null;
   sharedCostAllocationMethod?: string | null;
@@ -427,9 +565,75 @@ const isRecordForBatch = (record: AnalyticsRecord, batch: Batch) => (
   getRecordBatchMatch(record, batch).matches
 );
 
+const isRecordForStableItemId = (record: AnalyticsRecord, batch: Batch) => {
+  const sourceReference = record.sourceReference?.trim() || '';
+  return sourceReference === batch.adId
+    || sourceReference.startsWith(`${batch.adId}:`)
+    || sourceReference.endsWith(`-item-${batch.adId}`);
+};
+
 const uniqueAnalyticsRecords = (records: AnalyticsRecord[]) => Array.from(
   new Map(records.map(record => [record.sourceReference?.trim() || record.id, record])).values(),
 );
+
+const historicalSalesForItem = (
+  records: AnalyticsRecord[],
+  saleEvents: IntelliSokoSaleEventRecord[],
+  batch: Batch,
+  businessAccount: string,
+  beforeAt: number,
+) => {
+  const salesByReference = new Map<string, { quantity: number; unitPrice: number | null; occurredAt: string }>();
+  const addSale = (
+    reference: string | null | undefined,
+    fallbackId: string,
+    quantityValue: number | null | undefined,
+    unitPriceValue: number | null | undefined,
+    occurredAt: string,
+  ) => {
+    const quantity = Number(quantityValue);
+    const timestamp = new Date(occurredAt).getTime();
+    if (!Number.isFinite(quantity) || quantity <= 0 || !Number.isFinite(timestamp) || timestamp >= beforeAt) return;
+    const key = reference?.trim() || fallbackId;
+    const unitPrice = Number(unitPriceValue);
+    if (!salesByReference.has(key)) {
+      salesByReference.set(key, {
+        quantity,
+        unitPrice: Number.isFinite(unitPrice) && unitPrice > 0 ? unitPrice : null,
+        occurredAt,
+      });
+    }
+  };
+
+  records.forEach(record => {
+    if (
+      record.businessAccount === businessAccount
+      && record.recordType === 'REVENUE'
+      && isRecordForStableItemId(record, batch)
+    ) {
+      addSale(
+        record.sourceReference,
+        record.id,
+        record.quantity,
+        getIntelliSokoRecordedSaleUnitPrice(record),
+        record.occurredAt,
+      );
+    }
+  });
+  saleEvents.forEach(event => {
+    if (event.businessAccount === businessAccount && event.adId === batch.adId) {
+      addSale(
+        event.sourceReference || event.idempotencyKey,
+        event.id,
+        event.quantity,
+        event.unitPrice,
+        event.occurredAt,
+      );
+    }
+  });
+
+  return Array.from(salesByReference.values());
+};
 
 const numberValue = (value: string) => {
   const parsed = Number(value);
@@ -622,10 +826,12 @@ export default function IntelliSokoScreen() {
   const [sharedCostAllocation, setSharedCostAllocation] = useState<Session['sharedCostAllocation']>('equal');
   const [ads, setAds] = useState<SokoAd[]>([]);
   const [analytics, setAnalytics] = useState<AnalyticsRecord[]>([]);
+  const [saleEventHistory, setSaleEventHistory] = useState<IntelliSokoSaleEventRecord[]>([]);
   const [session, setSession] = useState<Session | null>(null);
   const [sessionHistory, setSessionHistory] = useState<SessionHistoryItem[]>([]);
+  const [historicalStockHistory, setHistoricalStockHistory] = useState<IntelliSokoHistoricalStockRecord[]>([]);
   const [selectedSessionId, setSelectedSessionId] = useState('');
-  const [deletingSessionId, setDeletingSessionId] = useState('');
+  const [hidingSessionId, setHidingSessionId] = useState('');
   const [sessionReloadKey, setSessionReloadKey] = useState(0);
   const [periodStart, setPeriodStart] = useState(defaultPeriodInput('start'));
   const [periodEnd, setPeriodEnd] = useState(defaultPeriodInput('end'));
@@ -637,6 +843,7 @@ export default function IntelliSokoScreen() {
   const [manualSaleFormOpen, setManualSaleFormOpen] = useState(false);
   const [stockDrafts, setStockDrafts] = useState<Record<string, string>>({});
   const [scenarioPrices, setScenarioPrices] = useState<Record<string, number>>({});
+  const [scenarioSummaryExpanded, setScenarioSummaryExpanded] = useState(false);
   const scenarioResetTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const scenarioProjectionLogAt = useRef(0);
   const [latestRecommendation, setLatestRecommendation] = useState<any>(null);
@@ -657,6 +864,24 @@ export default function IntelliSokoScreen() {
   const conversionRate = getCurrencyRate(nationality, ratesMap);
   const inputCurrency = nationality && conversionRate ? currencyCode || 'CHF' : 'CHF';
   const formatCurrency = (amount: number) => formatAmountSync(amount, nationality || undefined, ratesMap);
+  const formatHistoryBucket = (
+    timestamp: number,
+    granularity: 'month' | 'day' | 'hour',
+  ) => {
+    const date = new Date(timestamp);
+    if (granularity === 'month') {
+      return date.toLocaleString(language, { month: 'short', year: 'numeric' });
+    }
+    if (granularity === 'day') {
+      return date.toLocaleDateString(language, { year: 'numeric', month: 'short', day: 'numeric' });
+    }
+    return date.toLocaleString(language, {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+    });
+  };
   const handlePeriodPickerChange = (event: DateTimePickerEvent, selectedDate?: Date) => {
     if (datePickerTarget && selectedDate) {
       const endpoint = datePickerTarget.startsWith('start') ? 'start' : 'end';
@@ -920,6 +1145,9 @@ export default function IntelliSokoScreen() {
               : payload.nationality
                 ? await convertForeignToChf(price, payload.nationality)
                 : price;
+            const saleReference = typeof payload.adId === 'string' && payload.adId
+              ? `${queued.idempotencyKey}-item-${payload.adId}`
+              : queued.idempotencyKey;
             await saveBusinessPerformanceEntry({
               ownerSub,
               businessAccount: queued.businessAccount,
@@ -930,7 +1158,7 @@ export default function IntelliSokoScreen() {
               exchangeRateToKes: priceBase / price,
               occurredAt: payload.occurredAt || new Date().toISOString(),
               source: 'INTELLISOKO_MANUAL',
-              sourceReference: queued.idempotencyKey,
+              sourceReference: saleReference,
               itemName: payload.itemName,
               quantity,
               fulfillmentType: 'PICKUP',
@@ -951,7 +1179,7 @@ export default function IntelliSokoScreen() {
                   netAmount: priceBase * quantity,
                   currency: 'CHF',
                   source: 'INTELLISOKO_MANUAL',
-                  sourceReference: queued.idempotencyKey,
+                  sourceReference: saleReference,
                   paymentStatus: 'RECORDED',
                   occurredAt: payload.occurredAt || new Date().toISOString(),
                   recordedAt: new Date().toISOString(),
@@ -1087,6 +1315,7 @@ export default function IntelliSokoScreen() {
       try {
         setLoading(true);
         setSessionHistory([]);
+        setHistoricalStockHistory([]);
         setSession(null);
         setLatestRecommendation(null);
         let adToken: string | null = null;
@@ -1127,6 +1356,26 @@ export default function IntelliSokoScreen() {
           ...previous.filter(record => record.businessAccount === selectedBusiness.BusKntct),
         ]));
 
+        loadStage = 'loading item-linked sale history';
+        let eventToken: string | null = null;
+        let loadedSaleEvents: IntelliSokoSaleEventRecord[] = [];
+        do {
+          const eventResult: any = await client.graphql({
+            query: listIntelliSokoSaleEvents,
+            variables: {
+              filter: { businessAccount: { eq: selectedBusiness.BusKntct } },
+              limit: 500,
+              nextToken: eventToken,
+            },
+          });
+          const eventPage = eventResult?.data?.listIntelliSokoSaleEvents;
+          loadedSaleEvents = loadedSaleEvents.concat(
+            (eventPage?.items || []).filter(Boolean),
+          );
+          eventToken = eventPage?.nextToken || null;
+        } while (eventToken);
+        setSaleEventHistory(loadedSaleEvents);
+
         loadStage = 'loading intelliSoko session history';
         let restored: Session | null = null;
         let sessionToken: string | null = null;
@@ -1147,10 +1396,55 @@ export default function IntelliSokoScreen() {
         history.sort((left, right) =>
           String(right.updatedAt || right.createdAt || '').localeCompare(String(left.updatedAt || left.createdAt || '')),
         );
+        loadStage = 'loading historical session stock';
+        let batchToken: string | null = null;
+        const loadedBatches: any[] = [];
+        do {
+          const batchResult: any = await client.graphql({
+            query: listIntelliSokoBatches,
+            variables: {
+              filter: { businessAccount: { eq: selectedBusiness.BusKntct } },
+              limit: 500,
+              nextToken: batchToken,
+            },
+          });
+          const batchPage = batchResult?.data?.listIntelliSokoBatches;
+          loadedBatches.push(...(batchPage?.items || []).filter(Boolean));
+          batchToken = batchPage?.nextToken || null;
+        } while (batchToken);
+        const sessionsById = new Map(history.map(item => [item.id, item]));
+        const stockHistory = loadedBatches.flatMap((batch): IntelliSokoHistoricalStockRecord[] => {
+          const historyItem = sessionsById.get(batch.sessionId);
+          if (!historyItem || !batch.id || !batch.adId) return [];
+          return [{
+            batchId: String(batch.id),
+            sessionId: String(batch.sessionId),
+            adId: String(batch.adId),
+            sessionStatus: String(historyItem.status || ''),
+            sessionPeriodStartAt: String(historyItem.periodStart || ''),
+            sessionPeriodEndAt: String(historyItem.periodEnd || ''),
+            batchStatus: batch.status || null,
+            quantityAcquired: Number(batch.quantityAcquired) || 0,
+            quantitySold: batch.quantitySold === null || batch.quantitySold === undefined
+              ? null
+              : Number(batch.quantitySold),
+            quantityRemaining: batch.quantityRemaining === null || batch.quantityRemaining === undefined
+              ? null
+              : Number(batch.quantityRemaining),
+            quantityWasted: batch.quantityWasted === null || batch.quantityWasted === undefined
+              ? null
+              : Number(batch.quantityWasted),
+            stockRecordedAt: batch.stockRecordedAt || null,
+            batchCreatedAt: batch.createdAt || null,
+            batchUpdatedAt: batch.updatedAt || null,
+          }];
+        });
+        setHistoricalStockHistory(stockHistory);
+        const visibleHistory = history.filter(item => !item.hiddenFromHistory);
         setSessionHistory(history);
-        const selectedCloudSession = history.find(item => item.id === selectedSessionId);
-        const activeCloudSession = history.find(item => item.status === 'ACTIVE');
-        const cloudSession = selectedCloudSession || activeCloudSession || history[0];
+        const selectedCloudSession = visibleHistory.find(item => item.id === selectedSessionId);
+        const activeCloudSession = visibleHistory.find(item => item.status === 'ACTIVE');
+        const cloudSession = selectedCloudSession || activeCloudSession || visibleHistory[0];
         if ((cloudSession?.id || '') !== selectedSessionId) setSelectedSessionId(cloudSession?.id || '');
 
         if (cloudSession?.id) {
@@ -1164,16 +1458,8 @@ export default function IntelliSokoScreen() {
             .filter((recommendation: any) => recommendation?.decision === 'PENDING')
             .sort((left: any, right: any) => String(right.createdAt).localeCompare(String(left.createdAt)))[0] || null);
           loadStage = 'loading session batches';
-          const batchResult: any = await client.graphql({
-            query: listIntelliSokoBatches,
-            variables: {
-              filter: {
-                sessionId: { eq: cloudSession.id },
-              },
-              limit: 500,
-            },
-          });
-          const listedBatches = (batchResult?.data?.listIntelliSokoBatches?.items || [])
+          const listedBatches = loadedBatches
+            .filter((batch: any) => batch.sessionId === cloudSession.id)
             .filter((batch: any) => batch && typeof batch.adId === 'string' && batch.adId.length > 0);
           const currentBatchesByAdId = new Map<string, any>();
           listedBatches
@@ -1232,30 +1518,42 @@ export default function IntelliSokoScreen() {
             const cached: unknown = JSON.parse(raw);
             if (cached && typeof cached === 'object' && !Array.isArray(cached)) {
               const cachedSession = cached as Partial<Session>;
-              restored = {
-                ...cachedSession,
-                businessAccount: selectedBusiness.BusKntct,
-                businessName: String(cachedSession.businessName || selectedBusiness.busName),
-                periodStart: normalizePeriodInput(cachedSession.periodStart, 'start'),
-                periodEnd: normalizePeriodInput(cachedSession.periodEnd, 'end'),
-                goal: ['profit', 'waste', 'cash', 'balanced'].includes(String(cachedSession.goal))
-                  ? cachedSession.goal as Session['goal']
-                  : 'balanced',
-                sharedCost: Number(cachedSession.sharedCost) || 0,
-                sharedCostAllocation: ['quantity', 'revenue', 'equal'].includes(String(cachedSession.sharedCostAllocation))
-                  ? cachedSession.sharedCostAllocation as Session['sharedCostAllocation']
-                  : 'equal',
-                removedBatchAdIds: Array.isArray(cachedSession.removedBatchAdIds)
-                  ? cachedSession.removedBatchAdIds.filter((adId): adId is string => typeof adId === 'string')
-                  : [],
-                batches: Array.isArray(cachedSession.batches)
-                  ? cachedSession.batches.filter(batch => batch && typeof batch.adId === 'string').map(batch => ({
-                    ...batch,
-                    localId: batch.localId || String(uuid.v4()),
-                    name: String(batch.name || 'Item'),
-                  }))
-                  : [],
-              } as Session;
+              const isHiddenCachedSession = Boolean(
+                cachedSession.cloudId
+                && history.some(item => item.id === cachedSession.cloudId && item.hiddenFromHistory),
+              );
+              if (isHiddenCachedSession) {
+                try {
+                  await AsyncStorage.removeItem(`intelliSoko:session:${selectedBusiness.BusKntct}`);
+                } catch (storageError) {
+                  console.error('Could not clear cached hidden intelliSoko session:', storageError);
+                }
+              } else {
+                restored = {
+                  ...cachedSession,
+                  businessAccount: selectedBusiness.BusKntct,
+                  businessName: String(cachedSession.businessName || selectedBusiness.busName),
+                  periodStart: normalizePeriodInput(cachedSession.periodStart, 'start'),
+                  periodEnd: normalizePeriodInput(cachedSession.periodEnd, 'end'),
+                  goal: ['profit', 'waste', 'cash', 'balanced'].includes(String(cachedSession.goal))
+                    ? cachedSession.goal as Session['goal']
+                    : 'balanced',
+                  sharedCost: Number(cachedSession.sharedCost) || 0,
+                  sharedCostAllocation: ['quantity', 'revenue', 'equal'].includes(String(cachedSession.sharedCostAllocation))
+                    ? cachedSession.sharedCostAllocation as Session['sharedCostAllocation']
+                    : 'equal',
+                  removedBatchAdIds: Array.isArray(cachedSession.removedBatchAdIds)
+                    ? cachedSession.removedBatchAdIds.filter((adId): adId is string => typeof adId === 'string')
+                    : [],
+                  batches: Array.isArray(cachedSession.batches)
+                    ? cachedSession.batches.filter(batch => batch && typeof batch.adId === 'string').map(batch => ({
+                      ...batch,
+                      localId: batch.localId || String(uuid.v4()),
+                      name: String(batch.name || 'Item'),
+                    }))
+                    : [],
+                } as Session;
+              }
             }
           }
         }
@@ -1271,24 +1569,11 @@ export default function IntelliSokoScreen() {
             : [];
           if (restored.cloudId && ownerSub) {
             loadStage = 'loading existing sale event references';
-            let eventToken: string | null = null;
             const existingKeys = new Set<string>();
-            do {
-              const eventResult: any = await client.graphql({
-                query: listIntelliSokoSaleEvents,
-                variables: {
-                  filter: { businessAccount: { eq: selectedBusiness.BusKntct } },
-                  limit: 500,
-                  nextToken: eventToken,
-                },
-              });
-              const eventPage = eventResult?.data?.listIntelliSokoSaleEvents;
-              for (const event of eventPage?.items || []) {
-                if (event?.sourceReference) existingKeys.add(event.sourceReference);
-                if (event?.idempotencyKey) existingKeys.add(event.idempotencyKey);
-              }
-              eventToken = eventPage?.nextToken || null;
-            } while (eventToken);
+            for (const event of loadedSaleEvents) {
+              if (event.sourceReference) existingKeys.add(event.sourceReference);
+              if (event.idempotencyKey) existingKeys.add(event.idempotencyKey);
+            }
 
             const periodStartTime = parsePeriodInput(restored.periodStart, 'start').getTime();
             const periodEndTime = parsePeriodInput(restored.periodEnd, 'end').getTime();
@@ -1723,7 +2008,7 @@ export default function IntelliSokoScreen() {
       }
     };
 
-    if (session) {
+    if (session || sessionHistory.some(item => item.status === 'ACTIVE')) {
       Alert.alert(
         tr('newSession'),
         tr('newSessionConfirm'),
@@ -1737,183 +2022,49 @@ export default function IntelliSokoScreen() {
     }
   };
 
-  const deleteSessionRecords = async (
-    sessionId: string,
-    listQuery: any,
-    listField: string,
-    deleteQuery: any,
-    deleteField: string,
-  ) => {
-    let nextToken: string | null = null;
-    do {
-      const result: any = await client.graphql({
-        query: listQuery,
-        variables: {
-          filter: { sessionId: { eq: sessionId } },
-          limit: 500,
-          nextToken,
-        },
-      });
-      const page = result?.data?.[listField];
-      if (!page || !Array.isArray(page.items)) {
-        throw new Error(`Could not load ${listField} for session ${sessionId}`);
-      }
-      for (const record of page.items) {
-        if (!record?.id) throw new Error(`A record in ${listField} is missing its ID`);
-        const deletion: any = await client.graphql({
-          query: deleteQuery,
-          variables: { input: { id: record.id } },
-        });
-        if (!deletion?.data?.[deleteField]?.id) {
-          throw new Error(`Could not delete record ${record.id} from ${listField}`);
-        }
-      }
-      nextToken = page.nextToken || null;
-    } while (nextToken);
-  };
-
-  const deleteSessionSellerMemories = async (item: SessionHistoryItem) => {
-    if (!ownerSub) throw new Error('The session owner is unavailable');
-    let nextToken: string | null = null;
-    do {
-      const result: any = await client.graphql({
-        query: listIntelliSokoSellerMemories,
-        variables: {
-          filter: {
-            ownerSub: { eq: ownerSub },
-            businessId: { eq: item.businessAccount },
-          },
-          limit: 500,
-          nextToken,
-        },
-      });
-      const page = result?.data?.listIntelliSokoSellerMemories;
-      if (!page || !Array.isArray(page.items)) {
-        throw new Error(`Could not load IntelliSoko seller memories for session ${item.id}`);
-      }
-      for (const memory of page.items) {
-        if (memory?.sourceId !== item.id) continue;
-        if (!memory.id) throw new Error('An IntelliSoko seller memory is missing its ID');
-        const deletion: any = await client.graphql({
-          query: deleteIntelliSokoSellerMemory,
-          variables: { input: { id: memory.id } },
-        });
-        if (!deletion?.data?.deleteIntelliSokoSellerMemory?.id) {
-          throw new Error(`Could not delete seller memory ${memory.id}`);
-        }
-      }
-      nextToken = page.nextToken || null;
-    } while (nextToken);
-  };
-
-  const deleteQueuedSessionSales = async (item: SessionHistoryItem) => {
-    if (!ownerSub) throw new Error('The session owner is unavailable');
-    let nextToken: string | null = null;
-    do {
-      const result: any = await client.graphql({
-        query: listIntelliSokoOfflineQueues,
-        variables: {
-          filter: {
-            ownerSub: { eq: ownerSub },
-            businessAccount: { eq: item.businessAccount },
-            status: { eq: 'QUEUED' },
-          },
-          limit: 500,
-          nextToken,
-        },
-      });
-      const page = result?.data?.listIntelliSokoOfflineQueues;
-      if (!page || !Array.isArray(page.items)) {
-        throw new Error(`Could not load queued IntelliSoko sales for session ${item.id}`);
-      }
-      for (const queued of page.items) {
-        if (queued?.action !== 'RECORD_SALE') continue;
-        const payload = typeof queued.payload === 'string' ? JSON.parse(queued.payload) : queued.payload;
-        if (payload?.sessionId !== item.id) continue;
-        if (!queued.id) throw new Error('A queued IntelliSoko sale is missing its ID');
-        const deletion: any = await client.graphql({
-          query: deleteIntelliSokoOfflineQueue,
-          variables: { input: { id: queued.id } },
-        });
-        if (!deletion?.data?.deleteIntelliSokoOfflineQueue?.id) {
-          throw new Error(`Could not delete queued sale ${queued.id}`);
-        }
-      }
-      nextToken = page.nextToken || null;
-    } while (nextToken);
-  };
-
-  const removeSavedSession = async (item: SessionHistoryItem) => {
-    if (!item.id || deletingSessionId) return;
-    setDeletingSessionId(item.id);
+  const hideSavedSession = async (item: SessionHistoryItem) => {
+    if (!item.id || hidingSessionId) return;
+    setHidingSessionId(item.id);
     const isCurrentSession = selectedSessionId === item.id || session?.cloudId === item.id;
     try {
-      if (isCurrentSession) {
-        await AsyncStorage.removeItem(`intelliSoko:session:${item.businessAccount}`);
-      }
-      await deleteQueuedSessionSales(item);
-      await deleteSessionSellerMemories(item);
-      await deleteSessionRecords(
-        item.id,
-        listIntelliSokoSaleEvents,
-        'listIntelliSokoSaleEvents',
-        deleteIntelliSokoSaleEvent,
-        'deleteIntelliSokoSaleEvent',
-      );
-      await deleteSessionRecords(
-        item.id,
-        listIntelliSokoBatchOutcomes,
-        'listIntelliSokoBatchOutcomes',
-        deleteIntelliSokoBatchOutcome,
-        'deleteIntelliSokoBatchOutcome',
-      );
-      await deleteSessionRecords(
-        item.id,
-        listIntelliSokoRecommendations,
-        'listIntelliSokoRecommendations',
-        deleteIntelliSokoRecommendation,
-        'deleteIntelliSokoRecommendation',
-      );
-      await deleteSessionRecords(
-        item.id,
-        listIntelliSokoScenarioRuns,
-        'listIntelliSokoScenarioRuns',
-        deleteIntelliSokoScenarioRun,
-        'deleteIntelliSokoScenarioRun',
-      );
-      await deleteSessionRecords(
-        item.id,
-        listIntelliSokoBatches,
-        'listIntelliSokoBatches',
-        deleteIntelliSokoBatch,
-        'deleteIntelliSokoBatch',
-      );
       const result: any = await client.graphql({
-        query: deleteIntelliSokoSession,
-        variables: { input: { id: item.id } },
+        query: updateIntelliSokoSession,
+        variables: { input: { id: item.id, hiddenFromHistory: true } },
       });
-      if (!result?.data?.deleteIntelliSokoSession?.id) {
-        throw new Error(`Deletion of IntelliSoko session ${item.id} was not confirmed`);
+      const hiddenSession = result?.data?.updateIntelliSokoSession;
+      if (!hiddenSession?.id || !hiddenSession.hiddenFromHistory) {
+        throw new Error(`Hiding IntelliSoko session ${item.id} was not confirmed`);
       }
 
-      const remainingSessions = sessionHistory.filter(historyItem => historyItem.id !== item.id);
-      setSessionHistory(remainingSessions);
+      setSessionHistory(previous => previous.map(historyItem => (
+        historyItem.id === item.id ? { ...historyItem, hiddenFromHistory: true } : historyItem
+      )));
+      if (isCurrentSession) {
+        try {
+          await AsyncStorage.removeItem(`intelliSoko:session:${item.businessAccount}`);
+        } catch (storageError) {
+          console.error('Could not clear cached hidden intelliSoko session:', storageError);
+        }
+      }
       if (isCurrentSession) {
         setSession(null);
+        const remainingSessions = sessionHistory.filter(historyItem =>
+          historyItem.id !== item.id && !historyItem.hiddenFromHistory,
+        );
         const nextSession = remainingSessions.find(historyItem => historyItem.status === 'ACTIVE')
           || remainingSessions[0];
         setSelectedSessionId(nextSession?.id || '');
         setSessionReloadKey(value => value + 1);
       }
     } catch (error) {
-      console.error('Failed to delete intelliSoko session:', error);
+      console.error('Failed to hide intelliSoko session:', error);
       Alert.alert(tr('title'), tr('deleteSessionFailed'));
     } finally {
-      setDeletingSessionId('');
+      setHidingSessionId('');
     }
   };
 
-  const confirmDeleteSession = (item: SessionHistoryItem) => {
+  const confirmHideSession = (item: SessionHistoryItem) => {
     Alert.alert(
       tr('deleteSession'),
       tr('deleteSessionConfirm'),
@@ -1921,8 +2072,7 @@ export default function IntelliSokoScreen() {
         { text: tr('cancel'), style: 'cancel' },
         {
           text: tr('deleteSession'),
-          style: 'destructive',
-          onPress: () => void removeSavedSession(item),
+          onPress: () => void hideSavedSession(item),
         },
       ],
     );
@@ -2198,7 +2348,7 @@ export default function IntelliSokoScreen() {
         return;
       }
       const batchReferenceId = batch.cloudId || batch.localId || batch.adId;
-      const saleReference = `intellisoko-batch-${batchReferenceId}-${Date.now()}`;
+      const saleReference = `intellisoko-batch-${batchReferenceId}-${Date.now()}-item-${batch.adId}`;
       await saveBusinessPerformanceEntry({
         ownerSub,
         businessAccount: selectedBusiness.BusKntct,
@@ -2450,14 +2600,40 @@ export default function IntelliSokoScreen() {
       const currentPrice = Number(ads.find(ad => ad.id === batch.adId)?.sokoprice)
         || Number(batch.currentPrice)
         || 0;
-      const selectedPrice = Math.max(0.01, Number(scenarioPrices[batch.adId] ?? currentPrice) || 0.01);
+      const selectedPrice = Math.max(
+        INTELLISOKO_MIN_SCENARIO_PRICE,
+        Number(scenarioPrices[batch.adId] ?? currentPrice) || INTELLISOKO_MIN_SCENARIO_PRICE,
+      );
       const metrics = batchMetrics(batch);
+      const historicalSales = historicalSalesForItem(
+        analytics,
+        saleEventHistory,
+        batch,
+        session.businessAccount,
+        periodStartAt,
+      );
+      const historicalSummary = summarizeIntelliSokoSaleHistory(historicalSales);
+      const historicalStockSummary = summarizeIntelliSokoHistoricalStock({
+        records: historicalStockHistory,
+        sales: saleEventHistory,
+        adId: batch.adId,
+        beforeAt: periodStartAt,
+        currentSessionId: session.cloudId,
+      });
       const forecast = forecastIntelliSokoScenarioDemand({
         quantityAcquired: batch.quantityAcquired,
         sales: metrics.records.map(record => ({
           quantity: Number(record.quantity) || 0,
           occurredAt: record.occurredAt,
         })),
+        historicalSales,
+        historicalPrior: historicalStockSummary.exposureHours > 0
+          ? {
+            quantitySold: historicalStockSummary.quantitySold,
+            saleCount: historicalStockSummary.saleCount,
+            exposureHours: historicalStockSummary.exposureHours,
+          }
+          : undefined,
         stockRecordedAt: batch.stockRecordedAt,
         legacyStockStartAt: batch.createdAt || undefined,
         periodStartAt,
@@ -2465,16 +2641,19 @@ export default function IntelliSokoScreen() {
         nowAt,
         requestedForecastHours: forecastHours,
       });
-      const history = uniqueAnalyticsRecords(analytics.filter(record =>
-        record.recordType === 'REVENUE' && isRecordForBatch(record, batch),
-      ));
-      const priceObservations = history.flatMap(record => {
+      const sessionPriceObservations = metrics.records.flatMap(record => {
         const quantity = Number(record.quantity);
         const unitPrice = getIntelliSokoRecordedSaleUnitPrice(record);
         return unitPrice !== null
           ? [{ unitPrice, quantity }]
           : [];
       });
+      const historicalPriceObservations = historicalSales.flatMap(sale => (
+        sale.unitPrice !== null && sale.unitPrice !== undefined
+          ? [{ unitPrice: sale.unitPrice, quantity: sale.quantity }]
+          : []
+      ));
+      const priceObservations = [...sessionPriceObservations, ...historicalPriceObservations];
       const priceResponse = estimateIntelliSokoPriceResponse(
         priceObservations,
         currentPrice,
@@ -2521,8 +2700,16 @@ export default function IntelliSokoScreen() {
         observedQuantitySold: forecast.observedQuantitySold,
         observedSaleCount: forecast.observedSaleCount,
         salesEvidenceTier: forecast.evidenceTier,
-        observedVelocity: forecast.exposureHours > 0
-          ? forecast.observedQuantitySold / forecast.exposureHours
+        historicalQuantitySold: forecast.historicalQuantitySold,
+        historicalSaleCount: forecast.historicalSaleCount,
+        historicalExposureHours: forecast.historicalExposureHours,
+        historicalSummary,
+        historicalStockSummary,
+        demandEvidenceQuantitySold: forecast.demandEvidenceQuantitySold,
+        demandExposureHours: forecast.demandEvidenceExposureHours,
+        sessionExposureHours: forecast.exposureHours,
+        observedVelocity: forecast.demandEvidenceExposureHours > 0
+          ? forecast.demandEvidenceQuantitySold / forecast.demandEvidenceExposureHours
           : 0,
         projectedVelocity: forecastHours > 0 ? expectedSalesScenarios.base / forecastHours : 0,
         expectedRemaining: Math.max(0, forecast.remainingStock - expectedSalesScenarios.base),
@@ -2567,6 +2754,12 @@ export default function IntelliSokoScreen() {
         (profit): profit is number => profit !== null && Number.isFinite(profit),
       );
       const baseProjection = projections.base;
+      const breakEven = calculateIntelliSokoScenarioBreakEvenPrice({
+        realizedProfit: product.realizedProfit,
+        unitsSold: baseProjection.expectedSold,
+        unitCost: product.batch.unitCost,
+        directCostPerUnit: product.directCostPerUnit,
+      });
       return {
         ...product,
         projections,
@@ -2592,51 +2785,58 @@ export default function IntelliSokoScreen() {
             high: Math.max(...validProjectedProfits),
           }
           : null,
-        lowPrice: product.realizedProfit === null || baseProjection.expectedSold <= 0
-          ? product.batch.unitCost + product.directCostPerUnit
-          : product.batch.unitCost
-            + product.directCostPerUnit
-            - product.realizedProfit / baseProjection.expectedSold,
+        lowPrice: breakEven.price,
+        breakEvenAlreadyProfitableAtZero: breakEven.alreadyProfitableAtZero,
+        breakEvenRawPrice: breakEven.rawPrice,
       };
     });
   }, [
     session,
     ads,
     analytics,
+    saleEventHistory,
+    historicalStockHistory,
     periodStart,
     periodEnd,
     sharedCost,
     sharedCostAllocation,
     scenarioPrices,
   ]);
-  const portfolioForResponseCase = (responseCase: 'moreSensitive' | 'base' | 'lessSensitive') => (
-    scenarioCards.reduce((totals, card) => ({
-      expectedSold: totals.expectedSold + card.projections[responseCase].expectedSold,
-      expectedRevenue: totals.expectedRevenue + card.projections[responseCase].expectedRevenue,
-      projectedProfit: totals.projectedProfit === null || card.projections[responseCase].projectedProfit === null
-        ? null
-        : totals.projectedProfit + card.projections[responseCase].projectedProfit,
-    }), { expectedSold: 0, expectedRevenue: 0, projectedProfit: 0 as number | null })
-  );
-  const portfolioProjections = {
-    moreSensitive: portfolioForResponseCase('moreSensitive'),
-    base: portfolioForResponseCase('base'),
-    lessSensitive: portfolioForResponseCase('lessSensitive'),
-  };
-  const portfolioSales = Object.values(portfolioProjections).map(projection => projection.expectedSold);
-  const portfolioRevenues = Object.values(portfolioProjections).map(projection => projection.expectedRevenue);
-  const portfolioProfits = Object.values(portfolioProjections).map(projection => projection.projectedProfit);
-  const validPortfolioProfits = portfolioProfits.filter(
-    (profit): profit is number => profit !== null && Number.isFinite(profit),
-  );
-  const scenarioPortfolio = {
-    ...portfolioProjections.base,
-    expectedSoldRange: { low: Math.min(...portfolioSales), high: Math.max(...portfolioSales) },
-    expectedRevenueRange: { low: Math.min(...portfolioRevenues), high: Math.max(...portfolioRevenues) },
-    projectedProfitRange: validPortfolioProfits.length === portfolioProfits.length
-      ? { low: Math.min(...validPortfolioProfits), high: Math.max(...validPortfolioProfits) }
-      : null,
-  };
+  const portfolioProjections = useMemo(() => {
+    const portfolioForResponseCase = (responseCase: 'moreSensitive' | 'base' | 'lessSensitive') => (
+      scenarioCards.reduce((totals, card) => ({
+        expectedSold: totals.expectedSold + card.projections[responseCase].expectedSold,
+        expectedRevenue: totals.expectedRevenue + card.projections[responseCase].expectedRevenue,
+        projectedProfit: totals.projectedProfit === null || card.projections[responseCase].projectedProfit === null
+          ? null
+          : totals.projectedProfit + card.projections[responseCase].projectedProfit,
+      }), { expectedSold: 0, expectedRevenue: 0, projectedProfit: 0 as number | null })
+    );
+    return {
+      moreSensitive: portfolioForResponseCase('moreSensitive'),
+      base: portfolioForResponseCase('base'),
+      lessSensitive: portfolioForResponseCase('lessSensitive'),
+    };
+  }, [scenarioCards]);
+  const scenarioPortfolio = useMemo(() => {
+    const portfolioSales = Object.values(portfolioProjections).map(projection => projection.expectedSold);
+    const portfolioRevenues = Object.values(portfolioProjections).map(projection => projection.expectedRevenue);
+    const portfolioProfits = Object.values(portfolioProjections).map(projection => projection.projectedProfit);
+    const validPortfolioProfits = portfolioProfits.filter(
+      (profit): profit is number => profit !== null && Number.isFinite(profit),
+    );
+    return {
+      ...portfolioProjections.base,
+      expectedSoldRange: { low: Math.min(...portfolioSales), high: Math.max(...portfolioSales) },
+      expectedRevenueRange: { low: Math.min(...portfolioRevenues), high: Math.max(...portfolioRevenues) },
+      projectedProfitRange: validPortfolioProfits.length === portfolioProfits.length
+        ? { low: Math.min(...validPortfolioProfits), high: Math.max(...validPortfolioProfits) }
+        : null,
+    };
+  }, [portfolioProjections]);
+  const scenarioPortfolioProfitColor = !scenarioPortfolio.projectedProfitRange || scenarioPortfolio.projectedProfit === null
+    ? '#667085'
+    : scenarioPortfolio.projectedProfitRange.low < 0 ? '#b42318' : '#167044';
 
   useEffect(() => {
     if (!__DEV__ || !session) return;
@@ -2654,6 +2854,8 @@ export default function IntelliSokoScreen() {
     });
     const diagnosticRecords = businessRecords.map((record, recordIndex) => ({
       recordIndex,
+      recordId: record.id || null,
+      sourceReference: record.sourceReference || null,
       recordType: record.recordType,
       source: record.source,
       itemName: record.itemName || null,
@@ -2675,8 +2877,14 @@ export default function IntelliSokoScreen() {
         const withinSessionPeriod = Number.isFinite(occurredAt)
           && occurredAt >= periodStartAt
           && occurredAt <= periodEndAt;
+        const historicalItemMatch = record.recordType === 'REVENUE'
+          && isRecordForStableItemId(record, batch)
+          && Number.isFinite(occurredAt)
+          && occurredAt < periodStartAt;
         return {
           recordIndex,
+          recordId: record.id || null,
+          sourceReference: record.sourceReference || null,
           batchMatch: match.matches,
           matchRule: match.matchRule,
           descriptionContainsItemCode: Boolean(
@@ -2687,19 +2895,45 @@ export default function IntelliSokoScreen() {
           includedInVelocityForecast: record.recordType === 'REVENUE'
             && match.matches
             && withinSessionPeriod,
-          includedInPriceResponse: record.recordType === 'REVENUE' && match.matches,
+          includedInHistoricalDemand: historicalItemMatch,
+          includedInPriceResponse: (record.recordType === 'REVENUE' && match.matches && withinSessionPeriod)
+            || historicalItemMatch,
         };
       });
       const velocityRecords = analyticsForBatch(batch);
-      const priceHistory = uniqueAnalyticsRecords(businessRevenueRecords.filter(record =>
-        isRecordForBatch(record, batch),
-      ));
-      const priceObservations = priceHistory.flatMap(record => {
+      const historicalSales = historicalSalesForItem(
+        businessRecords,
+        saleEventHistory,
+        batch,
+        session.businessAccount,
+        periodStartAt,
+      );
+      const sessionPriceObservations = velocityRecords.flatMap(record => {
         const unitPrice = getIntelliSokoRecordedSaleUnitPrice(record);
         const quantity = Number(record.quantity);
         return unitPrice !== null && Number.isFinite(quantity) && quantity > 0
           ? [{ unitPrice, quantity }]
           : [];
+      });
+      const historicalPriceObservations = historicalSales.flatMap(sale => (
+        sale.unitPrice !== null && sale.unitPrice !== undefined
+          ? [{ unitPrice: sale.unitPrice, quantity: sale.quantity }]
+          : []
+      ));
+      const priceObservations = [...sessionPriceObservations, ...historicalPriceObservations];
+      const historicalSummary = summarizeIntelliSokoSaleHistory(historicalSales);
+      const historicalStockSummary = summarizeIntelliSokoHistoricalStock({
+        records: historicalStockHistory,
+        sales: saleEventHistory,
+        adId: batch.adId,
+        beforeAt: periodStartAt,
+        currentSessionId: session.cloudId,
+      });
+      const summarizeRollupForLog = (rollup: typeof historicalSummary.monthly) => ({
+        eligibleBucketCount: rollup.buckets.length,
+        priceChangePercent: rollup.priceChangePercent,
+        peakSalesBucket: rollup.peakSalesBucket,
+        lowSalesBucket: rollup.lowSalesBucket,
       });
       const forecast = forecastIntelliSokoScenarioDemand({
         quantityAcquired: batch.quantityAcquired,
@@ -2707,6 +2941,14 @@ export default function IntelliSokoScreen() {
           quantity: Number(record.quantity) || 0,
           occurredAt: record.occurredAt,
         })),
+        historicalSales,
+        historicalPrior: historicalStockSummary.exposureHours > 0
+          ? {
+            quantitySold: historicalStockSummary.quantitySold,
+            saleCount: historicalStockSummary.saleCount,
+            exposureHours: historicalStockSummary.exposureHours,
+          }
+          : undefined,
         stockRecordedAt: batch.stockRecordedAt,
         legacyStockStartAt: batch.createdAt || undefined,
         periodStartAt,
@@ -2732,8 +2974,19 @@ export default function IntelliSokoScreen() {
         salesRecordsForBusiness: businessRevenueRecords.length,
         recordMatches,
         matchedRecordsInSessionPeriod: velocityRecords.length,
-        observedVelocityUnitsPerHour: forecast.exposureHours > 0
-          ? forecast.observedQuantitySold / forecast.exposureHours
+        matchedHistoricalRecordsByItemId: historicalSales.length,
+        historicalAnalysis: {
+          recordCount: historicalSummary.recordCount,
+          units: historicalSummary.units,
+          pricedUnits: historicalSummary.pricedUnits,
+          grossRevenueChf: historicalSummary.revenue,
+          weightedAverageUnitPriceChf: historicalSummary.averageUnitPrice,
+          monthly: summarizeRollupForLog(historicalSummary.monthly),
+          daily: summarizeRollupForLog(historicalSummary.daily),
+          hourly: summarizeRollupForLog(historicalSummary.hourly),
+        },
+        observedVelocityUnitsPerHour: forecast.demandEvidenceExposureHours > 0
+          ? forecast.demandEvidenceQuantitySold / forecast.demandEvidenceExposureHours
           : 0,
         validPriceObservations: priceObservations,
         priceResponseEvidence: {
@@ -2749,10 +3002,15 @@ export default function IntelliSokoScreen() {
         },
         forecastInputs: {
           quantityAcquired: batch.quantityAcquired,
-          historicalSalesQuantity: velocityRecords.reduce(
-            (total, record) => total + Math.max(0, Number(record.quantity) || 0),
-            0,
-          ),
+          historicalStock: historicalStockSummary,
+          historicalSalesQuantity: forecast.historicalQuantitySold,
+          historicalSaleCount: forecast.historicalSaleCount,
+          historicalExposureHours: forecast.historicalExposureHours,
+          sessionObservedQuantitySold: forecast.observedQuantitySold,
+          sessionObservedSaleCount: forecast.observedSaleCount,
+          sessionExposureHours: forecast.exposureHours,
+          demandEvidenceQuantitySold: forecast.demandEvidenceQuantitySold,
+          demandEvidenceExposureHours: forecast.demandEvidenceExposureHours,
           stockRecordedAt: batch.stockRecordedAt || null,
           legacyStockStartAt: batch.createdAt || null,
           periodStart,
@@ -2765,6 +3023,7 @@ export default function IntelliSokoScreen() {
 
     const diagnosticLog = {
       analyticsRecordCount: analytics.length,
+      saleEventHistoryCount: saleEventHistory.length,
       selectedBusinessRecordCount: businessRecords.length,
       selectedBusinessRevenueRecordCount: businessRevenueRecords.length,
       recordTypeCounts,
@@ -2772,10 +3031,398 @@ export default function IntelliSokoScreen() {
       itemDiagnostics: diagnostics,
     };
     console.log(
-      '[IntelliSoko scenario] sales and price-response diagnostics\n'
+      '[IntelliSoko audit] sales and price-response diagnostics\n'
       + JSON.stringify(diagnosticLog, null, 2),
     );
-  }, [session, analytics, ads, periodStart, periodEnd]);
+  }, [session, analytics, saleEventHistory, historicalStockHistory, ads, periodStart, periodEnd]);
+
+  useEffect(() => {
+    if (!__DEV__ || !session) return undefined;
+    const timer = setTimeout(() => {
+      const capturedAt = new Date().toISOString();
+      const capturedAtMs = Date.now();
+      const periodStartAt = parsePeriodInput(periodStart, 'start').getTime();
+      const periodEndAt = parsePeriodInput(periodEnd, 'end').getTime();
+      const batchSnapshots = session.batches.map(batch => {
+        const metrics = batchMetrics(batch);
+        const recordedSales = aggregateIntelliSokoRecordedSales(metrics.records);
+        const allocatedSharedCost = sharedCostForBatch(batch, metrics.revenueKes);
+        const directCostPerUnit = batch.quantityAcquired > 0
+          ? (batch.transportCost + batch.marketFees) / batch.quantityAcquired
+          : 0;
+        const realizedCost = metrics.quantitySold
+          * (batch.unitCost + directCostPerUnit)
+          + allocatedSharedCost;
+        const canReconcileProfit = !recordedSales.hasUnmatchedRevenue
+          && Number.isFinite(metrics.quantitySold)
+          && Number.isFinite(batch.quantityAcquired)
+          && metrics.quantitySold >= 0
+          && metrics.quantitySold <= batch.quantityAcquired;
+        const formulaProfit = canReconcileProfit ? metrics.revenueKes - realizedCost : null;
+        const expectedTotalCost = batch.quantityAcquired * batch.unitCost
+          + batch.transportCost
+          + batch.marketFees
+          + allocatedSharedCost;
+        const allocationInputs = session.batches.map(candidate => ({
+          item: candidate.name,
+          adId: candidate.adId,
+          quantityAcquired: Number(candidate.quantityAcquired) || 0,
+          revenueChf: candidate.adId === batch.adId
+            ? metrics.revenueKes
+            : revenueForBatch(candidate),
+        }));
+        const ad = ads.find(candidate => candidate.id === batch.adId);
+        const card = scenarioCards.find(candidate => candidate.batch.adId === batch.adId);
+        const scenarioCases = card ? {
+          moreSensitive: card.projections.moreSensitive,
+          base: card.projections.base,
+          lessSensitive: card.projections.lessSensitive,
+        } : null;
+        const expectedBaseRevenue = card
+          ? card.selectedPrice * card.expectedSold
+          : null;
+        const expectedBaseProfit = card && card.realizedProfit !== null
+          ? card.realizedProfit + card.expectedSold
+            * (card.selectedPrice - batch.unitCost - card.directCostPerUnit)
+          : null;
+
+        return {
+          item: batch.name,
+          adId: batch.adId,
+          itemCode: batch.itemCode || null,
+          matchedSales: {
+            count: metrics.records.length,
+            records: metrics.records.map(record => ({
+              id: record.id || null,
+              sourceReference: record.sourceReference || null,
+              source: record.source || null,
+              occurredAt: record.occurredAt,
+              quantity: Number(record.quantity) || 0,
+              storedRevenueChf: Number(record.amountKes) || 0,
+              feesChf: Number(record.feesKes) || 0,
+              originalAmount: Number(record.originalAmount) || 0,
+              originalCurrency: record.currency || null,
+              calculatedUnitPriceChf: getIntelliSokoRecordedSaleUnitPrice(record),
+            })),
+            quantitySold: metrics.quantitySold,
+            revenueChf: metrics.revenueKes,
+            hasUnmatchedRevenue: recordedSales.hasUnmatchedRevenue,
+          },
+          inputs: {
+            quantityAcquired: batch.quantityAcquired,
+            stockRecordedAt: batch.stockRecordedAt || null,
+            unitCostChf: batch.unitCost,
+            transportCostChf: batch.transportCost,
+            marketFeesChf: batch.marketFees,
+            minimumPriceChf: batch.minimumPrice,
+            savedCurrentPriceChf: batch.currentPrice,
+            liveAdPriceChf: ad ? Number(ad.sokoprice) || 0 : null,
+            allocatedSharedCostChf: allocatedSharedCost,
+            sharedCostAllocation,
+            sharedCostAllocationInputs: allocationInputs,
+          },
+          calculations: {
+            remaining: metrics.remaining,
+            velocityUnitsPerHour: metrics.velocity,
+            requiredVelocityUnitsPerHour: metrics.requiredVelocity,
+            finishHoursAtObservedVelocity: metrics.finishHours,
+            directCostPerUnitChf: directCostPerUnit,
+            itemCostPerUnitChf: metrics.itemCostPerUnit,
+            inventoryCostFormula: 'quantityAcquired * unitCost + transportCost + marketFees + allocatedSharedCost',
+            inventoryCostExpectedChf: expectedTotalCost,
+            inventoryCostReportedChf: metrics.totalCost,
+            inventoryCostDifferenceChf: metrics.totalCost - expectedTotalCost,
+            realizedProfitFormula: 'revenue - quantitySold * (unitCost + directCostPerUnit) - allocatedSharedCost',
+            realizedCostChf: realizedCost,
+            realizedProfitExpectedChf: formulaProfit,
+            realizedProfitReportedChf: metrics.profit,
+            realizedProfitDifferenceChf: formulaProfit !== null && metrics.profit !== null
+              ? metrics.profit - formulaProfit
+              : null,
+            demandForecast: metrics.demandForecast,
+          },
+          displayedValues: {
+            revenue: formatCurrency(metrics.revenueKes),
+            cost: formatCurrency(metrics.totalCost),
+            profit: metrics.profit === null
+              ? tr('profitUnavailableShort')
+              : formatCurrency(metrics.profit),
+            itemCostPerUnit: metrics.itemCostPerUnit === null
+              ? tr('profitUnavailableShort')
+              : formatCurrency(metrics.itemCostPerUnit),
+          },
+          scenario: card ? {
+            currentPriceChf: card.currentPrice,
+            testPriceChf: card.selectedPrice,
+            breakEvenPriceChf: card.lowPrice,
+            breakEvenAlreadyProfitableAtZero: card.breakEvenAlreadyProfitableAtZero,
+            breakEvenCalculation: {
+              formula: 'unitCost + directCostPerUnit - realizedProfit / forecastUnits',
+              realizedProfitChf: card.realizedProfit,
+              forecastUnits: card.expectedSold,
+              unitCostChf: card.batch.unitCost,
+              directCostPerUnitChf: card.directCostPerUnit,
+              rawPriceChf: card.breakEvenRawPrice,
+              displayedPriceChf: card.lowPrice,
+              nonNegativePriceBoundaryChf: 0,
+              alreadyProfitableAtZero: card.breakEvenAlreadyProfitableAtZero,
+            },
+            breakEvenProjectedUnits: card.expectedSold,
+            breakEvenBasis: 'fixed base forecast units at the selected test price',
+            highPriceChf: card.highPrice,
+            observedQuantitySold: card.observedQuantitySold,
+            observedSaleCount: card.observedSaleCount,
+            historicalQuantitySold: card.historicalQuantitySold,
+            historicalSaleCount: card.historicalSaleCount,
+            historicalExposureHours: card.historicalExposureHours,
+            sessionExposureHours: card.sessionExposureHours,
+            salesEvidenceTier: card.salesEvidenceTier,
+            demandExposureHours: card.demandExposureHours,
+            priceEvidenceCount: card.priceEvidenceCount,
+            priceResponseEstimated: card.priceResponseEstimated,
+            priceResponseElasticity: card.priceResponseElasticity,
+            sensitivityElasticities: card.sensitivityElasticities,
+            expectedSalesScenarios: card.expectedSalesScenarios,
+            expectedRevenueScenarios: card.expectedRevenueScenarios,
+            projections: scenarioCases,
+            baseRevenueFormula: 'testPrice * expectedSold',
+            baseRevenueExpectedChf: expectedBaseRevenue,
+            baseRevenueReportedChf: card.expectedRevenue,
+            baseRevenueDifferenceChf: expectedBaseRevenue === null
+              ? null
+              : card.expectedRevenue - expectedBaseRevenue,
+            baseProfitExpectedChf: expectedBaseProfit,
+            baseProfitReportedChf: card.projectedProfit,
+            baseProfitDifferenceChf: expectedBaseProfit !== null && card.projectedProfit !== null
+              ? card.projectedProfit - expectedBaseProfit
+              : null,
+            displayedValues: {
+              currentPrice: formatCurrency(card.currentPrice),
+              testPrice: formatCurrency(card.selectedPrice),
+              breakEvenPrice: card.lowPrice === null
+                ? tr('scenarioBreakEvenUnavailable')
+                : card.breakEvenAlreadyProfitableAtZero
+                  ? tr('scenarioBreakEvenAtZero', { price: formatCurrency(card.lowPrice) })
+                  : formatCurrency(card.lowPrice),
+              highPrice: formatCurrency(card.highPrice),
+              expectedRevenue: formatCurrency(card.expectedRevenue),
+              expectedRevenueRange: {
+                low: formatCurrency(card.expectedRevenueRange.low),
+                high: formatCurrency(card.expectedRevenueRange.high),
+              },
+              projectedProfit: card.projectedProfit === null
+                ? tr('profitUnavailableShort')
+                : formatCurrency(card.projectedProfit),
+              projectedProfitRange: card.projectedProfitRange ? {
+                low: formatCurrency(card.projectedProfitRange.low),
+                high: formatCurrency(card.projectedProfitRange.high),
+              } : null,
+            },
+          } : null,
+        };
+      });
+      const actualBatchTotals = batchSnapshots.reduce((totals, batch) => ({
+        quantitySold: totals.quantitySold + batch.matchedSales.quantitySold,
+        revenueChf: totals.revenueChf + batch.matchedSales.revenueChf,
+        costChf: totals.costChf + batch.calculations.inventoryCostReportedChf,
+        remaining: totals.remaining + batch.calculations.remaining,
+        profitChf: totals.profitChf === null || batch.calculations.realizedProfitReportedChf === null
+          ? null
+          : totals.profitChf + batch.calculations.realizedProfitReportedChf,
+      }), {
+        quantitySold: 0,
+        revenueChf: 0,
+        costChf: 0,
+        remaining: 0,
+        profitChf: 0 as number | null,
+      });
+      const scenarioBaseTotals = scenarioCards.reduce((totals, card) => ({
+        expectedSold: totals.expectedSold + card.expectedSold,
+        expectedRevenue: totals.expectedRevenue + card.expectedRevenue,
+        projectedProfit: totals.projectedProfit === null || card.projectedProfit === null
+          ? null
+          : totals.projectedProfit + card.projectedProfit,
+      }), {
+        expectedSold: 0,
+        expectedRevenue: 0,
+        projectedProfit: 0 as number | null,
+      });
+      const businessRecords = analytics.filter(record =>
+        record.businessAccount === selectedBusiness?.BusKntct,
+      );
+      const manualBatch = session.batches.find(batch => batch.adId === manualAdId);
+      const manualQuantityValue = numberValue(manualQuantity);
+      const manualPriceValue = numberValue(manualPrice);
+      const snapshot = {
+        capturedAt,
+        business: {
+          name: selectedBusiness?.busName || session.businessName,
+          selected: Boolean(selectedBusiness),
+          organizationSelected: Boolean(selectedOrganizationId || session.organizationId),
+          language,
+        },
+        currency: {
+          baseCurrency: 'CHF',
+          inputCurrency,
+          nationality,
+          currencyCode: currencyCode || null,
+          conversionRate,
+          ratesLoaded: Boolean(ratesMap),
+          displayExamples: {
+            oneBaseUnit: formatCurrency(1),
+            portfolioRevenue: formatCurrency(portfolio.revenue),
+            portfolioProfit: portfolio.profit === null
+              ? tr('profitUnavailableShort')
+              : formatCurrency(portfolio.profit),
+          },
+        },
+        session: {
+          cloudId: session.cloudId || null,
+          periodStart,
+          periodEnd,
+          periodStartAt: Number.isFinite(periodStartAt) ? new Date(periodStartAt).toISOString() : null,
+          periodEndAt: Number.isFinite(periodEndAt) ? new Date(periodEndAt).toISOString() : null,
+          forecastHoursRemaining: Math.max(0, (periodEndAt - capturedAtMs) / 3600000),
+          goal,
+          savedPeriodStart: session.periodStart,
+          savedPeriodEnd: session.periodEnd,
+          savedGoal: session.goal,
+          sharedCostInput: sharedCost,
+          sharedCostChf: numberValue(sharedCost),
+          savedSharedCostChf: session.sharedCost,
+          sharedCostAllocation,
+          savedSharedCostAllocation: session.sharedCostAllocation,
+          batchCount: session.batches.length,
+        },
+        loadedData: {
+          analyticsRecordCount: analytics.length,
+          selectedBusinessRecordCount: businessRecords.length,
+          selectedBusinessRevenueRecordCount: businessRecords.filter(record =>
+            record.recordType === 'REVENUE',
+          ).length,
+          sessionHistoryCount: sessionHistory.length,
+          selectedHistoryStatus: sessionHistory.find(item => item.id === selectedSessionId)?.status || null,
+          loading,
+        },
+        entryState: {
+          manualSaleFormOpen,
+          manualSaleItem: manualBatch?.name || null,
+          manualSaleQuantityInput: manualQuantity,
+          manualSaleUnitPriceInput: manualPrice,
+          manualSaleCurrency: inputCurrency,
+          manualSaleEnteredTotal: manualQuantityValue * manualPriceValue,
+          guidedStep,
+          guidedItem: session.batches.find(batch => batch.adId === guidedBatchId)?.name || null,
+          guidedInput,
+          guidedBusy,
+          guidedError,
+        },
+        batches: batchSnapshots,
+        portfolio: {
+          calculated: portfolio,
+          sumOfBatchCalculations: actualBatchTotals,
+          differencesFromBatchSums: {
+            quantitySold: portfolio.sold - actualBatchTotals.quantitySold,
+            revenueChf: portfolio.revenue - actualBatchTotals.revenueChf,
+            costChf: portfolio.cost - actualBatchTotals.costChf,
+            remaining: portfolio.remaining - actualBatchTotals.remaining,
+            profitChf: portfolio.profit !== null && actualBatchTotals.profitChf !== null
+              ? portfolio.profit - actualBatchTotals.profitChf
+              : null,
+          },
+          displayedValues: {
+            sold: portfolio.sold,
+            remaining: portfolio.remaining,
+            revenue: formatCurrency(portfolio.revenue),
+            cost: formatCurrency(portfolio.cost),
+            profit: portfolio.profit === null
+              ? tr('profitUnavailableShort')
+              : formatCurrency(portfolio.profit),
+          },
+        },
+        scenarioPortfolio: {
+          draftPricesChf: scenarioPrices,
+          moreSensitive: portfolioProjections.moreSensitive,
+          base: portfolioProjections.base,
+          lessSensitive: portfolioProjections.lessSensitive,
+          calculated: scenarioPortfolio,
+          sumOfItemBaseCases: scenarioBaseTotals,
+          differencesFromItemBaseCases: {
+            expectedSold: scenarioPortfolio.expectedSold - scenarioBaseTotals.expectedSold,
+            expectedRevenueChf: scenarioPortfolio.expectedRevenue - scenarioBaseTotals.expectedRevenue,
+            projectedProfitChf: scenarioPortfolio.projectedProfit !== null
+              && scenarioBaseTotals.projectedProfit !== null
+              ? scenarioPortfolio.projectedProfit - scenarioBaseTotals.projectedProfit
+              : null,
+          },
+          displayedValues: {
+            expectedSalesRange: scenarioPortfolio.expectedSoldRange,
+            expectedRevenue: formatCurrency(scenarioPortfolio.expectedRevenue),
+            expectedRevenueRange: {
+              low: formatCurrency(scenarioPortfolio.expectedRevenueRange.low),
+              high: formatCurrency(scenarioPortfolio.expectedRevenueRange.high),
+            },
+            projectedProfit: scenarioPortfolio.projectedProfit === null
+              ? tr('profitUnavailableShort')
+              : formatCurrency(scenarioPortfolio.projectedProfit),
+            projectedProfitRange: scenarioPortfolio.projectedProfitRange ? {
+              low: formatCurrency(scenarioPortfolio.projectedProfitRange.low),
+              high: formatCurrency(scenarioPortfolio.projectedProfitRange.high),
+            } : null,
+          },
+        },
+        pendingRecommendation: latestRecommendation ? {
+          itemName: latestRecommendation.itemName || null,
+          decision: latestRecommendation.decision || null,
+          currentPriceChf: latestRecommendation.currentPrice ?? null,
+          recommendedPriceChf: latestRecommendation.recommendedPrice ?? null,
+          confidenceScore: latestRecommendation.confidenceScore ?? null,
+          expectedProfitChf: latestRecommendation.expectedProfit ?? null,
+        } : null,
+      };
+      console.log(
+        '[IntelliSoko audit] debounced full-screen arithmetic snapshot\n'
+        + JSON.stringify(snapshot, null, 2),
+      );
+    }, 500);
+
+    return () => clearTimeout(timer);
+  }, [
+    session,
+    selectedBusiness,
+    sessionHistory,
+    selectedSessionId,
+    periodStart,
+    periodEnd,
+    goal,
+    sharedCost,
+    sharedCostAllocation,
+    analytics,
+    ads,
+    scenarioPrices,
+    scenarioCards,
+    portfolio,
+    portfolioProjections,
+    scenarioPortfolio,
+    nationality,
+    currencyCode,
+    inputCurrency,
+    conversionRate,
+    ratesMap,
+    language,
+    manualSaleFormOpen,
+    manualAdId,
+    manualQuantity,
+    manualPrice,
+    guidedStep,
+    guidedBatchId,
+    guidedInput,
+    guidedBusy,
+    guidedError,
+    selectedOrganizationId,
+    latestRecommendation,
+    loading,
+  ]);
 
   useEffect(() => {
     if (!__DEV__ || !session || !Object.keys(scenarioPrices).length) return undefined;
@@ -2803,18 +3450,33 @@ export default function IntelliSokoScreen() {
           stockRecordedAt: card.batch.stockRecordedAt || null,
           observedUnits: card.observedQuantitySold,
           observedSalesRecords: card.observedSaleCount,
+          historicalUnits: card.historicalQuantitySold,
+          historicalSalesRecords: card.historicalSaleCount,
+          historicalExposureHours: card.historicalExposureHours,
+          sessionExposureHours: card.sessionExposureHours,
+          demandExposureHours: card.demandExposureHours,
           observedUnitsPerHour: card.observedVelocity,
           availableStockUnits: card.expectedRemaining + card.expectedSold,
           sensitivityElasticities: card.sensitivityElasticities,
           projections: card.projections,
           priceResponseEstimated: card.priceResponseEstimated,
           priceEvidenceCount: card.priceEvidenceCount,
+          breakEvenCalculation: {
+            realizedProfitChf: card.realizedProfit,
+            forecastUnits: card.expectedSold,
+            unitCostChf: card.batch.unitCost,
+            directCostPerUnitChf: card.directCostPerUnit,
+            rawPriceChf: card.breakEvenRawPrice,
+            displayedPriceChf: card.lowPrice,
+            nonNegativePriceBoundaryChf: 0,
+            alreadyProfitableAtZero: card.breakEvenAlreadyProfitableAtZero,
+          },
         })),
         portfolio: loggedPortfolio,
         portfolioSensitivityCases: loggedPortfolioCases,
       };
       console.log(
-        '[IntelliSoko scenario] drag projection update\n'
+        '[IntelliSoko audit] scenario drag projection update\n'
         + JSON.stringify(projectionLog, null, 2),
       );
     };
@@ -2839,7 +3501,10 @@ export default function IntelliSokoScreen() {
     const currentPrice = Number(ads.find(ad => ad.id === batch.adId)?.sokoprice)
       || Number(batch.currentPrice)
       || 0;
-    const normalizedPrice = Math.max(0.01, Number(price) || 0.01);
+    const normalizedPrice = Math.max(
+      INTELLISOKO_MIN_SCENARIO_PRICE,
+      Number(price) || INTELLISOKO_MIN_SCENARIO_PRICE,
+    );
     setScenarioPrices(previous => {
       const next = { ...previous };
       if (Math.abs(normalizedPrice - currentPrice) < 0.005) delete next[batch.adId];
@@ -3309,7 +3974,10 @@ export default function IntelliSokoScreen() {
 
   return (
     <SafeAreaView style={styles.page}>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={[
+        styles.content,
+        session && scenarioCards.length > 0 ? styles.contentWithStickyScenario : null,
+      ]}>
         <Text style={styles.title}>{t.title}</Text>
         <Text style={styles.subtitle}>{tr('subtitle')}</Text>
 
@@ -3559,7 +4227,7 @@ export default function IntelliSokoScreen() {
           <>
             <View style={styles.panel}>
               <Text style={styles.panelTitle}>{tr('sessionHistory')}</Text>
-              {sessionHistory.map(item => (
+              {sessionHistory.filter(item => !item.hiddenFromHistory).map(item => (
                 <View key={item.id} style={[styles.row, { flexWrap: 'nowrap', alignItems: 'center' }]}>
                   <TouchableOpacity
                     accessibilityRole="button"
@@ -3585,19 +4253,19 @@ export default function IntelliSokoScreen() {
                   </TouchableOpacity>
                   <TouchableOpacity
                     accessibilityRole="button"
-                    accessibilityLabel={deletingSessionId === item.id ? tr('deletingSession') : tr('deleteSession')}
+                    accessibilityLabel={hidingSessionId === item.id ? tr('deletingSession') : tr('deleteSession')}
                     accessibilityHint={tr('deleteSessionConfirm')}
-                    disabled={Boolean(deletingSessionId)}
+                    disabled={Boolean(hidingSessionId)}
                     style={{ width: 36, height: 40, alignItems: 'center', justifyContent: 'center', marginBottom: 8 }}
-                    onPress={() => confirmDeleteSession(item)}
+                    onPress={() => confirmHideSession(item)}
                   >
-                    {deletingSessionId === item.id
-                      ? <ActivityIndicator size="small" color="#b42318" />
-                      : <Ionicons name="close-circle" size={22} color="#b42318" />}
+                    {hidingSessionId === item.id
+                      ? <ActivityIndicator size="small" color="#1678b9" />
+                      : <Ionicons name="close-circle" size={22} color="#425466" />}
                   </TouchableOpacity>
                 </View>
               ))}
-              {!sessionHistory.length && <Text style={styles.note}>{tr('noPastSessions')}</Text>}
+              {!sessionHistory.some(item => !item.hiddenFromHistory) && <Text style={styles.note}>{tr('noPastSessions')}</Text>}
               <TouchableOpacity
                 accessibilityRole="button"
                 accessibilityState={{ busy: creatingSession, disabled: creatingSession }}
@@ -3895,15 +4563,21 @@ export default function IntelliSokoScreen() {
 
                 <View style={styles.panel}>
                   <Text style={styles.panelTitle}>{t.scenario}</Text>
-                  <Text style={[styles.note, { marginBottom: 8 }]}>{tr('scenarioCardsHint')}</Text>
-                  <Text style={styles.note}>{tr('scenarioZoneLegend')}</Text>
-                  <Text style={[styles.note, { marginTop: 4 }]}>{tr('scenarioCurrentTestLegend')}</Text>
+                  <ScenarioExplanationDisclosure
+                    text={`${tr('scenarioCardsHint')}\n\n${tr('scenarioZoneLegend')}`}
+                    expandLabel={tr('expandScenarioInstructions')}
+                    collapseLabel={tr('collapseScenarioInstructions')}
+                  />
                   {scenarioCards.map(card => (
-                    <View key={card.batch.adId} style={styles.scenarioCard}>
+                    <View key={`${session.cloudId || session.businessAccount}:${card.batch.adId}`} style={styles.scenarioCard}>
                       <Text style={styles.panelTitle}>{card.batch.name}</Text>
                       <View style={styles.row}>
                         <Text style={[styles.note, { marginRight: 12 }]}>
-                          {tr('scenarioLowLabel')}: {formatCurrency(card.lowPrice)}
+                          {tr('scenarioLowLabel')}: {card.lowPrice === null
+                            ? tr('scenarioBreakEvenUnavailable')
+                            : card.breakEvenAlreadyProfitableAtZero
+                              ? tr('scenarioBreakEvenAtZero', { price: formatCurrency(card.lowPrice) })
+                              : formatCurrency(card.lowPrice)}
                         </Text>
                         <Text style={[styles.note, { marginRight: 12 }]}>
                           {tr('scenarioCurrentLabel')}: {formatCurrency(card.currentPrice)}
@@ -3916,14 +4590,22 @@ export default function IntelliSokoScreen() {
                         price={card.selectedPrice}
                         currentPrice={card.currentPrice}
                         lowPrice={card.lowPrice}
+                        lowPriceLabel={card.lowPrice === null
+                          ? tr('scenarioBreakEvenUnavailable')
+                          : formatCurrency(card.lowPrice)}
                         highPrice={card.highPrice}
-                        lowPriceLabel={tr('scenarioLowLabel')}
-                        currentPriceLabel={tr('scenarioCurrentLabel')}
-                        testPriceLabel={tr('scenarioTestPriceLabel')}
-                        highPriceLabel={tr('scenarioHighLabel')}
+                        lowMarkerTag={tr(card.breakEvenAlreadyProfitableAtZero ? 'scenarioMarkerAlreadyProfitable' : 'scenarioMarkerLow')}
+                        adMarkerTag={tr('scenarioMarkerAd')}
+                        testMarkerTag={tr('scenarioMarkerTest')}
+                        highMarkerTag={tr('scenarioMarkerHigh')}
                         formatCurrency={formatCurrency}
                         onPriceChange={price => updateScenarioPrice(card.batch, price)}
                         disabled={recommendingPrices}
+                      />
+                      <ScenarioExplanationDisclosure
+                        text={tr('scenarioBreakEvenFixedVolumeHint')}
+                        expandLabel={tr('expandScenarioExplanation')}
+                        collapseLabel={tr('collapseScenarioExplanation')}
                       />
                       <View style={[styles.row, { marginTop: 10 }]}>
                         <View style={styles.metric}>
@@ -3979,29 +4661,138 @@ export default function IntelliSokoScreen() {
                         {tr('scenarioObservedSalesEvidence', {
                           units: card.observedQuantitySold.toFixed(1),
                           count: card.observedSaleCount,
+                          historyUnits: card.historicalSummary.units.toFixed(1),
+                          historyCount: card.historicalSummary.recordCount,
                         })}
                       </Text>
-                      <Text style={styles.note}>
-                        {tr('scenarioHistoryEvidence', {
-                          count: card.priceEvidenceCount,
-                          model: card.priceResponseEstimated ? tr('scenarioObservedResponse') : tr('scenarioVelocityOnly'),
-                        })}
-                      </Text>
-                      {!card.priceResponseEstimated && (
-                        <Text style={styles.note}>{tr('scenarioSensitivityAssumptions')}</Text>
+                      <ScenarioExplanationDisclosure
+                        text={tr('scenarioDemandEvidenceExplanation')}
+                        expandLabel={tr('expandScenarioExplanation')}
+                        collapseLabel={tr('collapseScenarioExplanation')}
+                      />
+                      {card.historicalStockSummary.batchCount > 0 && (
+                        <Text style={styles.note}>
+                          {tr('scenarioHistoricalStockSummary', {
+                            sessions: card.historicalStockSummary.sessionCount,
+                            batches: card.historicalStockSummary.batchCount,
+                            acquired: card.historicalStockSummary.startingStock.toFixed(1),
+                            sold: card.historicalStockSummary.quantitySold.toFixed(1),
+                            remaining: card.historicalStockSummary.unsoldAtEnd.toFixed(1),
+                            exposure: card.historicalStockSummary.exposureHours.toFixed(1),
+                          })}
+                        </Text>
+                      )}
+                      {card.historicalStockSummary.batchCount === 0 && (
+                        <ScenarioExplanationDisclosure
+                          text={tr('scenarioHistoricalStockUnavailable')}
+                          expandLabel={tr('expandScenarioExplanation')}
+                          collapseLabel={tr('collapseScenarioExplanation')}
+                        />
+                      )}
+                      {card.historicalSummary.recordCount > 0 && (
+                        <>
+                          <Text style={styles.note}>{tr('scenarioHistoryTitle')}</Text>
+                          <Text style={styles.note}>
+                            {tr('scenarioHistoryTotals', {
+                              records: card.historicalSummary.recordCount,
+                              units: card.historicalSummary.units.toFixed(1),
+                              pricedUnits: card.historicalSummary.pricedUnits.toFixed(1),
+                              revenue: formatCurrency(card.historicalSummary.revenue),
+                              averagePrice: card.historicalSummary.averageUnitPrice === null
+                                ? tr('scenarioHistoryInsufficientData')
+                                : formatCurrency(card.historicalSummary.averageUnitPrice),
+                            })}
+                          </Text>
+                          <ScenarioExplanationDisclosure
+                            text={tr('scenarioHistoryPriceProxy')}
+                            expandLabel={tr('expandScenarioExplanation')}
+                            collapseLabel={tr('collapseScenarioExplanation')}
+                          />
+                          {[
+                            {
+                              granularity: 'month' as const,
+                              label: tr('scenarioHistoryMonth'),
+                              rollup: card.historicalSummary.monthly,
+                            },
+                            {
+                              granularity: 'day' as const,
+                              label: tr('scenarioHistoryDay'),
+                              rollup: card.historicalSummary.daily,
+                            },
+                            {
+                              granularity: 'hour' as const,
+                              label: tr('scenarioHistoryHour'),
+                              rollup: card.historicalSummary.hourly,
+                            },
+                          ].map(({ granularity, label, rollup }) => {
+                            if (!rollup.buckets.length) return null;
+                            const peak = rollup.peakSalesBucket;
+                            const low = rollup.lowSalesBucket;
+                            const priceChange = rollup.priceChangePercent === null
+                              ? tr('scenarioHistoryInsufficientData')
+                              : `${rollup.priceChangePercent > 0 ? '+' : ''}${rollup.priceChangePercent.toFixed(1)}%`;
+                            return (
+                              <Text key={granularity} style={styles.note}>
+                                {tr('scenarioHistoryBuckets', {
+                                  granularity: label,
+                                  bucketCount: rollup.buckets.length,
+                                  peakPeriod: peak ? formatHistoryBucket(peak.startAt, granularity) : tr('scenarioHistoryInsufficientData'),
+                                  peakUnits: peak ? peak.units.toFixed(1) : '0',
+                                  peakPrice: peak?.averageUnitPrice === null || peak?.averageUnitPrice === undefined
+                                    ? tr('scenarioHistoryInsufficientData')
+                                    : formatCurrency(peak.averageUnitPrice),
+                                  peakRevenue: peak ? formatCurrency(peak.revenue) : formatCurrency(0),
+                                  lowPeriod: low ? formatHistoryBucket(low.startAt, granularity) : tr('scenarioHistoryInsufficientData'),
+                                  lowUnits: low ? low.units.toFixed(1) : '0',
+                                  lowPrice: low?.averageUnitPrice === null || low?.averageUnitPrice === undefined
+                                    ? tr('scenarioHistoryInsufficientData')
+                                    : formatCurrency(low.averageUnitPrice),
+                                  lowRevenue: low ? formatCurrency(low.revenue) : formatCurrency(0),
+                                  priceChange,
+                                })}
+                              </Text>
+                            );
+                          })}
+                          {!card.historicalSummary.monthly.buckets.length
+                            && !card.historicalSummary.daily.buckets.length
+                            && !card.historicalSummary.hourly.buckets.length && (
+                              <ScenarioExplanationDisclosure
+                                text={tr('scenarioHistoryNoDetail')}
+                                expandLabel={tr('expandScenarioExplanation')}
+                                collapseLabel={tr('collapseScenarioExplanation')}
+                              />
+                            )}
+                        </>
                       )}
                       <Text style={styles.note}>
-                        {card.observedSaleCount > 0
+                        {tr('scenarioPriceEvidenceCount', { count: card.priceEvidenceCount })}
+                      </Text>
+                      <ScenarioExplanationDisclosure
+                        text={tr('scenarioHistoryEvidence', {
+                          model: card.priceResponseEstimated ? tr('scenarioObservedResponse') : tr('scenarioVelocityOnly'),
+                        })}
+                        expandLabel={tr('expandScenarioExplanation')}
+                        collapseLabel={tr('collapseScenarioExplanation')}
+                      />
+                      {!card.priceResponseEstimated && (
+                        <ScenarioExplanationDisclosure
+                          text={tr('scenarioSensitivityAssumptions')}
+                          expandLabel={tr('expandScenarioExplanation')}
+                          collapseLabel={tr('collapseScenarioExplanation')}
+                        />
+                      )}
+                      <ScenarioExplanationDisclosure
+                        text={card.observedSaleCount > 0 || card.historicalSaleCount > 0
                           ? tr('scenarioMoreSalesHint')
                           : tr('scenarioNoSalesInPeriodHint')}
-                      </Text>
+                        expandLabel={tr('expandScenarioExplanation')}
+                        collapseLabel={tr('collapseScenarioExplanation')}
+                      />
                     </View>
                   ))}
                   <View style={[styles.metric, { marginTop: 12 }]}>
                     <Text>{tr('scenarioPortfolioProjection')}</Text>
-                    <Text style={[styles.metricValue, { color: !scenarioPortfolio.projectedProfitRange
-                      ? '#667085'
-                      : scenarioPortfolio.projectedProfitRange.low < 0 ? '#b42318' : '#167044' }]}>
+                    <Text style={[styles.metricValue, { color: scenarioPortfolioProfitColor }]}>
                       {!scenarioPortfolio.projectedProfitRange || scenarioPortfolio.projectedProfit === null
                         ? tr('profitUnavailableShort')
                         : tr('scenarioRangeWithBase', {
@@ -4025,7 +4816,11 @@ export default function IntelliSokoScreen() {
                       })}
                     </Text>
                   </View>
-                  <Text style={[styles.note, { marginTop: 8 }]}>{tr('scenarioAutoReset')}</Text>
+                  <ScenarioExplanationDisclosure
+                    text={tr('scenarioAutoReset')}
+                    expandLabel={tr('expandScenarioExplanation')}
+                    collapseLabel={tr('collapseScenarioExplanation')}
+                  />
                   <TouchableOpacity
                     accessibilityRole="button"
                     accessibilityHint={tr('scenarioRecommendHint')}
@@ -4123,6 +4918,59 @@ export default function IntelliSokoScreen() {
           </>
         )}
       </ScrollView>
+      {session && scenarioCards.length > 0 && (
+        <View pointerEvents="box-none" style={styles.scenarioSticky}>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel={`${tr('scenarioPortfolioProjection')}: ${scenarioPortfolio.projectedProfit === null
+              ? tr('profitUnavailableShort')
+              : formatCurrency(scenarioPortfolio.projectedProfit)}`}
+            accessibilityState={{ expanded: scenarioSummaryExpanded }}
+            style={styles.scenarioStickyHeader}
+            onPress={() => setScenarioSummaryExpanded(expanded => !expanded)}
+          >
+            <Text style={styles.scenarioStickyTitle}>{tr('scenarioPortfolioProjection')}</Text>
+            <Text style={[styles.scenarioStickyValue, { color: scenarioPortfolioProfitColor }]}>
+              {scenarioPortfolio.projectedProfit === null
+                ? tr('profitUnavailableShort')
+                : formatCurrency(scenarioPortfolio.projectedProfit)}
+            </Text>
+            <Ionicons
+              name={scenarioSummaryExpanded ? 'chevron-down' : 'chevron-up'}
+              size={20}
+              color="#425466"
+              style={{ marginLeft: 6 }}
+            />
+          </TouchableOpacity>
+          {scenarioSummaryExpanded && (
+            <View style={styles.scenarioStickyDetails}>
+              {scenarioPortfolio.projectedProfitRange && scenarioPortfolio.projectedProfit !== null && (
+                <Text style={styles.note}>
+                  {tr('scenarioRangeWithBase', {
+                    base: formatCurrency(scenarioPortfolio.projectedProfit),
+                    low: formatCurrency(scenarioPortfolio.projectedProfitRange.low),
+                    high: formatCurrency(scenarioPortfolio.projectedProfitRange.high),
+                  })}
+                </Text>
+              )}
+              <Text style={styles.note}>
+                {tr('scenarioPortfolioSales', {
+                  units: tr('scenarioRangeWithBase', {
+                    base: scenarioPortfolio.expectedSold.toFixed(1),
+                    low: scenarioPortfolio.expectedSoldRange.low.toFixed(1),
+                    high: scenarioPortfolio.expectedSoldRange.high.toFixed(1),
+                  }),
+                  revenue: tr('scenarioRangeWithBase', {
+                    base: formatCurrency(scenarioPortfolio.expectedRevenue),
+                    low: formatCurrency(scenarioPortfolio.expectedRevenueRange.low),
+                    high: formatCurrency(scenarioPortfolio.expectedRevenueRange.high),
+                  }),
+                })}
+              </Text>
+            </View>
+          )}
+        </View>
+      )}
     </SafeAreaView>
   );
 }

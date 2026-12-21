@@ -99,6 +99,75 @@ describe('forecastIntelliSokoDemand', () => {
 });
 
 describe('forecastIntelliSokoScenarioDemand', () => {
+  it('combines stable-item history with live demand without reducing current stock', () => {
+    const input = {
+      quantityAcquired: 10,
+      stockRecordedAt: '2026-12-01T10:00:00.000Z',
+      periodStartAt: '2026-12-01T10:00:00.000Z',
+      periodEndAt: '2026-12-02T00:00:00.000Z',
+      nowAt: '2026-12-01T12:00:00.000Z',
+      requestedForecastHours: 12,
+      sales: [{ quantity: 1, occurredAt: '2026-12-01T11:00:00.000Z' }],
+    };
+    const forecast = forecastIntelliSokoScenarioDemand({
+      ...input,
+      historicalSales: [
+        { quantity: 3, occurredAt: '2026-12-01T09:00:00.000Z' },
+        { quantity: 100, occurredAt: '2026-12-01T11:30:00.000Z' },
+      ],
+    });
+    const sessionOnlyForecast = forecastIntelliSokoScenarioDemand(input);
+
+    expect(forecast.historicalQuantitySold).toBe(3);
+    expect(forecast.historicalSaleCount).toBe(1);
+    expect(forecast.historicalExposureHours).toBe(1);
+    expect(forecast.demandEvidenceQuantitySold).toBe(4);
+    expect(forecast.demandEvidenceExposureHours).toBe(3);
+    expect(forecast.expectedSold).toBeGreaterThan(sessionOnlyForecast.expectedSold);
+    expect(forecast.remainingStock).toBe(9);
+  });
+
+  it('uses recorded prior-session stock exposure instead of estimating it from the first sale', () => {
+    const forecast = forecastIntelliSokoScenarioDemand({
+      quantityAcquired: 10,
+      stockRecordedAt: '2026-12-01T10:00:00.000Z',
+      periodStartAt: '2026-12-01T10:00:00.000Z',
+      periodEndAt: '2026-12-02T00:00:00.000Z',
+      nowAt: '2026-12-01T12:00:00.000Z',
+      requestedForecastHours: 12,
+      sales: [{ quantity: 1, occurredAt: '2026-12-01T11:00:00.000Z' }],
+      historicalSales: [{ quantity: 40, occurredAt: '2026-11-20T09:00:00.000Z' }],
+      historicalPrior: {
+        quantitySold: 4,
+        saleCount: 3,
+        exposureHours: 48,
+      },
+    });
+
+    expect(forecast.historicalQuantitySold).toBe(4);
+    expect(forecast.historicalSaleCount).toBe(3);
+    expect(forecast.historicalExposureHours).toBe(48);
+    expect(forecast.demandEvidenceQuantitySold).toBe(5);
+    expect(forecast.demandEvidenceExposureHours).toBe(50);
+    expect(forecast.remainingStock).toBe(9);
+  });
+
+  it('uses the recorded stock time as the velocity start when there are no earlier sales', () => {
+    const forecast = forecastIntelliSokoScenarioDemand({
+      quantityAcquired: 10,
+      stockRecordedAt: '2026-12-01T10:00:00.000Z',
+      periodStartAt: startAt,
+      periodEndAt: '2026-12-02T00:00:00.000Z',
+      nowAt: '2026-12-01T12:00:00.000Z',
+      requestedForecastHours: 12,
+      sales: [{ quantity: 1, occurredAt: '2026-12-01T11:00:00.000Z' }],
+    });
+
+    expect(forecast.observedQuantitySold).toBe(1);
+    expect(forecast.exposureHours).toBe(2);
+    expect(forecast.remainingStock).toBe(9);
+  });
+
   it('uses sales before stock entry for velocity without subtracting them from entered stock', () => {
     const forecast = forecastIntelliSokoScenarioDemand({
       quantityAcquired: 10,
@@ -112,6 +181,7 @@ describe('forecastIntelliSokoScenarioDemand', () => {
 
     expect(forecast.observedQuantitySold).toBe(1);
     expect(forecast.observedSaleCount).toBe(1);
+    expect(forecast.exposureHours).toBe(12);
     expect(forecast.expectedSold).toBeGreaterThan(0);
     expect(forecast.remainingStock).toBe(10);
   });

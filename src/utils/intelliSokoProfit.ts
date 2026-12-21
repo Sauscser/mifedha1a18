@@ -1,5 +1,7 @@
 export type IntelliSokoSharedCostMethod = 'quantity' | 'revenue' | 'equal';
 
+export const INTELLISOKO_MIN_SCENARIO_PRICE = 0.01;
+
 export type IntelliSokoCostAllocationBatch = {
   id: string;
   quantityAcquired: number;
@@ -72,4 +74,33 @@ export const calculateIntelliSokoScenarioProfit = (input: {
 
   return input.realizedProfit
     + input.unitsSold * (input.pricePerUnit - input.unitCost - input.directCostPerUnit);
+};
+
+export const calculateIntelliSokoScenarioBreakEvenPrice = (input: {
+  realizedProfit: number | null;
+  unitsSold: number;
+  unitCost: number;
+  directCostPerUnit: number;
+}) => {
+  if (
+    input.realizedProfit === null
+    || !Number.isFinite(input.realizedProfit)
+    || !Number.isFinite(input.unitsSold)
+    || input.unitsSold <= 0
+    || !Number.isFinite(input.unitCost)
+    || !Number.isFinite(input.directCostPerUnit)
+  ) {
+    return { price: null, alreadyProfitableAtZero: false, rawPrice: null };
+  }
+
+  const rawPrice = input.unitCost
+    + input.directCostPerUnit
+    - input.realizedProfit / input.unitsSold;
+  if (!Number.isFinite(rawPrice)) return { price: null, alreadyProfitableAtZero: false, rawPrice: null };
+
+  return {
+    price: Math.max(0, rawPrice),
+    alreadyProfitableAtZero: rawPrice < 0,
+    rawPrice,
+  };
 };

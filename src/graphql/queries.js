@@ -5076,6 +5076,7 @@ export const getIntelliSokoSession = /* GraphQL */ `
       periodEnd
       goal
       status
+      hiddenFromHistory
       sharedCostAllocationMethod
       sharedCost
       targetProfit
@@ -5109,6 +5110,7 @@ export const listIntelliSokoSessions = /* GraphQL */ `
         periodEnd
         goal
         status
+        hiddenFromHistory
         sharedCostAllocationMethod
         sharedCost
         targetProfit
@@ -10336,6 +10338,7 @@ export const intelliSokoSessionsByOwner = /* GraphQL */ `
         periodEnd
         goal
         status
+        hiddenFromHistory
         sharedCostAllocationMethod
         sharedCost
         targetProfit
@@ -10378,6 +10381,7 @@ export const intelliSokoSessionsByBusiness = /* GraphQL */ `
         periodEnd
         goal
         status
+        hiddenFromHistory
         sharedCostAllocationMethod
         sharedCost
         targetProfit

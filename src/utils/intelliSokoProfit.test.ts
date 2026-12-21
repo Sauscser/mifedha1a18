@@ -1,6 +1,7 @@
 import {
   allocateIntelliSokoSharedCost,
   calculateIntelliSokoBatchProfit,
+  calculateIntelliSokoScenarioBreakEvenPrice,
   calculateIntelliSokoScenarioProfit,
 } from './intelliSokoProfit';
 
@@ -171,5 +172,61 @@ describe('calculateIntelliSokoScenarioProfit', () => {
       unitCost: 0,
       directCostPerUnit: 0,
     })).toBeNull();
+  });
+});
+
+describe('calculateIntelliSokoScenarioBreakEvenPrice', () => {
+  it('uses zero as the feasible price boundary when prior profit already covers forecast costs', () => {
+    expect(calculateIntelliSokoScenarioBreakEvenPrice({
+      realizedProfit: 120,
+      unitsSold: 2,
+      unitCost: 40,
+      directCostPerUnit: 15,
+    })).toEqual({
+      price: 0,
+      alreadyProfitableAtZero: true,
+      rawPrice: -5,
+    });
+  });
+
+  it('returns a positive break-even price without the zero-price flag', () => {
+    expect(calculateIntelliSokoScenarioBreakEvenPrice({
+      realizedProfit: 0,
+      unitsSold: 2,
+      unitCost: 40,
+      directCostPerUnit: 15,
+    })).toEqual({
+      price: 55,
+      alreadyProfitableAtZero: false,
+      rawPrice: 55,
+    });
+  });
+
+  it('reports exact zero as break-even rather than already profitable', () => {
+    expect(calculateIntelliSokoScenarioBreakEvenPrice({
+      realizedProfit: 110,
+      unitsSold: 2,
+      unitCost: 40,
+      directCostPerUnit: 15,
+    })).toEqual({
+      price: 0,
+      alreadyProfitableAtZero: false,
+      rawPrice: 0,
+    });
+  });
+
+  it('does not report break-even without reconciled profit or forecast units', () => {
+    expect(calculateIntelliSokoScenarioBreakEvenPrice({
+      realizedProfit: null,
+      unitsSold: 2,
+      unitCost: 40,
+      directCostPerUnit: 15,
+    })).toEqual({ price: null, alreadyProfitableAtZero: false, rawPrice: null });
+    expect(calculateIntelliSokoScenarioBreakEvenPrice({
+      realizedProfit: 10,
+      unitsSold: 0,
+      unitCost: 40,
+      directCostPerUnit: 15,
+    })).toEqual({ price: null, alreadyProfitableAtZero: false, rawPrice: null });
   });
 });

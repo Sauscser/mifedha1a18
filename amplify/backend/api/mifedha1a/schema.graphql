@@ -4071,6 +4071,7 @@ type IntelliSokoSession
   periodEnd: AWSDateTime!
   goal: IntelliSokoGoal!
   status: IntelliSokoSessionStatus!
+  hiddenFromHistory: Boolean
   sharedCostAllocationMethod: String
   sharedCost: Float
   targetProfit: Float
