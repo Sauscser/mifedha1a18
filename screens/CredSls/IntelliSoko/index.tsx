@@ -4543,6 +4543,19 @@ export default function IntelliSokoScreen() {
 
         {guidedStep && (
           <View style={[styles.panel, styles.guidePanel]}>
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel={tr('cancel')}
+              accessibilityHint={tr('guideFullHint')}
+              style={[styles.button, { backgroundColor: '#5d6d7a', marginTop: 0, marginBottom: 8 }]}
+              onPress={() => {
+                setGuidedStep(null);
+                setDatePickerTarget(null);
+              }}
+            >
+              <Text style={styles.buttonText}>{tr('cancel')}</Text>
+            </TouchableOpacity>
+            <Text style={[styles.note, { marginBottom: 10 }]}>{tr('guideFullHint')}</Text>
             {guidedStep !== 'complete' ? (
               <>
                 <Text style={styles.panelTitle}>{tr('guideTitle')}</Text>
@@ -4901,22 +4914,6 @@ export default function IntelliSokoScreen() {
                 >
                   <Text style={styles.buttonText}>{tr('guideFinish')}</Text>
                 </TouchableOpacity>
-              </>
-            )}
-            {guidedStep !== 'complete' && (
-              <>
-                <TouchableOpacity
-                  accessibilityRole="button"
-                  accessibilityHint={tr('guideFullHint')}
-                  style={[styles.button, { backgroundColor: '#5d6d7a' }]}
-                  onPress={() => {
-                    setGuidedStep(null);
-                    setDatePickerTarget(null);
-                  }}
-                >
-                  <Text style={styles.buttonText}>{tr('guideSwitchToFull')}</Text>
-                </TouchableOpacity>
-                <Text style={styles.note}>{tr('guideFullHint')}</Text>
               </>
             )}
           </View>
