@@ -2426,6 +2426,7 @@ type Company
   performanceReadFee: Float
   performanceDownloadFee: Float
   intelliSokoFee: Float
+  intelliSokoTrialFee: Float
   agentCom: Float!
   sagentCom: Float!
   companyCom: Float!
@@ -4069,6 +4070,7 @@ type IntelliSokoSession
   name: String
   periodStart: AWSDateTime!
   periodEnd: AWSDateTime!
+  closedAt: AWSDateTime
   goal: IntelliSokoGoal!
   status: IntelliSokoSessionStatus!
   hiddenFromHistory: Boolean

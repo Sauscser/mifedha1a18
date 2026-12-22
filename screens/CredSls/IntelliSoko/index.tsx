@@ -19,13 +19,15 @@ import { generateClient } from 'aws-amplify/api';
 import { fetchUserAttributes, getCurrentUser } from 'aws-amplify/auth';
 import { Observable } from 'zen-observable-ts';
 import uuid from 'react-native-uuid';
-import { convertForeignToChf, countryToCurrency, formatAmountSync } from '../../../src/utils/exchange';
+import { convertUserCurrencyToCHF, countryToCurrency, formatAmountSync } from '../../../src/utils/exchange';
 import { nationalityToCode } from '../../../src/utils/nationalityToCode';
 import { saveBusinessPerformanceEntry } from '../../../src/utils/businessPerformance';
 import { calculateIntelliSokoScenarioFee } from '../../../src/utils/intelliSokoBilling';
 import {
   allocateIntelliSokoSharedCost,
+  calculateIntelliSokoItemCostPerUnit,
   calculateIntelliSokoBatchProfit,
+  calculateIntelliSokoSessionClosingCost,
   calculateIntelliSokoScenarioBreakEvenPrice,
   calculateIntelliSokoScenarioProfit,
   INTELLISOKO_MIN_SCENARIO_PRICE,
@@ -48,11 +50,19 @@ import {
   INTELLISOKO_FALLBACK_PRICE_ELASTICITIES,
 } from '../../../src/utils/intelliSokoScenario';
 import {
+  resolveIntelliSokoSessionTimeWindow,
+  type IntelliSokoClosedProjectionMode,
+  type IntelliSokoSessionTimeWindow,
+} from '../../../src/utils/intelliSokoSessionTime';
+import {
   biznasByCreatorEmail,
   getSokoAd,
   listBiznas,
   listSokoAds,
   listBusinessPerformanceRecords,
+  getBusinessPerformanceRecord,
+  getIntelliSokoBatchOutcome,
+  intelliSokoOutcomesBySession,
   listIntelliSokoSessions,
   listIntelliSokoBatches,
   listIntelliSokoSaleEvents,
@@ -80,10 +90,13 @@ import {
   deleteIntelliSokoRecommendation,
   updateIntelliSokoRecommendation,
   createIntelliSokoBatchOutcome,
+  updateIntelliSokoBatchOutcome,
   createIntelliSokoSellerMemory,
   createIntelliSokoOfflineQueue,
   updateIntelliSokoOfflineQueue,
   deleteIntelliSokoOfflineQueue,
+  updateBusinessPerformanceRecord,
+  deleteBusinessPerformanceRecord,
   updateSokoAd,
 } from '../../../src/graphql/mutations';
 
@@ -93,6 +106,7 @@ const INTELLISOKO_FEE_COMPANY_QUERY = /* GraphQL */ `
     getCompany(AdminId: $AdminId) {
       AdminId
       intelliSokoFee
+      intelliSokoTrialFee
       companyEarningBal
       companyEarning
     }
@@ -377,6 +391,7 @@ const ScenarioPriceBar = ({
 
 type GuidedSetupStep =
   | 'business'
+  | 'organization'
   | 'goal'
   | 'periodStart'
   | 'periodEnd'
@@ -385,8 +400,6 @@ type GuidedSetupStep =
   | 'product'
   | 'quantity'
   | 'unitCost'
-  | 'transportCost'
-  | 'marketFees'
   | 'minimumPrice'
   | 'complete';
 
@@ -394,6 +407,7 @@ type PeriodPickerTarget = 'startDate' | 'endDate' | 'startTime' | 'endTime';
 
 const GUIDED_SETUP_STEPS: GuidedSetupStep[] = [
   'business',
+  'organization',
   'goal',
   'periodStart',
   'periodEnd',
@@ -402,8 +416,6 @@ const GUIDED_SETUP_STEPS: GuidedSetupStep[] = [
   'product',
   'quantity',
   'unitCost',
-  'transportCost',
-  'marketFees',
   'minimumPrice',
 ];
 
@@ -479,6 +491,7 @@ type Batch = {
   marketFees: number;
   minimumPrice: number;
   currentPrice: number;
+  status?: string;
 };
 
 type BusinessOrganization = {
@@ -490,6 +503,9 @@ type BusinessOrganization = {
 
 type Session = {
   cloudId?: string;
+  status?: string;
+  closedAt?: string;
+  closedAtEstimated?: boolean;
   businessAccount: string;
   businessName: string;
   periodStart: string;
@@ -510,6 +526,8 @@ type SessionHistoryItem = {
   periodEnd: string;
   goal: string;
   status: string;
+  closedAt?: string | null;
+  closedAtEstimated?: boolean;
   hiddenFromHistory?: boolean | null;
   organizationId?: string;
   sharedCost?: number | null;
@@ -517,6 +535,14 @@ type SessionHistoryItem = {
   createdAt?: string;
   updatedAt?: string;
 };
+
+const sortSessionHistory = (items: SessionHistoryItem[]) => [...items].sort((left, right) => {
+  const statusOrder = (status: string) => status === 'ACTIVE' ? 0 : status === 'CLOSED' ? 1 : 2;
+  const statusDifference = statusOrder(left.status) - statusOrder(right.status);
+  if (statusDifference) return statusDifference;
+  return String(right.createdAt || right.updatedAt || '')
+    .localeCompare(String(left.createdAt || left.updatedAt || ''));
+});
 
 const getRecordBatchMatch = (record: AnalyticsRecord, batch: Batch) => {
   const sourceReference = record.sourceReference?.trim() || '';
@@ -645,6 +671,7 @@ const getCurrencyRate = (nationality: string | null, ratesMap: Record<string, an
   const countryCode = nationalityToCode(nationality)
     || (nationality.trim().length === 2 ? nationality.trim().toUpperCase() : undefined);
   const currencyIso = countryCode ? countryToCurrency[countryCode] : undefined;
+  if (currencyIso === 'CHF' || nationality.trim().toUpperCase() === 'CHF') return 1;
   const candidates = [nationality.trim(), countryCode, currencyIso].filter(Boolean).map(value => value!.toUpperCase());
   const rateKey = Object.keys(ratesMap).find(key => candidates.includes(key.trim().toUpperCase()));
   const rate = rateKey ? Number(ratesMap[rateKey]?.sellingPrice) : NaN;
@@ -656,6 +683,7 @@ const hasValidDisplayCurrencyRate = (nationality: string | null, ratesMap: Recor
   const countryCode = nationalityToCode(nationality)
     || (nationality.trim().length === 2 ? nationality.trim().toUpperCase() : undefined);
   const currencyIso = countryCode ? countryToCurrency[countryCode] : undefined;
+  if (currencyIso === 'CHF' || nationality.trim().toUpperCase() === 'CHF') return true;
   const candidates = [nationality.trim(), countryCode, currencyIso]
     .filter(Boolean)
     .map(value => value!.toUpperCase());
@@ -669,10 +697,11 @@ type CurrencyInputProps = {
   nationality: string | null;
   ratesMap: Record<string, any> | null;
   hint: string;
+  editable?: boolean;
   onCommit: (value: string) => void;
 };
 
-function CurrencyInput({ value, nationality, ratesMap, hint, onCommit }: CurrencyInputProps) {
+function CurrencyInput({ value, nationality, ratesMap, hint, editable = true, onCommit }: CurrencyInputProps) {
   const rate = getCurrencyRate(nationality, ratesMap);
   const [draft, setDraft] = useState(String(Number((value * (rate || 1)).toFixed(2))));
 
@@ -684,9 +713,10 @@ function CurrencyInput({ value, nationality, ratesMap, hint, onCommit }: Currenc
     <TextInput
       style={styles.input}
       keyboardType="numeric"
+      editable={editable}
       value={draft}
       onChangeText={setDraft}
-      onEndEditing={() => onCommit(draft)}
+      onEndEditing={editable ? () => onCommit(draft) : undefined}
       placeholder="0"
       placeholderTextColor="#444"
       accessibilityHint={hint}
@@ -803,11 +833,13 @@ export default function IntelliSokoScreen() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [savingPeriod, setSavingPeriod] = useState(false);
+  const [deadlineExtensionRequested, setDeadlineExtensionRequested] = useState(false);
   const [savingStockIds, setSavingStockIds] = useState<Set<string>>(new Set());
   const [addingAdIds, setAddingAdIds] = useState<Set<string>>(new Set());
   const [removingBatchIds, setRemovingBatchIds] = useState<Set<string>>(new Set());
   const [closingBatchIds, setClosingBatchIds] = useState<Set<string>>(new Set());
   const [creatingSession, setCreatingSession] = useState(false);
+  const [closingSession, setClosingSession] = useState(false);
   const [recommendingPrices, setRecommendingPrices] = useState(false);
   const [decidingRecommendation, setDecidingRecommendation] = useState(false);
   const [guidedBusy, setGuidedBusy] = useState(false);
@@ -831,8 +863,14 @@ export default function IntelliSokoScreen() {
   const [sessionHistory, setSessionHistory] = useState<SessionHistoryItem[]>([]);
   const [historicalStockHistory, setHistoricalStockHistory] = useState<IntelliSokoHistoricalStockRecord[]>([]);
   const [selectedSessionId, setSelectedSessionId] = useState('');
-  const [hidingSessionId, setHidingSessionId] = useState('');
+  const [closedSessionProjectionMode, setClosedSessionProjectionMode] = useState<IntelliSokoClosedProjectionMode>('AT_CLOSE');
+  const [showAllSessionHistory, setShowAllSessionHistory] = useState(false);
+  const [changingSessionVisibilityId, setChangingSessionVisibilityId] = useState('');
   const [sessionReloadKey, setSessionReloadKey] = useState(0);
+  useEffect(() => {
+    setDeadlineExtensionRequested(false);
+    setClosedSessionProjectionMode('AT_CLOSE');
+  }, [selectedSessionId]);
   const [periodStart, setPeriodStart] = useState(defaultPeriodInput('start'));
   const [periodEnd, setPeriodEnd] = useState(defaultPeriodInput('end'));
   const [datePickerTarget, setDatePickerTarget] = useState<PeriodPickerTarget | null>(null);
@@ -841,6 +879,12 @@ export default function IntelliSokoScreen() {
   const [manualQuantity, setManualQuantity] = useState('1');
   const [manualPrice, setManualPrice] = useState('');
   const [manualSaleFormOpen, setManualSaleFormOpen] = useState(false);
+  const [outsideExpenseFormOpen, setOutsideExpenseFormOpen] = useState(false);
+  const [outsideExpenseAmount, setOutsideExpenseAmount] = useState('');
+  const [outsideExpenseDescription, setOutsideExpenseDescription] = useState('');
+  const [outsideExpenseItem, setOutsideExpenseItem] = useState('');
+  const [savingOutsideExpense, setSavingOutsideExpense] = useState(false);
+  const [itemCostExplanationExpanded, setItemCostExplanationExpanded] = useState(false);
   const [stockDrafts, setStockDrafts] = useState<Record<string, string>>({});
   const [scenarioPrices, setScenarioPrices] = useState<Record<string, number>>({});
   const [scenarioSummaryExpanded, setScenarioSummaryExpanded] = useState(false);
@@ -849,11 +893,14 @@ export default function IntelliSokoScreen() {
   const [latestRecommendation, setLatestRecommendation] = useState<any>(null);
   const [guidedStep, setGuidedStep] = useState<GuidedSetupStep | null>(null);
   const [guidedBatchId, setGuidedBatchId] = useState('');
+  const [guidedCompletedAdIds, setGuidedCompletedAdIds] = useState<string[]>([]);
+  const [guidedOrganizationChoice, setGuidedOrganizationChoice] = useState('');
   const [guidedInput, setGuidedInput] = useState('');
   const [guidedError, setGuidedError] = useState(false);
   const pendingAdAdds = useRef(new Set<string>());
   const stockSaveInFlight = useRef(new Set<string>());
   const sessionActionInFlight = useRef(false);
+  const sessionCloseInFlight = useRef(false);
 
   const storageKey = useMemo(() => selectedBusiness
     ? `intelliSoko:session:${selectedBusiness.BusKntct}`
@@ -926,19 +973,19 @@ export default function IntelliSokoScreen() {
     );
   };
   const convertAmountToBase = (amount: number) => (
-    amount === 0 || !nationality ? Promise.resolve(amount) : convertForeignToChf(amount, nationality)
+    amount === 0 || !nationality ? Promise.resolve(amount) : convertUserCurrencyToCHF(amount, nationality)
   );
   const showCurrencyConversionError = (error: unknown) => {
     console.error('Failed to convert intelliSoko amount to the base currency:', error);
     Alert.alert(tr('title'), tr('currencyConversionFailed'));
   };
-  const getSessionFeeQuote = async () => {
+  const getFeeQuote = async (feeField: 'intelliSokoFee' | 'intelliSokoTrialFee') => {
     const result: any = await client.graphql({
       query: INTELLISOKO_FEE_COMPANY_QUERY,
       variables: { AdminId: '' },
     });
     const company = result?.data?.getCompany;
-    const fee = company?.intelliSokoFee;
+    const fee = company?.[feeField];
     if (
       !company?.AdminId
       || typeof fee !== 'number'
@@ -947,15 +994,16 @@ export default function IntelliSokoScreen() {
     ) {
       throw new Error('SESSION_FEE_SETTINGS_UNAVAILABLE');
     }
-    return { configuredFee: fee, amountChf: fee };
-  };
-  const getScenarioFeeQuote = async () => {
-    const sessionFeeQuote = await getSessionFeeQuote();
     return {
-      ...sessionFeeQuote,
-      amountChf: calculateIntelliSokoScenarioFee(sessionFeeQuote.configuredFee),
+      configuredFee: fee,
+      amountChf: feeField === 'intelliSokoTrialFee'
+        ? calculateIntelliSokoScenarioFee(fee)
+        : fee,
+      feeField,
     };
   };
+  const getSessionFeeQuote = () => getFeeQuote('intelliSokoFee');
+  const getScenarioFeeQuote = () => getFeeQuote('intelliSokoTrialFee');
   const requestSessionFeeConfirmation = (message: string, title = tr('scenarioFeeTitle')) => new Promise<boolean>(resolve => {
     Alert.alert(
       title,
@@ -1014,7 +1062,7 @@ export default function IntelliSokoScreen() {
     const company = companyResult?.data?.getCompany;
     if (
       !company?.AdminId
-      || company.intelliSokoFee !== quote.configuredFee
+      || company[quote.feeField] !== quote.configuredFee
     ) {
       throw new Error('SESSION_FEE_CHANGED');
     }
@@ -1143,7 +1191,7 @@ export default function IntelliSokoScreen() {
             const priceBase = Number.isFinite(queuedBasePrice) && queuedBasePrice > 0
               ? queuedBasePrice
               : payload.nationality
-                ? await convertForeignToChf(price, payload.nationality)
+                ? await convertUserCurrencyToCHF(price, payload.nationality)
                 : price;
             const saleReference = typeof payload.adId === 'string' && payload.adId
               ? `${queued.idempotencyKey}-item-${payload.adId}`
@@ -1294,8 +1342,9 @@ export default function IntelliSokoScreen() {
           .filter(Boolean)
           .map((organization: any) => ({
             ...organization,
-            branches: allBusinesses.filter((business: Business & { organizationId?: string }) => business.organizationId === organization.id),
-          }));
+            branches: visible.filter((business: Business & { organizationId?: string }) => business.organizationId === organization.id),
+          }))
+          .filter((organization: BusinessOrganization) => organization.branches.length > 0);
         setOrganizations(loadedOrganizations);
         setSelectedBusiness(visible[0] || null);
       } catch (error) {
@@ -1315,6 +1364,7 @@ export default function IntelliSokoScreen() {
       try {
         setLoading(true);
         setSessionHistory([]);
+        setShowAllSessionHistory(false);
         setHistoricalStockHistory([]);
         setSession(null);
         setLatestRecommendation(null);
@@ -1390,11 +1440,15 @@ export default function IntelliSokoScreen() {
             },
           });
           const page = sessionResult?.data?.listIntelliSokoSessions;
-          history.push(...(page?.items || []).filter(Boolean));
+          history.push(...(page?.items || []).filter(Boolean).map((item: SessionHistoryItem) => (
+            item.status === 'CLOSED' && !item.closedAt && item.updatedAt
+              ? { ...item, closedAt: item.updatedAt, closedAtEstimated: true }
+              : item
+          )));
           sessionToken = page?.nextToken || null;
         } while (sessionToken);
         history.sort((left, right) =>
-          String(right.updatedAt || right.createdAt || '').localeCompare(String(left.updatedAt || left.createdAt || '')),
+          String(right.createdAt || right.updatedAt || '').localeCompare(String(left.createdAt || left.updatedAt || '')),
         );
         loadStage = 'loading historical session stock';
         let batchToken: string | null = null;
@@ -1475,6 +1529,13 @@ export default function IntelliSokoScreen() {
           ));
           restored = {
             cloudId: cloudSession.id,
+            status: String(cloudSession.status || 'ACTIVE'),
+            closedAt: cloudSession.closedAt
+              || (cloudSession.status === 'CLOSED' ? cloudSession.updatedAt : undefined),
+            closedAtEstimated: Boolean(
+              cloudSession.closedAtEstimated
+              || (cloudSession.status === 'CLOSED' && !cloudSession.closedAt && cloudSession.updatedAt),
+            ),
             businessAccount: cloudSession.businessAccount,
             businessName: cloudSession.businessName,
             periodStart: normalizePeriodInput(cloudSession.periodStart, 'start'),
@@ -1509,6 +1570,7 @@ export default function IntelliSokoScreen() {
                 marketFees: Number(batch.marketFees) || 0,
                 minimumPrice: Number(batch.minimumPrice) || 0,
                 currentPrice: Number(batch.currentPrice) || 0,
+                status: String(batch.status || 'ACTIVE'),
               };
             }),
           };
@@ -1531,6 +1593,7 @@ export default function IntelliSokoScreen() {
               } else {
                 restored = {
                   ...cachedSession,
+                  status: String(cachedSession.status || 'ACTIVE'),
                   businessAccount: selectedBusiness.BusKntct,
                   businessName: String(cachedSession.businessName || selectedBusiness.busName),
                   periodStart: normalizePeriodInput(cachedSession.periodStart, 'start'),
@@ -1723,8 +1786,10 @@ export default function IntelliSokoScreen() {
   }, [selectedBusiness?.BusKntct]);
 
   const saveSession = async (input: Session): Promise<boolean> => {
+    if ((input.status || 'ACTIVE') !== 'ACTIVE' || sessionCloseInFlight.current) return false;
     const next = {
       ...input,
+      status: input.status || 'ACTIVE',
       batches: Array.from(new Map(input.batches.map(batch => [batch.adId, batch])).values()),
     };
     setSession(next);
@@ -1760,7 +1825,7 @@ export default function IntelliSokoScreen() {
               periodStart: parsePeriodInput(next.periodStart, 'start').toISOString(),
               periodEnd: parsePeriodInput(next.periodEnd, 'end').toISOString(),
               goal: next.goal.toUpperCase(),
-              status: 'ACTIVE',
+              status: next.status,
               businessName: next.businessName,
               organizationId: next.organizationId,
               sharedCostAllocationMethod: next.sharedCostAllocation,
@@ -1779,7 +1844,7 @@ export default function IntelliSokoScreen() {
               periodStart: parsePeriodInput(next.periodStart, 'start').toISOString(),
               periodEnd: parsePeriodInput(next.periodEnd, 'end').toISOString(),
               goal: next.goal.toUpperCase(),
-              status: 'ACTIVE',
+              status: next.status,
               organizationId: next.organizationId,
               sharedCostAllocationMethod: next.sharedCostAllocation,
               sharedCost: next.sharedCost,
@@ -1808,7 +1873,7 @@ export default function IntelliSokoScreen() {
           marketFees: batch.marketFees,
           minimumPrice: batch.minimumPrice,
           currentPrice: batch.currentPrice,
-          status: 'ACTIVE',
+          status: batch.status || 'ACTIVE',
         };
         if (batch.cloudId) {
           await client.graphql({
@@ -1830,7 +1895,7 @@ export default function IntelliSokoScreen() {
       setSelectedSessionId(cloudSessionId);
       setSessionHistory(previous => {
         const existing = previous.find(item => item.id === cloudSessionId);
-        return [{
+        const nextHistory = [{
           ...existing,
           id: cloudSessionId!,
           businessAccount: next.businessAccount,
@@ -1838,10 +1903,13 @@ export default function IntelliSokoScreen() {
           periodStart: parsePeriodInput(next.periodStart, 'start').toISOString(),
           periodEnd: parsePeriodInput(next.periodEnd, 'end').toISOString(),
           goal: next.goal.toUpperCase(),
-          status: 'ACTIVE',
+          status: next.status,
           createdAt: existing?.createdAt,
           updatedAt: new Date().toISOString(),
         }, ...previous.filter(item => item.id !== cloudSessionId)];
+        return nextHistory.sort((left, right) =>
+          String(right.createdAt || right.updatedAt || '').localeCompare(String(left.createdAt || left.updatedAt || '')),
+        );
       });
       return true;
     } catch (error) {
@@ -1876,8 +1944,8 @@ export default function IntelliSokoScreen() {
         }));
         if (!feeConfirmed) return;
 
-        const activeSessions = sessionHistory.filter(item => item.status === 'ACTIVE');
         const next: Session = {
+          status: 'DRAFT',
           businessAccount: selectedBusiness.BusKntct,
           businessName: selectedBusiness.busName,
           periodStart,
@@ -1946,33 +2014,17 @@ export default function IntelliSokoScreen() {
           console.error('Fee charged, but the new intelliSoko session remains a draft:', activationError);
         }
 
-        const createdSession: Session = { ...next, cloudId: cloudSession.id };
+        const createdSession: Session = {
+          ...next,
+          cloudId: cloudSession.id,
+          status: activated ? 'ACTIVE' : 'DRAFT',
+        };
         setSession(createdSession);
         setSelectedSessionId(cloudSession.id);
         try {
           await AsyncStorage.setItem(`intelliSoko:session:${next.businessAccount}`, JSON.stringify(createdSession));
         } catch (storageError) {
           console.error('Could not cache newly created intelliSoko session:', storageError);
-        }
-
-        const closedSessionIds = new Set<string>();
-        let previousSessionCloseFailed = false;
-        if (activated) {
-          for (const activeSession of activeSessions) {
-            try {
-              const closeResult: any = await client.graphql({
-                query: updateIntelliSokoSession,
-                variables: { input: { id: activeSession.id, status: 'CLOSED' } },
-              });
-              if (!closeResult?.data?.updateIntelliSokoSession?.id) {
-                throw new Error(`IntelliSoko session ${activeSession.id} could not be closed`);
-              }
-              closedSessionIds.add(activeSession.id);
-            } catch (closeError) {
-              previousSessionCloseFailed = true;
-              console.error('New intelliSoko session was created, but a previous session could not be closed:', closeError);
-            }
-          }
         }
 
         setSessionHistory(previous => [{
@@ -1985,14 +2037,10 @@ export default function IntelliSokoScreen() {
           status: activated ? 'ACTIVE' : 'DRAFT',
           createdAt: cloudSession.createdAt,
           updatedAt: cloudSession.updatedAt,
-        }, ...previous
-          .filter(item => item.id !== cloudSession.id)
-          .map(item => closedSessionIds.has(item.id) ? { ...item, status: 'CLOSED' } : item)]);
+        }, ...previous.filter(item => item.id !== cloudSession.id)]);
 
         if (!activated) {
           Alert.alert(tr('title'), tr('sessionSavedAsDraft'));
-        } else if (previousSessionCloseFailed) {
-          Alert.alert(tr('title'), tr('previousSessionCloseFailed'));
         }
       } catch (error) {
         console.error('Failed to start new intelliSoko session:', error);
@@ -2008,13 +2056,50 @@ export default function IntelliSokoScreen() {
       }
     };
 
-    if (session || sessionHistory.some(item => item.status === 'ACTIVE')) {
+    const activeSession = sessionHistory.find(item => item.status === 'ACTIVE');
+    if (activeSession?.hiddenFromHistory) {
+      void (async () => {
+        try {
+          const result: any = await client.graphql({
+            query: updateIntelliSokoSession,
+            variables: { input: { id: activeSession.id, hiddenFromHistory: false } },
+          });
+          if (!result?.data?.updateIntelliSokoSession?.id) {
+            throw new Error(`Could not restore active IntelliSoko session ${activeSession.id}.`);
+          }
+          setSessionHistory(previous => previous.map(item => (
+            item.id === activeSession.id ? { ...item, hiddenFromHistory: false } : item
+          )));
+          setShowAllSessionHistory(true);
+          setSelectedSessionId(activeSession.id);
+          setSessionReloadKey(value => value + 1);
+          Alert.alert(tr('title'), tr('selectActiveSessionToClose'));
+        } catch (error) {
+          console.error('Could not restore hidden active intelliSoko session:', error);
+          Alert.alert(tr('title'), tr('closeSessionFailed'));
+        }
+      })();
+      return;
+    }
+    if (activeSession && session?.cloudId !== activeSession.id) {
+      setSelectedSessionId(activeSession.id);
+      setSessionReloadKey(value => value + 1);
+      Alert.alert(tr('title'), tr('selectActiveSessionToClose'));
+    } else if (activeSession && session) {
       Alert.alert(
         tr('newSession'),
         tr('newSessionConfirm'),
         [
           { text: tr('cancel'), style: 'cancel' },
-          { text: tr('newSession'), onPress: () => void createSession() },
+          {
+            text: tr('newSession'),
+            onPress: () => {
+              void (async () => {
+                const closed = await closeSession(session);
+                if (closed) await createSession();
+              })();
+            },
+          },
         ],
       );
     } else {
@@ -2022,65 +2107,63 @@ export default function IntelliSokoScreen() {
     }
   };
 
-  const hideSavedSession = async (item: SessionHistoryItem) => {
-    if (!item.id || hidingSessionId) return;
-    setHidingSessionId(item.id);
+  const updateSessionVisibility = async (
+    item: SessionHistoryItem,
+    hiddenFromHistory: boolean,
+    selectAfterReveal = false,
+  ) => {
+    if (!item.id || changingSessionVisibilityId) return;
+    setChangingSessionVisibilityId(item.id);
     const isCurrentSession = selectedSessionId === item.id || session?.cloudId === item.id;
     try {
       const result: any = await client.graphql({
         query: updateIntelliSokoSession,
-        variables: { input: { id: item.id, hiddenFromHistory: true } },
+        variables: { input: { id: item.id, hiddenFromHistory } },
       });
-      const hiddenSession = result?.data?.updateIntelliSokoSession;
-      if (!hiddenSession?.id || !hiddenSession.hiddenFromHistory) {
-        throw new Error(`Hiding IntelliSoko session ${item.id} was not confirmed`);
+      const updatedSession = result?.data?.updateIntelliSokoSession;
+      if (!updatedSession?.id || Boolean(updatedSession.hiddenFromHistory) !== hiddenFromHistory) {
+        throw new Error(`Session visibility update for ${item.id} was not confirmed`);
       }
 
       setSessionHistory(previous => previous.map(historyItem => (
-        historyItem.id === item.id ? { ...historyItem, hiddenFromHistory: true } : historyItem
+        historyItem.id === item.id ? { ...historyItem, hiddenFromHistory } : historyItem
       )));
-      if (isCurrentSession) {
+      if (hiddenFromHistory && isCurrentSession) {
         try {
           await AsyncStorage.removeItem(`intelliSoko:session:${item.businessAccount}`);
         } catch (storageError) {
           console.error('Could not clear cached hidden intelliSoko session:', storageError);
         }
       }
-      if (isCurrentSession) {
+      if (hiddenFromHistory && isCurrentSession) {
         setSession(null);
-        const remainingSessions = sessionHistory.filter(historyItem =>
+        const nextSession = sortSessionHistory(sessionHistory.filter(historyItem =>
           historyItem.id !== item.id && !historyItem.hiddenFromHistory,
-        );
-        const nextSession = remainingSessions.find(historyItem => historyItem.status === 'ACTIVE')
-          || remainingSessions[0];
+        ))[0];
         setSelectedSessionId(nextSession?.id || '');
+        if (nextSession) setSessionReloadKey(value => value + 1);
+      } else if (!hiddenFromHistory && selectAfterReveal) {
+        setShowAllSessionHistory(true);
+        setSession(null);
+        setSelectedSessionId(item.id);
         setSessionReloadKey(value => value + 1);
       }
     } catch (error) {
-      console.error('Failed to hide intelliSoko session:', error);
-      Alert.alert(tr('title'), tr('deleteSessionFailed'));
+      console.error('Failed to update intelliSoko session visibility:', error);
+      Alert.alert(tr('title'), tr('sessionVisibilityFailed'));
     } finally {
-      setHidingSessionId('');
+      setChangingSessionVisibilityId('');
     }
   };
 
-  const confirmHideSession = (item: SessionHistoryItem) => {
-    Alert.alert(
-      tr('deleteSession'),
-      tr('deleteSessionConfirm'),
-      [
-        { text: tr('cancel'), style: 'cancel' },
-        {
-          text: tr('deleteSession'),
-          onPress: () => void hideSavedSession(item),
-        },
-      ],
-    );
-  };
-
   const addAdToSession = async (ad: SokoAd) => {
-    if (!selectedBusiness) return false;
-    const existing = session?.batches.find(batch => batch.adId === ad.id);
+    if (!selectedBusiness || sessionCloseInFlight.current) return false;
+    const activeSession = session?.businessAccount === selectedBusiness.BusKntct
+      && session.status === 'ACTIVE'
+      ? session
+      : null;
+    if (session?.businessAccount === selectedBusiness.BusKntct && session.status !== 'ACTIVE') return false;
+    const existing = activeSession?.batches.find(batch => batch.adId === ad.id);
     if (existing || pendingAdAdds.current.has(ad.id)) {
       if (!existing) return false;
       Alert.alert(tr('title'), tr('itemAlreadyInSession'));
@@ -2093,7 +2176,7 @@ export default function IntelliSokoScreen() {
       localId: String(uuid.v4()),
       adId: ad.id,
       createdAt,
-      salesStartAt: session?.removedBatchAdIds?.includes(ad.id) ? createdAt : undefined,
+      salesStartAt: activeSession?.removedBatchAdIds?.includes(ad.id) ? createdAt : undefined,
       name: ad.sokoname,
       itemCode: ad.itemCodeBar || undefined,
       category: ad.businessType || undefined,
@@ -2103,8 +2186,10 @@ export default function IntelliSokoScreen() {
       marketFees: 0,
       minimumPrice: 0,
       currentPrice: Number(ad.sokoprice) || 0,
+      status: 'ACTIVE',
     };
-    const next: Session = session || {
+    const next: Session = activeSession || {
+      status: 'ACTIVE',
       businessAccount: selectedBusiness.BusKntct,
       businessName: selectedBusiness.busName,
       periodStart,
@@ -2117,7 +2202,16 @@ export default function IntelliSokoScreen() {
       removedBatchAdIds: [],
     };
     try {
-      return await saveSession({ ...next, periodStart, periodEnd, goal, batches: [...next.batches, batch] });
+      return await saveSession({
+        ...next,
+        periodStart,
+        periodEnd,
+        goal,
+        organizationId: selectedOrganizationId || undefined,
+        sharedCost: activeSession ? next.sharedCost : numberValue(sharedCost),
+        sharedCostAllocation: activeSession ? next.sharedCostAllocation : sharedCostAllocation,
+        batches: [...next.batches, batch],
+      });
     } finally {
       pendingAdAdds.current.delete(ad.id);
       setAddingAdIds(previous => {
@@ -2129,9 +2223,9 @@ export default function IntelliSokoScreen() {
   };
 
   const updateBatch = async (adId: string, patch: Partial<Batch>) => {
-    if (!session) return false;
+    if (!session || session.status !== 'ACTIVE') return false;
     const currentBatch = session.batches.find(batch => batch.adId === adId);
-    if (!currentBatch) return false;
+    if (!currentBatch || currentBatch.status === 'CLOSED') return false;
     if (
       patch.quantityAcquired !== undefined
       && isIntelliSokoStockRecorded(currentBatch)
@@ -2155,7 +2249,13 @@ export default function IntelliSokoScreen() {
   };
 
   const saveStartingStock = async (batch: Batch) => {
-    if (isIntelliSokoStockRecorded(batch) || stockSaveInFlight.current.has(batch.adId)) return;
+    if (
+      isIntelliSokoStockRecorded(batch)
+      || batch.status === 'CLOSED'
+      || session?.status !== 'ACTIVE'
+      || sessionCloseInFlight.current
+      || stockSaveInFlight.current.has(batch.adId)
+    ) return;
     const quantity = Number((stockDrafts[batch.adId] || '').trim());
     if (!Number.isFinite(quantity) || quantity <= 0) {
       Alert.alert(tr('title'), tr('guideInvalidInput'));
@@ -2231,23 +2331,46 @@ export default function IntelliSokoScreen() {
     );
   };
 
-  const analyticsForBatch = (batch: Batch) => uniqueAnalyticsRecords(analytics.filter(record =>
+  const effectiveClosedAt = (target: Session | null) => {
+    if (!target || target.status !== 'CLOSED') return null;
+    const historyItem = target.cloudId
+      ? sessionHistory.find(item => item.id === target.cloudId)
+      : undefined;
+    const value = target.closedAt || historyItem?.closedAt || historyItem?.updatedAt;
+    const closedAt = value ? new Date(value).getTime() : Number.NaN;
+    return Number.isFinite(closedAt) ? closedAt : null;
+  };
+
+  const getSessionTimeWindow = (
+    mode: IntelliSokoClosedProjectionMode = closedSessionProjectionMode,
+    nowAt = Date.now(),
+    closedAtOverride?: number,
+  ): IntelliSokoSessionTimeWindow => resolveIntelliSokoSessionTimeWindow({
+    closedAt: closedAtOverride ?? effectiveClosedAt(session),
+    plannedDeadlineAt: parsePeriodInput(periodEnd, 'end').getTime(),
+    nowAt,
+    mode,
+  });
+
+  const analyticsForBatch = (batch: Batch, recordsEndAt?: number) => uniqueAnalyticsRecords(analytics.filter(record =>
     record.recordType === 'REVENUE'
     && isRecordForBatch(record, batch)
     && new Date(record.occurredAt).getTime() >= parsePeriodInput(periodStart, 'start').getTime()
-    && new Date(record.occurredAt).getTime() <= parsePeriodInput(periodEnd, 'end').getTime()
+    && new Date(record.occurredAt).getTime() <= (
+      recordsEndAt ?? getSessionTimeWindow('AT_CLOSE').recordsEndAt
+    )
   ));
 
-  const revenueForBatch = (batch: Batch) =>
-    analyticsForBatch(batch).reduce((sum, record) => sum + (Number(record.amountKes) || 0), 0);
+  const revenueForBatch = (batch: Batch, recordsEndAt?: number) =>
+    analyticsForBatch(batch, recordsEndAt).reduce((sum, record) => sum + (Number(record.amountKes) || 0), 0);
 
-  const sharedCostForBatch = (batch: Batch, batchRevenue: number) => {
+  const sharedCostForBatch = (batch: Batch, batchRevenue: number, recordsEndAt?: number) => {
     const batches = session?.batches || [];
     return allocateIntelliSokoSharedCost(
       batches.map(candidate => ({
         id: candidate.adId,
         quantityAcquired: Number(candidate.quantityAcquired) || 0,
-        revenue: candidate.adId === batch.adId ? batchRevenue : revenueForBatch(candidate),
+        revenue: candidate.adId === batch.adId ? batchRevenue : revenueForBatch(candidate, recordsEndAt),
       })),
       batch.adId,
       numberValue(sharedCost),
@@ -2255,8 +2378,14 @@ export default function IntelliSokoScreen() {
     );
   };
 
-  const batchMetrics = (batch: Batch) => {
-    const records = analyticsForBatch(batch);
+  const batchMetrics = (
+    batch: Batch,
+    projectionMode: IntelliSokoClosedProjectionMode = closedSessionProjectionMode,
+    nowAt = Date.now(),
+    closedAtOverride?: number,
+  ) => {
+    const timeWindow = getSessionTimeWindow(projectionMode, nowAt, closedAtOverride);
+    const records = analyticsForBatch(batch, timeWindow.recordsEndAt);
     const recordedSales = aggregateIntelliSokoRecordedSales(records);
     const revenueKes = recordedSales.revenue;
     const demandForecast = forecastIntelliSokoDemand({
@@ -2268,24 +2397,27 @@ export default function IntelliSokoScreen() {
       stockRecordedAt: batch.stockRecordedAt,
       legacyStockStartAt: batch.createdAt || undefined,
       periodStartAt: parsePeriodInput(periodStart, 'start').getTime(),
-      periodEndAt: parsePeriodInput(periodEnd, 'end').getTime(),
-      nowAt: Date.now(),
+      periodEndAt: timeWindow.deadlineAt,
+      nowAt: timeWindow.asOfAt,
       requestedForecastHours: 0,
     });
     const quantitySold = recordedSales.quantitySold;
     const remaining = Math.max(0, batch.quantityAcquired - quantitySold);
     const periodElapsedHours = Math.max(0, (
-      Math.min(Date.now(), parsePeriodInput(periodEnd, 'end').getTime())
+      Math.min(timeWindow.asOfAt, timeWindow.deadlineAt)
       - parsePeriodInput(periodStart, 'start').getTime()
     ) / 3600000);
     const velocity = periodElapsedHours > 0
       ? quantitySold / periodElapsedHours
       : 0;
-    const deadline = parsePeriodInput(periodEnd, 'end').getTime();
-    const remainingHours = Math.max(0.25, (deadline - Date.now()) / 3600000);
-    const requiredVelocity = remaining / remainingHours;
+    const remainingHours = (timeWindow.deadlineAt - timeWindow.asOfAt) / 3600000;
+    const requiredVelocity = remainingHours > 0
+      ? remaining / remainingHours
+      : session?.status === 'CLOSED' || closedAtOverride !== undefined
+        ? 0
+        : remaining / 0.25;
     const finishHours = velocity > 0 ? remaining / velocity : null;
-    const allocatedSharedCost = sharedCostForBatch(batch, revenueKes);
+    const allocatedSharedCost = sharedCostForBatch(batch, revenueKes, timeWindow.recordsEndAt);
     const profitMetrics = calculateIntelliSokoBatchProfit({
       revenue: revenueKes,
       quantityAcquired: batch.quantityAcquired,
@@ -2296,8 +2428,17 @@ export default function IntelliSokoScreen() {
       allocatedSharedCost,
       hasUnmatchedRevenue: recordedSales.hasUnmatchedRevenue,
     });
+    const closedProfit = revenueKes - profitMetrics.totalCost;
+    const profit = profitMetrics.profit === null
+      ? null
+      : (batch.status === 'CLOSED'
+      || session?.status === 'CLOSED'
+      || closedAtOverride !== undefined)
+        ? closedProfit
+        : profitMetrics.profit;
     return {
       records,
+      timeWindow,
       demandForecast,
       quantitySold,
       revenueKes,
@@ -2306,8 +2447,9 @@ export default function IntelliSokoScreen() {
       requiredVelocity,
       finishHours,
       itemCostPerUnit: profitMetrics.itemCostPerUnit,
+      allocatedSharedCost,
       totalCost: profitMetrics.totalCost,
-      profit: profitMetrics.profit,
+      profit,
     };
   };
 
@@ -2328,10 +2470,21 @@ export default function IntelliSokoScreen() {
   };
 
   const recordManualSale = async () => {
-    if (!selectedBusiness || !ownerSub || saleSaveInFlight.current || saving) return;
+    if (
+      !selectedBusiness
+      || !ownerSub
+      || session?.status !== 'ACTIVE'
+      || sessionCloseInFlight.current
+      || saleSaveInFlight.current
+      || saving
+    ) return;
     const batch = session?.batches.find(item => item.adId === manualAdId);
     const quantity = numberValue(manualQuantity);
     const price = numberValue(manualPrice);
+    if (batch?.status === 'CLOSED') {
+      Alert.alert(tr('title'), tr('closedBatchReadOnly'));
+      return;
+    }
     if (!batch || quantity <= 0 || price <= 0) {
       Alert.alert(tr('title'), tr('validSaleInput'));
       return;
@@ -2466,6 +2619,52 @@ export default function IntelliSokoScreen() {
     }
   };
 
+  const saveOutsideExpense = async () => {
+    if (!selectedBusiness || !ownerSub || savingOutsideExpense) return;
+    const originalAmount = Number(outsideExpenseAmount.trim());
+    if (!Number.isFinite(originalAmount) || originalAmount <= 0) {
+      Alert.alert(tr('title'), tr('outsideExpenseInvalid'));
+      return;
+    }
+    if (!nationality || !currencyCode) {
+      Alert.alert(tr('title'), tr('outsideExpenseCurrencyUnavailable'));
+      return;
+    }
+
+    setSavingOutsideExpense(true);
+    try {
+      const amountChf = await convertUserCurrencyToCHF(originalAmount, nationality);
+      if (!Number.isFinite(amountChf) || amountChf <= 0) {
+        throw new Error('Outside expense currency conversion returned an invalid amount.');
+      }
+      const expense = await saveBusinessPerformanceEntry({
+        ownerSub,
+        businessAccount: selectedBusiness.BusKntct,
+        recordType: 'EXPENSE',
+        amountKes: amountChf,
+        originalAmount,
+        currency: currencyCode,
+        exchangeRateToKes: amountChf / originalAmount,
+        occurredAt: new Date().toISOString(),
+        source: 'MANUAL',
+        sourceReference: `intellisoko-outside-expense-${String(uuid.v4())}`,
+        itemName: outsideExpenseItem.trim() || undefined,
+        description: outsideExpenseDescription.trim() || undefined,
+      }) as AnalyticsRecord;
+      setAnalytics(previous => uniqueAnalyticsRecords([...previous, expense]));
+      setOutsideExpenseAmount('');
+      setOutsideExpenseItem('');
+      setOutsideExpenseDescription('');
+      setOutsideExpenseFormOpen(false);
+      Alert.alert(tr('title'), tr('outsideExpenseSaved'));
+    } catch (error) {
+      console.error('Failed to save outside-NiSenti IntelliSoko expense:', error);
+      Alert.alert(tr('title'), tr('outsideExpenseSaveFailed'));
+    } finally {
+      setSavingOutsideExpense(false);
+    }
+  };
+
   const showSessionFeeError = (error: unknown) => {
     const code = error instanceof Error ? error.message : '';
     const translationKey = code === 'SESSION_FEE_SETTINGS_UNAVAILABLE'
@@ -2500,8 +2699,78 @@ export default function IntelliSokoScreen() {
     Alert.alert(tr('title'), tr(translationKey));
   };
 
+  const saveBatchOutcome = async (
+    batch: Batch,
+    metrics: ReturnType<typeof batchMetrics>,
+    closedAt: string,
+  ) => {
+    if (!session?.cloudId || !batch.cloudId || !ownerSub) {
+      throw new Error('IntelliSoko batch closure information is missing.');
+    }
+    const deterministicOutcomeId = `intellisoko-batch-outcome-${batch.cloudId}`;
+    const existingResult: any = await client.graphql({
+      query: getIntelliSokoBatchOutcome,
+      variables: { id: deterministicOutcomeId },
+    });
+    let outcome = existingResult?.data?.getIntelliSokoBatchOutcome;
+    if (!outcome?.id) {
+      let nextToken: string | null = null;
+      do {
+        const historyResult: any = await client.graphql({
+          query: intelliSokoOutcomesBySession,
+          variables: { sessionId: session.cloudId, limit: 500, nextToken },
+        });
+        const page = historyResult?.data?.intelliSokoOutcomesBySession;
+        outcome = (page?.items || []).find((item: any) => item?.batchId === batch.cloudId) || null;
+        nextToken = page?.nextToken || null;
+      } while (!outcome?.id && nextToken);
+    }
+    const outcomeId = outcome?.id || deterministicOutcomeId;
+    const outcomeInput = {
+      id: outcomeId,
+      ownerSub,
+      sessionId: session.cloudId,
+      batchId: batch.cloudId,
+      actualQuantitySold: metrics.quantitySold,
+      actualQuantityRemaining: metrics.remaining,
+      actualQuantityWasted: metrics.remaining,
+      actualRevenue: metrics.revenueKes,
+      actualCost: metrics.totalCost,
+      actualProfitOrLoss: metrics.revenueKes - metrics.totalCost,
+      forecastVariance: JSON.stringify({ finishHours: metrics.finishHours, requiredVelocity: metrics.requiredVelocity }),
+      closedAt,
+    };
+    if (outcome?.id) {
+      if (outcome.ownerSub !== ownerSub || outcome.sessionId !== session.cloudId || outcome.batchId !== batch.cloudId) {
+        throw new Error(`IntelliSoko outcome ${outcomeId} belongs to a different batch.`);
+      }
+      const updateResult: any = await client.graphql({
+        query: updateIntelliSokoBatchOutcome,
+        variables: { input: { ...outcomeInput, id: outcomeId } },
+      });
+      if (!updateResult?.data?.updateIntelliSokoBatchOutcome?.id) {
+        throw new Error(`IntelliSoko outcome for batch ${batch.cloudId} was not updated.`);
+      }
+      return;
+    }
+
+    const outcomeResult: any = await client.graphql({
+      query: createIntelliSokoBatchOutcome,
+      variables: { input: outcomeInput },
+    });
+    if (!outcomeResult?.data?.createIntelliSokoBatchOutcome?.id) {
+      throw new Error(`IntelliSoko outcome for batch ${batch.cloudId} was not confirmed.`);
+    }
+  };
+
   const closeBatch = async (batch: Batch) => {
-    if (!session?.cloudId || !batch.cloudId || !ownerSub) return;
+    if (
+      !session?.cloudId
+      || !batch.cloudId
+      || !ownerSub
+      || session.status !== 'ACTIVE'
+      || sessionCloseInFlight.current
+    ) return;
     const metrics = batchMetrics(batch);
     if (metrics.profit === null) {
       Alert.alert(tr('title'), tr('profitUnavailable'));
@@ -2519,28 +2788,23 @@ export default function IntelliSokoScreen() {
             batchActionInFlight.current.add(batch.adId);
             setClosingBatchIds(previous => new Set(previous).add(batch.adId));
             try {
-              await client.graphql({
-                query: createIntelliSokoBatchOutcome,
-                variables: {
-                  input: {
-                    ownerSub,
-                    sessionId: session.cloudId,
-                    batchId: batch.cloudId,
-                    actualQuantitySold: metrics.quantitySold,
-                    actualQuantityRemaining: metrics.remaining,
-                    actualQuantityWasted: metrics.remaining,
-                    actualRevenue: metrics.revenueKes,
-                    actualCost: metrics.totalCost,
-                    actualProfitOrLoss: metrics.revenueKes - metrics.totalCost,
-                    forecastVariance: JSON.stringify({ finishHours: metrics.finishHours, requiredVelocity: metrics.requiredVelocity }),
-                    closedAt: new Date().toISOString(),
-                  },
-                },
-              });
-              await client.graphql({
+              const closedAt = new Date().toISOString();
+              await saveBatchOutcome(batch, metrics, closedAt);
+              const updateResult: any = await client.graphql({
                 query: updateIntelliSokoBatch,
                 variables: { input: { id: batch.cloudId, status: 'CLOSED', quantitySold: metrics.quantitySold, quantityRemaining: 0, quantityWasted: metrics.remaining } },
               });
+              if (!updateResult?.data?.updateIntelliSokoBatch?.id) {
+                throw new Error(`IntelliSoko batch ${batch.cloudId} closure was not confirmed.`);
+              }
+              setSession(current => current?.cloudId === session.cloudId
+                ? {
+                    ...current,
+                    batches: current.batches.map(item => item.adId === batch.adId
+                      ? { ...item, status: 'CLOSED' }
+                      : item),
+                  }
+                : current);
               Alert.alert(tr('title'), tr('batchClosedMessage', { item: batch.name }));
             } catch (error) {
               console.error('Failed to close intelliSoko batch:', error);
@@ -2554,6 +2818,219 @@ export default function IntelliSokoScreen() {
               });
             }
           },
+        },
+      ],
+    );
+  };
+
+  const closeSession = async (target: Session): Promise<boolean> => {
+    if (
+      !target.cloudId
+      || target.status !== 'ACTIVE'
+      || !ownerSub
+      || sessionCloseInFlight.current
+    ) {
+      return false;
+    }
+    if (saleSaveInFlight.current || batchActionInFlight.current.size > 0) {
+      Alert.alert(tr('title'), tr('closeSessionWaitForSaves'));
+      return false;
+    }
+
+    const closedAtDate = new Date();
+    const closedAt = closedAtDate.toISOString();
+    const closeTime = closedAtDate.getTime();
+    const batchClosures = target.batches.map(batch => ({
+      batch,
+      metrics: batchMetrics(batch, 'AT_CLOSE', closeTime, closeTime),
+    }));
+    const unreconciled = batchClosures.find(item => item.metrics.profit === null);
+    if (unreconciled) {
+      Alert.alert(tr('title'), tr('profitUnavailable'));
+      return false;
+    }
+
+    const totalExpense = Number(calculateIntelliSokoSessionClosingCost(
+      batchClosures.map(({ batch, metrics }) => ({
+        quantityAcquired: batch.quantityAcquired,
+        unitCost: batch.unitCost,
+        transportCost: batch.transportCost,
+        marketFees: batch.marketFees,
+        allocatedSharedCost: metrics.allocatedSharedCost,
+      })),
+      target.sharedCost,
+    ).toFixed(2));
+    if (!Number.isFinite(totalExpense) || totalExpense < 0) {
+      Alert.alert(tr('title'), tr('closeSessionFailed'));
+      return false;
+    }
+
+    sessionCloseInFlight.current = true;
+    setClosingSession(true);
+    const expenseId = `intellisoko-session-expense-${target.cloudId}`;
+    let expenseRecord: AnalyticsRecord | null = null;
+    try {
+      const ensureExpenseIdentity = (record: any) => {
+        if (
+          record.ownerSub !== ownerSub
+          || record.businessAccount !== target.businessAccount
+          || record.recordType !== 'EXPENSE'
+          || record.source !== 'INTELLISOKO_SESSION_CLOSE'
+          || record.sourceReference !== target.cloudId
+        ) {
+          throw new Error('The saved IntelliSoko session expense belongs to a different record.');
+        }
+      };
+      const updateExpense = async (record: any): Promise<AnalyticsRecord> => {
+        ensureExpenseIdentity(record);
+        const updateResult: any = await client.graphql({
+          query: updateBusinessPerformanceRecord,
+          variables: {
+            input: {
+              id: expenseId,
+              amountKes: totalExpense,
+              originalAmount: totalExpense,
+              currency: 'CHF',
+              exchangeRateToKes: 1,
+              occurredAt: closedAt,
+              quantity: batchClosures.reduce((sum, item) => sum + item.batch.quantityAcquired, 0),
+              description: tr('sessionCloseExpenseDescription'),
+            },
+          },
+        });
+        const updated = updateResult?.data?.updateBusinessPerformanceRecord;
+        if (!updated?.id || Math.abs(Number(updated.amountKes) - totalExpense) > 0.01) {
+          throw new Error('The IntelliSoko session expense update was not confirmed.');
+        }
+        return updated as AnalyticsRecord;
+      };
+      const existingResult: any = await client.graphql({
+        query: getBusinessPerformanceRecord,
+        variables: { id: expenseId },
+      });
+      const existing = existingResult?.data?.getBusinessPerformanceRecord;
+      if (totalExpense === 0) {
+        if (existing?.id) {
+          ensureExpenseIdentity(existing);
+          const deleteResult: any = await client.graphql({
+            query: deleteBusinessPerformanceRecord,
+            variables: { input: { id: expenseId } },
+          });
+          if (!deleteResult?.data?.deleteBusinessPerformanceRecord?.id) {
+            throw new Error('The zero-value IntelliSoko session expense could not be removed.');
+          }
+        }
+      } else if (existing?.id) {
+        ensureExpenseIdentity(existing);
+        expenseRecord = Math.abs(Number(existing.amountKes) - totalExpense) <= 0.01
+          ? existing as AnalyticsRecord
+          : await updateExpense(existing);
+      } else {
+        try {
+          expenseRecord = await saveBusinessPerformanceEntry({
+            id: expenseId,
+            ownerSub,
+            businessAccount: target.businessAccount,
+            recordType: 'EXPENSE',
+            amountKes: totalExpense,
+            originalAmount: totalExpense,
+            currency: 'CHF',
+            exchangeRateToKes: 1,
+            occurredAt: closedAt,
+            source: 'INTELLISOKO_SESSION_CLOSE',
+            sourceReference: target.cloudId,
+            itemName: tr('sessionCostLabel'),
+            quantity: batchClosures.reduce((sum, item) => sum + item.batch.quantityAcquired, 0),
+            description: tr('sessionCloseExpenseDescription'),
+          }) as AnalyticsRecord;
+        } catch (writeError) {
+          const retryResult: any = await client.graphql({
+            query: getBusinessPerformanceRecord,
+            variables: { id: expenseId },
+          });
+          const savedAfterRetry = retryResult?.data?.getBusinessPerformanceRecord;
+          if (!savedAfterRetry?.id) throw writeError;
+          ensureExpenseIdentity(savedAfterRetry);
+          expenseRecord = Math.abs(Number(savedAfterRetry.amountKes) - totalExpense) <= 0.01
+            ? savedAfterRetry as AnalyticsRecord
+            : await updateExpense(savedAfterRetry);
+        }
+      }
+
+      for (const { batch, metrics } of batchClosures) {
+        if (!batch.cloudId) throw new Error(`IntelliSoko batch ${batch.name} has not been saved.`);
+        if (batch.status === 'CLOSED') continue;
+        await saveBatchOutcome(batch, metrics, closedAt);
+        const batchResult: any = await client.graphql({
+          query: updateIntelliSokoBatch,
+          variables: {
+            input: {
+              id: batch.cloudId,
+              status: 'CLOSED',
+              quantitySold: metrics.quantitySold,
+              quantityRemaining: 0,
+              quantityWasted: metrics.remaining,
+            },
+          },
+        });
+        if (!batchResult?.data?.updateIntelliSokoBatch?.id) {
+          throw new Error(`IntelliSoko batch ${batch.cloudId} closure was not confirmed.`);
+        }
+      }
+
+      const sessionResult: any = await client.graphql({
+        query: updateIntelliSokoSession,
+        variables: { input: { id: target.cloudId, status: 'CLOSED', closedAt } },
+      });
+      if (!sessionResult?.data?.updateIntelliSokoSession?.id) {
+        throw new Error(`IntelliSoko session ${target.cloudId} closure was not confirmed.`);
+      }
+
+      const updatedSession: Session = {
+        ...target,
+        status: 'CLOSED',
+        closedAt,
+        closedAtEstimated: false,
+        batches: target.batches.map(batch => ({ ...batch, status: 'CLOSED' })),
+      };
+      setSession(current => current?.cloudId === target.cloudId ? updatedSession : current);
+      setSessionHistory(previous => previous.map(item => (
+        item.id === target.cloudId
+          ? { ...item, status: 'CLOSED', closedAt, closedAtEstimated: false, updatedAt: closedAt }
+          : item
+      )));
+      if (expenseRecord) {
+        setAnalytics(previous => uniqueAnalyticsRecords([...previous, expenseRecord!]));
+      } else if (totalExpense === 0) {
+        setAnalytics(previous => previous.filter(record => record.id !== expenseId));
+      }
+      try {
+        await AsyncStorage.setItem(`intelliSoko:session:${target.businessAccount}`, JSON.stringify(updatedSession));
+      } catch (storageError) {
+        console.error('Could not cache closed intelliSoko session:', storageError);
+      }
+      Alert.alert(tr('title'), tr('sessionClosedMessage', { amount: formatCurrency(totalExpense) }));
+      return true;
+    } catch (error) {
+      console.error('Failed to close intelliSoko session:', error);
+      Alert.alert(tr('title'), tr('closeSessionFailed'));
+      return false;
+    } finally {
+      sessionCloseInFlight.current = false;
+      setClosingSession(false);
+    }
+  };
+
+  const confirmCloseSession = (target: Session) => {
+    Alert.alert(
+      tr('closeSession'),
+      tr('closeSessionConfirm'),
+      [
+        { text: tr('cancel'), style: 'cancel' },
+        {
+          text: tr('closeSession'),
+          style: 'destructive',
+          onPress: () => void closeSession(target),
         },
       ],
     );
@@ -2588,13 +3065,14 @@ export default function IntelliSokoScreen() {
         cost: sum.cost + metrics.totalCost,
       };
     }, initial);
-  }, [session, analytics, periodStart, periodEnd, sharedCost, sharedCostAllocation]);
+  }, [session, analytics, periodStart, periodEnd, sharedCost, sharedCostAllocation, closedSessionProjectionMode]);
 
   const scenarioCards = useMemo(() => {
     if (!session) return [];
-    const nowAt = Date.now();
+    const timeWindow = getSessionTimeWindow(closedSessionProjectionMode);
+    const nowAt = timeWindow.asOfAt;
     const periodStartAt = parsePeriodInput(periodStart, 'start').getTime();
-    const periodEndAt = parsePeriodInput(periodEnd, 'end').getTime();
+    const periodEndAt = timeWindow.deadlineAt;
     const forecastHours = Math.max(0, (periodEndAt - nowAt) / 3600000);
     const products = session.batches.map(batch => {
       const currentPrice = Number(ads.find(ad => ad.id === batch.adId)?.sokoprice)
@@ -2604,7 +3082,7 @@ export default function IntelliSokoScreen() {
         INTELLISOKO_MIN_SCENARIO_PRICE,
         Number(scenarioPrices[batch.adId] ?? currentPrice) || INTELLISOKO_MIN_SCENARIO_PRICE,
       );
-      const metrics = batchMetrics(batch);
+      const metrics = batchMetrics(batch, closedSessionProjectionMode, nowAt);
       const historicalSales = historicalSalesForItem(
         analytics,
         saleEventHistory,
@@ -2714,9 +3192,7 @@ export default function IntelliSokoScreen() {
         projectedVelocity: forecastHours > 0 ? expectedSalesScenarios.base / forecastHours : 0,
         expectedRemaining: Math.max(0, forecast.remainingStock - expectedSalesScenarios.base),
         expectedRevenue: expectedRevenueScenarios.base,
-        directCostPerUnit: batch.quantityAcquired > 0
-          ? (batch.transportCost + batch.marketFees) / batch.quantityAcquired
-          : 0,
+        projectedItemCostPerUnit: metrics.itemCostPerUnit ?? batch.unitCost,
         priceResponseEstimated: priceResponse.estimated,
         priceResponseElasticity: priceResponse.elasticity,
         priceEvidenceCount: priceResponse.evidenceCount,
@@ -2731,8 +3207,8 @@ export default function IntelliSokoScreen() {
           realizedProfit: product.realizedProfit,
           unitsSold: expectedSold,
           pricePerUnit: product.selectedPrice,
-          unitCost: product.batch.unitCost,
-          directCostPerUnit: product.directCostPerUnit,
+          unitCost: product.projectedItemCostPerUnit,
+          directCostPerUnit: 0,
         });
         return {
           expectedSold,
@@ -2757,8 +3233,8 @@ export default function IntelliSokoScreen() {
       const breakEven = calculateIntelliSokoScenarioBreakEvenPrice({
         realizedProfit: product.realizedProfit,
         unitsSold: baseProjection.expectedSold,
-        unitCost: product.batch.unitCost,
-        directCostPerUnit: product.directCostPerUnit,
+        unitCost: product.projectedItemCostPerUnit,
+        directCostPerUnit: 0,
       });
       return {
         ...product,
@@ -2801,6 +3277,7 @@ export default function IntelliSokoScreen() {
     sharedCost,
     sharedCostAllocation,
     scenarioPrices,
+    closedSessionProjectionMode,
   ]);
   const portfolioProjections = useMemo(() => {
     const portfolioForResponseCase = (responseCase: 'moreSensitive' | 'base' | 'lessSensitive') => (
@@ -3083,7 +3560,7 @@ export default function IntelliSokoScreen() {
           : null;
         const expectedBaseProfit = card && card.realizedProfit !== null
           ? card.realizedProfit + card.expectedSold
-            * (card.selectedPrice - batch.unitCost - card.directCostPerUnit)
+            * (card.selectedPrice - card.projectedItemCostPerUnit)
           : null;
 
         return {
@@ -3157,11 +3634,10 @@ export default function IntelliSokoScreen() {
             breakEvenPriceChf: card.lowPrice,
             breakEvenAlreadyProfitableAtZero: card.breakEvenAlreadyProfitableAtZero,
             breakEvenCalculation: {
-              formula: 'unitCost + directCostPerUnit - realizedProfit / forecastUnits',
+              formula: 'itemCostPerUnit - realizedProfit / forecastUnits',
               realizedProfitChf: card.realizedProfit,
               forecastUnits: card.expectedSold,
-              unitCostChf: card.batch.unitCost,
-              directCostPerUnitChf: card.directCostPerUnit,
+              itemCostPerUnitChf: card.projectedItemCostPerUnit,
               rawPriceChf: card.breakEvenRawPrice,
               displayedPriceChf: card.lowPrice,
               nonNegativePriceBoundaryChf: 0,
@@ -3464,8 +3940,7 @@ export default function IntelliSokoScreen() {
           breakEvenCalculation: {
             realizedProfitChf: card.realizedProfit,
             forecastUnits: card.expectedSold,
-            unitCostChf: card.batch.unitCost,
-            directCostPerUnitChf: card.directCostPerUnit,
+            itemCostPerUnitChf: card.projectedItemCostPerUnit,
             rawPriceChf: card.breakEvenRawPrice,
             displayedPriceChf: card.lowPrice,
             nonNegativePriceBoundaryChf: 0,
@@ -3498,6 +3973,7 @@ export default function IntelliSokoScreen() {
     setScenarioPrices({});
   };
   const updateScenarioPrice = (batch: Batch, price: number) => {
+    if (session?.status !== 'ACTIVE') return;
     const currentPrice = Number(ads.find(ad => ad.id === batch.adId)?.sokoprice)
       || Number(batch.currentPrice)
       || 0;
@@ -3524,7 +4000,12 @@ export default function IntelliSokoScreen() {
   useEffect(() => () => clearScenarioResetTimer(), []);
 
   const recommendScenarioPrices = async () => {
-    if (!session || !selectedBusiness || recommendationActionInFlight.current) return;
+    if (
+      !session
+      || session.status !== 'ACTIVE'
+      || !selectedBusiness
+      || recommendationActionInFlight.current
+    ) return;
     const changedCards = scenarioCards.filter(card =>
       Math.abs(card.selectedPrice - card.currentPrice) >= 0.005,
     );
@@ -3758,7 +4239,7 @@ export default function IntelliSokoScreen() {
   };
 
   const decideRecommendation = async (decision: 'APPROVED' | 'REJECTED') => {
-    if (!latestRecommendation?.id || recommendationActionInFlight.current) return;
+    if (session?.status !== 'ACTIVE' || !latestRecommendation?.id || recommendationActionInFlight.current) return;
     recommendationActionInFlight.current = true;
     setDecidingRecommendation(true);
     try {
@@ -3828,9 +4309,15 @@ export default function IntelliSokoScreen() {
   };
 
   const startGuidedSetup = () => {
+    if (session && session.status !== 'ACTIVE') {
+      Alert.alert(tr('title'), tr('closedSessionReadOnly'));
+      return;
+    }
     setDatePickerTarget(null);
     setGuidedStep('business');
     setGuidedBatchId('');
+    setGuidedCompletedAdIds([]);
+    setGuidedOrganizationChoice('');
     setGuidedInput('');
     setGuidedError(false);
   };
@@ -3841,10 +4328,23 @@ export default function IntelliSokoScreen() {
     setGuidedBusy(true);
     setGuidedBusyAdId(ad.id);
     try {
-      const existingBatch = session?.batches.find(batch => batch.adId === ad.id);
-      if (!existingBatch) await addAdToSession(ad);
+      const currentSession = session?.status === 'ACTIVE'
+        && session.businessAccount === selectedBusiness?.BusKntct
+        ? session
+        : null;
+      const existingBatch = currentSession?.batches.find(batch => batch.adId === ad.id);
+      if (existingBatch?.status === 'CLOSED') {
+        Alert.alert(tr('title'), tr('closedBatchReadOnly'));
+        return;
+      }
+      if (!existingBatch && !await addAdToSession(ad)) {
+        Alert.alert(tr('title'), tr('stockSyncFailed'));
+        return;
+      }
       setGuidedBatchId(ad.id);
-      setGuidedInput(String(existingBatch?.quantityAcquired || ''));
+      setGuidedInput(existingBatch && isIntelliSokoStockRecorded(existingBatch)
+        ? String(calculateIntelliSokoItemCostPerUnit(existingBatch) ?? existingBatch.unitCost)
+        : String(existingBatch?.quantityAcquired || ''));
       setGuidedError(false);
       setGuidedStep(existingBatch && isIntelliSokoStockRecorded(existingBatch) ? 'unitCost' : 'quantity');
     } catch (error) {
@@ -3855,6 +4355,28 @@ export default function IntelliSokoScreen() {
       setGuidedBusy(false);
       setGuidedBusyAdId('');
     }
+  };
+
+  const saveGuidedSessionOptions = async (
+    allocation: Session['sharedCostAllocation'],
+  ): Promise<boolean> => {
+    if (
+      !session
+      || session.status !== 'ACTIVE'
+      || session.businessAccount !== selectedBusiness?.BusKntct
+    ) return true;
+
+    const saved = await saveSession({
+      ...session,
+      periodStart,
+      periodEnd,
+      goal,
+      organizationId: selectedOrganizationId || undefined,
+      sharedCost: numberValue(sharedCost),
+      sharedCostAllocation: allocation,
+    });
+    if (!saved) Alert.alert(tr('title'), tr('stockSyncFailed'));
+    return saved;
   };
 
   const saveGuidedValue = async () => {
@@ -3887,24 +4409,32 @@ export default function IntelliSokoScreen() {
     const guidedFields: Partial<Record<GuidedSetupStep, keyof Batch>> = {
       quantity: 'quantityAcquired',
       unitCost: 'unitCost',
-      transportCost: 'transportCost',
-      marketFees: 'marketFees',
       minimumPrice: 'minimumPrice',
     };
     const batchField = guidedFields[guidedStep];
     if (!batchField) return;
-    const saved = await updateBatch(guidedBatchId, guidedStep === 'quantity'
+    const patch = guidedStep === 'quantity'
       ? { [batchField]: storedValue, stockRecordedAt: new Date().toISOString() }
-      : { [batchField]: storedValue });
+      : guidedStep === 'unitCost'
+        ? { unitCost: storedValue, transportCost: 0, marketFees: 0 }
+        : { [batchField]: storedValue };
+    const saved = await updateBatch(guidedBatchId, patch);
     if (!saved) {
       Alert.alert(tr('title'), tr('stockSyncFailed'));
       return;
     }
     setGuidedError(false);
 
-    const currentIndex = GUIDED_SETUP_STEPS.indexOf(guidedStep);
-    const nextStep = GUIDED_SETUP_STEPS[currentIndex + 1];
-    setGuidedStep(nextStep || 'complete');
+    if (guidedStep === 'minimumPrice') {
+      setGuidedCompletedAdIds(previous => (
+        previous.includes(guidedBatchId) ? previous : [...previous, guidedBatchId]
+      ));
+      setGuidedStep('complete');
+    } else {
+      const currentIndex = GUIDED_SETUP_STEPS.indexOf(guidedStep);
+      const nextStep = GUIDED_SETUP_STEPS[currentIndex + 1];
+      setGuidedStep(nextStep || 'complete');
+    }
     setGuidedInput('');
   };
 
@@ -3925,6 +4455,7 @@ export default function IntelliSokoScreen() {
 
   const guidedQuestionFields: Record<GuidedSetupStep, string> = {
     business: t.business,
+    organization: t.organization,
     goal: t.goal,
     periodStart: tr('startDate'),
     periodEnd: tr('endDate'),
@@ -3932,9 +4463,7 @@ export default function IntelliSokoScreen() {
     sharedCostAllocation: tr('allocateSharedCosts'),
     product: t.addItems,
     quantity: tr('startingStock'),
-    unitCost: tr('unitCost'),
-    transportCost: tr('transportCost'),
-    marketFees: tr('marketFees'),
+    unitCost: tr('itemCostPerUnit'),
     minimumPrice: tr('minimumPrice'),
     complete: '',
   };
@@ -3943,14 +4472,19 @@ export default function IntelliSokoScreen() {
     : '';
   const guidedPeriodEndpoint = guidedStep === 'periodStart' ? 'start' : 'end';
   const guidedPeriodValue = guidedPeriodEndpoint === 'start' ? periodStart : periodEnd;
-  const guidedHint = guidedStep === 'periodStart' || guidedStep === 'periodEnd'
-    ? tr('guideDateHint')
-    : guidedStep === 'quantity'
-      ? tr('guideQuantityHint')
-      : guidedStep === 'sharedCost' || guidedStep === 'unitCost' || guidedStep === 'transportCost'
-        || guidedStep === 'marketFees' || guidedStep === 'minimumPrice'
-        ? tr('guideMoneyHint', { currency: inputCurrency })
-        : tr('guideSelectHint');
+  const guidedHint = (() => {
+    if (guidedStep === 'periodStart' || guidedStep === 'periodEnd') return tr('guideDateHint');
+    if (guidedStep === 'quantity') return tr('guideQuantityHint');
+    if (guidedStep === 'organization') return tr('guideOrganizationHint');
+    if (guidedStep === 'goal') return tr('guideGoalHint');
+    if (guidedStep === 'sharedCost') {
+      return `${tr('guideSharedCostHint')} ${tr('guideMoneyHint', { currency: inputCurrency })}`;
+    }
+    if (guidedStep === 'unitCost' || guidedStep === 'minimumPrice') {
+      return tr('guideMoneyHint', { currency: inputCurrency });
+    }
+    return tr('guideSelectHint');
+  })();
   const guidedStepNumber = guidedStep ? GUIDED_SETUP_STEPS.indexOf(guidedStep) + 1 : 0;
   const commitCurrencyInput = async (value: string, onSave: (amount: number) => Promise<unknown>) => {
     const enteredAmount = Number(value.trim());
@@ -3959,14 +4493,25 @@ export default function IntelliSokoScreen() {
       return;
     }
     try {
-      await onSave(await convertAmountToBase(enteredAmount));
+      const saved = await onSave(await convertAmountToBase(enteredAmount));
+      if (saved === false) Alert.alert(tr('title'), tr('stockSyncFailed'));
     } catch (error) {
       showCurrencyConversionError(error);
     }
   };
-  const commitBatchCurrencyInput = (adId: string, field: 'unitCost' | 'transportCost' | 'marketFees' | 'minimumPrice', value: string) => {
-    void commitCurrencyInput(value, amount => updateBatch(adId, { [field]: amount }));
+  const commitBatchCurrencyInput = (adId: string, field: 'unitCost' | 'minimumPrice', value: string) => {
+    void commitCurrencyInput(value, amount => updateBatch(adId, field === 'unitCost'
+      ? { unitCost: amount, transportCost: 0, marketFees: 0 }
+      : { [field]: amount }));
   };
+
+  const orderedSessionHistory = sortSessionHistory(sessionHistory);
+  const sessionHistoryRows = showAllSessionHistory
+    ? orderedSessionHistory
+    : orderedSessionHistory.filter(item => !item.hiddenFromHistory).slice(0, 1);
+  const latestVisibleSession = orderedSessionHistory.find(item => !item.hiddenFromHistory);
+  const canToggleSessionHistory = sessionHistory.length > 1
+    || sessionHistory.some(item => item.hiddenFromHistory);
 
   if (loading) {
     return <SafeAreaView style={styles.page}><View style={{ padding: 20 }}><ActivityIndicator size="small" color="#1678b9" /><Text style={{ marginTop: 8 }}>{tr('loading')}</Text></View></SafeAreaView>;
@@ -3986,6 +4531,7 @@ export default function IntelliSokoScreen() {
             <TouchableOpacity
               accessibilityRole="button"
               accessibilityHint={tr('guideStartHint')}
+              disabled={Boolean(session && session.status !== 'ACTIVE')}
               style={[styles.button, { backgroundColor: '#1678b9', marginBottom: 14 }]}
               onPress={startGuidedSetup}
             >
@@ -4014,7 +4560,8 @@ export default function IntelliSokoScreen() {
                           onPress={() => {
                             setSelectedBusiness(business);
                             setSelectedOrganizationId('');
-                            setGuidedStep('goal');
+                            setGuidedOrganizationChoice('');
+                            setGuidedStep('organization');
                             setGuidedError(false);
                           }}
                         >
@@ -4026,22 +4573,97 @@ export default function IntelliSokoScreen() {
                   </>
                 )}
 
-                {guidedStep === 'goal' && (
-                  <View style={styles.row}>
-                    {(['profit', 'waste', 'cash', 'balanced'] as Session['goal'][]).map(item => (
+                {guidedStep === 'organization' && (
+                  <>
+                    <View style={styles.row}>
                       <TouchableOpacity
-                        key={item}
-                        style={[styles.chip, goal === item ? styles.chipActive : null]}
+                        style={[styles.chip, !guidedOrganizationChoice ? styles.chipActive : null]}
                         onPress={() => {
-                          setGoal(item);
-                          setGuidedStep('periodStart');
+                          setSelectedOrganizationId('');
+                          setGuidedOrganizationChoice('');
+                          setGuidedStep('goal');
                           setGuidedError(false);
                         }}
                       >
-                        <Text style={[styles.chipText, goal === item ? styles.chipTextActive : null]}>{tr(`goal${item[0].toUpperCase()}${item.slice(1)}`)}</Text>
+                        <Text style={[styles.chipText, !guidedOrganizationChoice ? styles.chipTextActive : null]}>
+                          {tr('singleBranch')}
+                        </Text>
                       </TouchableOpacity>
-                    ))}
-                  </View>
+                      {organizations.map(organization => (
+                        <TouchableOpacity
+                          key={organization.id}
+                          style={[styles.chip, guidedOrganizationChoice === organization.id ? styles.chipActive : null]}
+                          onPress={() => {
+                            setSelectedOrganizationId(organization.id);
+                            setGuidedOrganizationChoice(organization.id);
+                            const firstBranch = organization.branches[0];
+                            if (firstBranch) setSelectedBusiness(firstBranch);
+                          }}
+                        >
+                          <Text style={[
+                            styles.chipText,
+                            guidedOrganizationChoice === organization.id ? styles.chipTextActive : null,
+                          ]}>
+                            {organization.name}
+                          </Text>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+                    {guidedOrganizationChoice && organizations
+                      .find(organization => organization.id === guidedOrganizationChoice)?.branches.map(branch => (
+                        <TouchableOpacity
+                          key={branch.BusKntct}
+                          style={[
+                            styles.chip,
+                            selectedBusiness?.BusKntct === branch.BusKntct ? styles.chipActive : null,
+                          ]}
+                          onPress={() => setSelectedBusiness(branch)}
+                        >
+                          <Text style={[
+                            styles.chipText,
+                            selectedBusiness?.BusKntct === branch.BusKntct ? styles.chipTextActive : null,
+                          ]}>
+                            {branch.busName}
+                          </Text>
+                        </TouchableOpacity>
+                      ))}
+                    {!organizations.length && (
+                      <Text style={styles.note}>{tr('guideNoOrganizations')}</Text>
+                    )}
+                    <TouchableOpacity
+                      style={[styles.button, { backgroundColor: '#1678b9' }]}
+                      onPress={() => {
+                        setSelectedOrganizationId(guidedOrganizationChoice);
+                        setGuidedStep('goal');
+                        setGuidedError(false);
+                      }}
+                    >
+                      <Text style={styles.buttonText}>{tr('guideContinue')}</Text>
+                    </TouchableOpacity>
+                  </>
+                )}
+
+                {guidedStep === 'goal' && (
+                  <>
+                    <View style={styles.row}>
+                      {(['profit', 'waste', 'cash', 'balanced'] as Session['goal'][]).map(item => (
+                        <TouchableOpacity
+                          key={item}
+                          style={[styles.chip, goal === item ? styles.chipActive : null]}
+                          onPress={() => {
+                            setGoal(item);
+                            setGuidedStep('periodStart');
+                            setGuidedError(false);
+                          }}
+                        >
+                          <Text style={[styles.chipText, goal === item ? styles.chipTextActive : null]}>
+                            {tr(`goal${item[0].toUpperCase()}${item.slice(1)}`)}
+                          </Text>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+                    <Text style={styles.note}>{tr('guideGoalHint')}</Text>
+                  </>
                 )}
 
                 {(guidedStep === 'periodStart' || guidedStep === 'periodEnd') && (
@@ -4094,34 +4716,66 @@ export default function IntelliSokoScreen() {
                 )}
 
                 {guidedStep === 'sharedCostAllocation' && (
-                  <View style={styles.row}>
-                    {(['quantity', 'revenue', 'equal'] as Session['sharedCostAllocation'][]).map(item => (
-                      <TouchableOpacity
-                        key={item}
-                        style={[styles.chip, sharedCostAllocation === item ? styles.chipActive : null]}
-                        onPress={() => {
-                          setSharedCostAllocation(item);
-                          setGuidedStep('product');
-                          setGuidedError(false);
-                        }}
-                      >
-                        <Text style={[styles.chipText, sharedCostAllocation === item ? styles.chipTextActive : null]}>{tr(`allocation${item[0].toUpperCase()}${item.slice(1)}`)}</Text>
-                      </TouchableOpacity>
-                    ))}
-                  </View>
+                  <>
+                    <View style={styles.row}>
+                      {(['quantity', 'revenue', 'equal'] as Session['sharedCostAllocation'][]).map(item => (
+                        <TouchableOpacity
+                          key={item}
+                          disabled={guidedBusy}
+                          style={[styles.chip, sharedCostAllocation === item ? styles.chipActive : null]}
+                          onPress={() => {
+                            setGuidedBusy(true);
+                            void saveGuidedSessionOptions(item).then(saved => {
+                              if (!saved) return;
+                              setSharedCostAllocation(item);
+                              setGuidedStep('product');
+                              setGuidedError(false);
+                            }).catch(error => {
+                              console.error('Failed to save guided IntelliSoko session settings:', error);
+                              Alert.alert(tr('title'), tr('stockSyncFailed'));
+                            }).finally(() => setGuidedBusy(false));
+                          }}
+                        >
+                          <Text style={[styles.chipText, sharedCostAllocation === item ? styles.chipTextActive : null]}>
+                            {tr(`allocation${item[0].toUpperCase()}${item.slice(1)}`)}
+                          </Text>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+                    {guidedBusy && <ActivityIndicator size="small" color="#1678b9" />}
+                    <Text style={styles.note}>{tr('guideAllocationHint')}</Text>
+                  </>
                 )}
 
                 {guidedStep === 'product' && (
                   <>
+                    <Text style={styles.note}>
+                      {tr('guideConfiguredItems', { count: guidedCompletedAdIds.length })}
+                    </Text>
                     <View style={styles.row}>
                       {ads.map(ad => {
-                        const active = session?.batches.some(batch => batch.adId === ad.id);
+                        const active = Boolean(
+                          session
+                          && selectedBusiness
+                          && session.businessAccount === selectedBusiness.BusKntct
+                          && session.batches.some(batch => batch.adId === ad.id),
+                        );
+                        const closed = active
+                          && session?.batches.some(batch => batch.adId === ad.id && batch.status === 'CLOSED');
+                        const completed = guidedCompletedAdIds.includes(ad.id);
                         return (
                           <TouchableOpacity
                             key={ad.id}
-                            disabled={guidedBusy}
-                            accessibilityState={{ busy: guidedBusyAdId === ad.id, disabled: guidedBusy }}
-                            style={[styles.chip, active ? styles.chipActive : null, guidedBusy ? { opacity: 0.65 } : null]}
+                            disabled={guidedBusy || completed || Boolean(closed)}
+                            accessibilityState={{
+                              busy: guidedBusyAdId === ad.id,
+                              disabled: guidedBusy || completed || Boolean(closed),
+                            }}
+                            style={[
+                              styles.chip,
+                              active ? styles.chipActive : null,
+                              guidedBusy || completed || closed ? { opacity: 0.65 } : null,
+                            ]}
                             onPress={() => void selectGuidedProduct(ad)}
                           >
                             {guidedBusyAdId === ad.id
@@ -4132,11 +4786,35 @@ export default function IntelliSokoScreen() {
                       })}
                     </View>
                     {!ads.length && <Text style={styles.note}>{tr('noAds')}</Text>}
+                    {guidedCompletedAdIds.length > 0 && (
+                      <TouchableOpacity
+                        style={[styles.button, { backgroundColor: '#5d6d7a' }]}
+                        onPress={() => setGuidedStep('complete')}
+                      >
+                        <Text style={styles.buttonText}>{tr('guideFinishSetup')}</Text>
+                      </TouchableOpacity>
+                    )}
                   </>
                 )}
 
-                {['sharedCost', 'quantity', 'unitCost', 'transportCost', 'marketFees', 'minimumPrice'].includes(guidedStep) && (
+                {['sharedCost', 'quantity', 'unitCost', 'minimumPrice'].includes(guidedStep) && (
                   <>
+                    {guidedStep === 'unitCost' && (
+                      <>
+                        <TouchableOpacity
+                          accessibilityRole="button"
+                          accessibilityState={{ expanded: itemCostExplanationExpanded }}
+                          style={[styles.row, { alignItems: 'center', justifyContent: 'space-between' }]}
+                          onPress={() => setItemCostExplanationExpanded(value => !value)}
+                        >
+                          <Text style={styles.label}>{tr('itemCostExplanationTitle')}</Text>
+                          <Ionicons name={itemCostExplanationExpanded ? 'chevron-up' : 'chevron-down'} size={18} color="#425466" />
+                        </TouchableOpacity>
+                        {itemCostExplanationExpanded && (
+                          <Text style={[styles.note, { marginBottom: 8 }]}>{tr('itemCostExplanation')}</Text>
+                        )}
+                      </>
+                    )}
                     <TextInput
                       style={styles.input}
                       keyboardType="numeric"
@@ -4151,7 +4829,12 @@ export default function IntelliSokoScreen() {
                         ? tr('guideQuantityHint')
                         : tr('guideMoneyHint', { currency: inputCurrency })}
                     />
-                    {guidedStep !== 'quantity' && <Text style={[styles.note, { marginTop: 7 }]}>{tr('guideZeroIfNone')}</Text>}
+                    {(guidedStep === 'sharedCost' || guidedStep === 'unitCost') && (
+                      <Text style={[styles.note, { marginTop: 7 }]}>{tr('guideZeroIfNone')}</Text>
+                    )}
+                    {guidedStep === 'minimumPrice' && (
+                      <Text style={[styles.note, { marginTop: 7 }]}>{tr('minimumPriceReferenceOnly')}</Text>
+                    )}
                     {guidedError && <Text style={[styles.note, { color: '#b42318', marginTop: 8 }]}>{tr('guideInvalidInput')}</Text>}
                     <TouchableOpacity
                       accessibilityRole="button"
@@ -4174,10 +4857,44 @@ export default function IntelliSokoScreen() {
                 <Text style={styles.panelTitle}>{tr('guideCompleteTitle')}</Text>
                 <Text style={styles.note}>
                   {tr('guideCompleteMessage', {
-                    item: session?.batches.find(batch => batch.adId === guidedBatchId)?.name || '',
+                    count: guidedCompletedAdIds.length,
                     business: selectedBusiness?.busName || '',
+                    item: guidedCompletedAdIds
+                      .map(adId => session?.batches.find(batch => batch.adId === adId)?.name)
+                      .filter(Boolean)
+                      .join(', '),
                   })}
                 </Text>
+                <Text style={styles.note}>
+                  {`${tr('startDate')}: ${formatPeriodDate(periodStart, 'start')} ${formatPeriodTime(periodStart, 'start')} · ${tr('endDate')}: ${formatPeriodDate(periodEnd, 'end')} ${formatPeriodTime(periodEnd, 'end')}`}
+                </Text>
+                <Text style={styles.note}>
+                  {`${t.goal}: ${tr(`goal${goal[0].toUpperCase()}${goal.slice(1)}`)}`}
+                </Text>
+                <Text style={styles.note}>
+                  {`${t.sharedCosts}: ${formatCurrency(numberValue(sharedCost))} · ${tr(`allocation${sharedCostAllocation[0].toUpperCase()}${sharedCostAllocation.slice(1)}`)}`}
+                </Text>
+                {guidedCompletedAdIds.map(adId => {
+                  const batch = session?.batches.find(item => item.adId === adId);
+                  if (!batch) return null;
+                  return (
+                    <Text key={adId} style={styles.note}>
+                      {`${batch.name}: ${batch.quantityAcquired} × ${formatCurrency(calculateIntelliSokoItemCostPerUnit(batch) ?? batch.unitCost)} · ${tr('minimumPrice')}: ${formatCurrency(batch.minimumPrice)}`}
+                    </Text>
+                  );
+                })}
+                {ads.some(ad => !guidedCompletedAdIds.includes(ad.id)
+                  && !(session
+                    && selectedBusiness
+                    && session.businessAccount === selectedBusiness.BusKntct
+                    && session.batches.some(batch => batch.adId === ad.id && batch.status === 'CLOSED'))) && (
+                  <TouchableOpacity
+                    style={[styles.button, { backgroundColor: '#1678b9' }]}
+                    onPress={() => setGuidedStep('product')}
+                  >
+                    <Text style={styles.buttonText}>{tr('guideAddAnotherProduct')}</Text>
+                  </TouchableOpacity>
+                )}
                 <TouchableOpacity
                   style={[styles.button, { backgroundColor: '#1678b9' }]}
                   onPress={() => setGuidedStep(null)}
@@ -4227,18 +4944,49 @@ export default function IntelliSokoScreen() {
           <>
             <View style={styles.panel}>
               <Text style={styles.panelTitle}>{tr('sessionHistory')}</Text>
-              {sessionHistory.filter(item => !item.hiddenFromHistory).map(item => (
+              {canToggleSessionHistory && (
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded: showAllSessionHistory }}
+                  style={[styles.chip, { alignSelf: 'flex-start' }]}
+                  onPress={() => {
+                    if (showAllSessionHistory) {
+                      setShowAllSessionHistory(false);
+                      if (latestVisibleSession && selectedSessionId !== latestVisibleSession.id) {
+                        setSession(null);
+                        setSelectedSessionId(latestVisibleSession.id);
+                        setSessionReloadKey(value => value + 1);
+                      } else if (!latestVisibleSession) {
+                        setSession(null);
+                        setSelectedSessionId('');
+                      }
+                    } else {
+                      setShowAllSessionHistory(true);
+                    }
+                  }}
+                >
+                  <Text style={styles.chipText}>
+                    {tr(showAllSessionHistory ? 'showLatestSession' : 'showAllSessions')}
+                  </Text>
+                </TouchableOpacity>
+              )}
+              {sessionHistoryRows.map(item => (
                 <View key={item.id} style={[styles.row, { flexWrap: 'nowrap', alignItems: 'center' }]}>
                   <TouchableOpacity
                     accessibilityRole="button"
-                    accessibilityHint={tr('openSessionHint')}
+                    accessibilityHint={tr(item.hiddenFromHistory ? 'showHiddenSessionHint' : 'openSessionHint')}
                     style={[
                       styles.chip,
-                      selectedSessionId === item.id ? styles.chipActive : null,
+                      selectedSessionId === item.id && !item.hiddenFromHistory ? styles.chipActive : null,
                       { alignSelf: 'flex-start', flexShrink: 1 },
                     ]}
                     onPress={() => {
+                      if (item.hiddenFromHistory) {
+                        void updateSessionVisibility(item, false, true);
+                        return;
+                      }
                       if (selectedSessionId === item.id) return;
+                      setShowAllSessionHistory(true);
                       setSession(null);
                       setSelectedSessionId(item.id);
                       setSessionReloadKey(value => value + 1);
@@ -4246,26 +4994,61 @@ export default function IntelliSokoScreen() {
                   >
                     <Text style={[
                       styles.chipText,
-                      selectedSessionId === item.id ? styles.chipTextActive : null,
+                      selectedSessionId === item.id && !item.hiddenFromHistory ? styles.chipTextActive : null,
                     ]}>
                       {`${formatPeriodDate(normalizePeriodInput(item.periodStart, 'start'), 'start')} ${formatPeriodTime(normalizePeriodInput(item.periodStart, 'start'), 'start')} – ${formatPeriodDate(normalizePeriodInput(item.periodEnd, 'end'), 'end')} ${formatPeriodTime(normalizePeriodInput(item.periodEnd, 'end'), 'end')} · ${tr(`sessionStatus${String(item.status || 'ACTIVE').toLowerCase().replace(/^\w/, letter => letter.toUpperCase())}`)}`}
                     </Text>
                   </TouchableOpacity>
+                  {item.status === 'ACTIVE' && (
+                    <TouchableOpacity
+                      accessibilityRole="button"
+                      accessibilityLabel={tr('closeSession')}
+                      accessibilityHint={tr(item.hiddenFromHistory ? 'showSessionBeforeClosing' : 'closeSessionConfirm')}
+                      disabled={closingSession || Boolean(changingSessionVisibilityId) || Boolean(item.hiddenFromHistory)}
+                      style={[styles.chip, { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 7 }]}
+                      onPress={() => {
+                        if (session?.cloudId === item.id) {
+                          confirmCloseSession(session);
+                          return;
+                        }
+                        setShowAllSessionHistory(true);
+                        setSession(null);
+                        setSelectedSessionId(item.id);
+                        setSessionReloadKey(value => value + 1);
+                        Alert.alert(tr('title'), tr('selectSessionToClose'));
+                      }}
+                    >
+                      {closingSession
+                        ? <ActivityIndicator size="small" color="#1678b9" />
+                        : <Ionicons name="lock-closed" size={16} color="#704d00" />}
+                      <Text style={[styles.chipText, { fontSize: 11, marginLeft: 3 }]}>
+                        {closingSession ? tr('closingSession') : tr('closeSession')}
+                      </Text>
+                    </TouchableOpacity>
+                  )}
                   <TouchableOpacity
                     accessibilityRole="button"
-                    accessibilityLabel={hidingSessionId === item.id ? tr('deletingSession') : tr('deleteSession')}
-                    accessibilityHint={tr('deleteSessionConfirm')}
-                    disabled={Boolean(hidingSessionId)}
+                    accessibilityLabel={tr(item.hiddenFromHistory ? 'showSession' : 'hideSession')}
+                    accessibilityHint={tr(item.hiddenFromHistory ? 'showHiddenSessionHint' : 'hideSessionHint')}
+                    accessibilityState={{
+                      checked: !item.hiddenFromHistory,
+                      busy: changingSessionVisibilityId === item.id,
+                      disabled: Boolean(changingSessionVisibilityId),
+                    }}
+                    disabled={Boolean(changingSessionVisibilityId)}
                     style={{ width: 36, height: 40, alignItems: 'center', justifyContent: 'center', marginBottom: 8 }}
-                    onPress={() => confirmHideSession(item)}
+                    onPress={() => void updateSessionVisibility(item, !item.hiddenFromHistory)}
                   >
-                    {hidingSessionId === item.id
+                    {changingSessionVisibilityId === item.id
                       ? <ActivityIndicator size="small" color="#1678b9" />
-                      : <Ionicons name="close-circle" size={22} color="#425466" />}
+                      : <Ionicons name={item.hiddenFromHistory ? 'eye-off' : 'eye'} size={22} color="#425466" />}
                   </TouchableOpacity>
                 </View>
               ))}
-              {!sessionHistory.some(item => !item.hiddenFromHistory) && <Text style={styles.note}>{tr('noPastSessions')}</Text>}
+              {!sessionHistory.length && <Text style={styles.note}>{tr('noPastSessions')}</Text>}
+              {!sessionHistoryRows.length && sessionHistory.length > 0 && (
+                <Text style={styles.note}>{tr('noVisibleSessions')}</Text>
+              )}
               <TouchableOpacity
                 accessibilityRole="button"
                 accessibilityState={{ busy: creatingSession, disabled: creatingSession }}
@@ -4325,6 +5108,7 @@ export default function IntelliSokoScreen() {
                   accessibilityRole="button"
                   accessibilityLabel={tr('chooseStartDate', { date: formatPeriodDate(periodStart, 'start') })}
                   accessibilityHint={tr('guideDateHint')}
+                  disabled={Boolean(session && session.status !== 'ACTIVE')}
                   onPress={() => setDatePickerTarget('startDate')}
                   style={[styles.input, { flexGrow: 1, justifyContent: 'center' }]}
                 >
@@ -4334,6 +5118,7 @@ export default function IntelliSokoScreen() {
                   accessibilityRole="button"
                   accessibilityLabel={`${tr('startTime')}: ${formatPeriodTime(periodStart, 'start')}`}
                   accessibilityHint={tr('guideDateHint')}
+                  disabled={Boolean(session && session.status !== 'ACTIVE')}
                   onPress={() => setDatePickerTarget('startTime')}
                   style={[styles.input, { justifyContent: 'center' }]}
                 >
@@ -4347,6 +5132,7 @@ export default function IntelliSokoScreen() {
                   accessibilityRole="button"
                   accessibilityLabel={tr('chooseEndDate', { date: formatPeriodDate(periodEnd, 'end') })}
                   accessibilityHint={tr('guideDateHint')}
+                  disabled={Boolean(session && session.status !== 'ACTIVE')}
                   onPress={() => setDatePickerTarget('endDate')}
                   style={[styles.input, { flexGrow: 1, justifyContent: 'center' }]}
                 >
@@ -4356,6 +5142,7 @@ export default function IntelliSokoScreen() {
                   accessibilityRole="button"
                   accessibilityLabel={`${tr('endTime')}: ${formatPeriodTime(periodEnd, 'end')}`}
                   accessibilityHint={tr('guideDateHint')}
+                  disabled={Boolean(session && session.status !== 'ACTIVE')}
                   onPress={() => setDatePickerTarget('endTime')}
                   style={[styles.input, { justifyContent: 'center' }]}
                 >
@@ -4363,6 +5150,24 @@ export default function IntelliSokoScreen() {
                   <Text style={{ color: '#222', fontWeight: '700' }}>{formatPeriodTime(periodEnd, 'end')}</Text>
                 </TouchableOpacity>
               </View>
+              {session?.status === 'ACTIVE' && (
+                <>
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityHint={tr('extendDeadlineHint')}
+                    style={[styles.chip, { alignSelf: 'flex-start', marginTop: 8 }]}
+                    onPress={() => {
+                      setDeadlineExtensionRequested(true);
+                      setDatePickerTarget('endDate');
+                    }}
+                  >
+                    <Text style={styles.chipText}>{tr('extendDeadline')}</Text>
+                  </TouchableOpacity>
+                  {deadlineExtensionRequested && (
+                    <Text style={styles.note}>{tr('extendDeadlineHint')}</Text>
+                  )}
+                </>
+              )}
               {renderPeriodPicker()}
               <Text style={styles.label}>{t.sharedCosts}</Text>
               <CurrencyInput
@@ -4370,6 +5175,7 @@ export default function IntelliSokoScreen() {
                 nationality={nationality}
                 ratesMap={ratesMap}
                 hint={tr('guideMoneyHint', { currency: inputCurrency })}
+                editable={!session || session.status === 'ACTIVE'}
                 onCommit={value => {
                   void commitCurrencyInput(value, async amount => {
                     setSharedCost(String(amount));
@@ -4378,31 +5184,36 @@ export default function IntelliSokoScreen() {
                 }}
               />
               <Text style={[styles.note, { marginTop: 6 }]}>{tr('guideMoneyHint', { currency: inputCurrency })}</Text>
+              <Text style={styles.note}>{tr('guideSharedCostHint')}</Text>
               <Text style={styles.label}>{tr('allocateSharedCosts')}</Text>
               <View style={styles.row}>
                 {(['quantity', 'revenue', 'equal'] as Session['sharedCostAllocation'][]).map(item => (
                   <TouchableOpacity
                     key={item}
                     style={[styles.chip, sharedCostAllocation === item ? styles.chipActive : null]}
+                    disabled={Boolean(session && session.status !== 'ACTIVE')}
                     onPress={() => setSharedCostAllocation(item)}
                   >
                     <Text style={[styles.chipText, sharedCostAllocation === item ? styles.chipTextActive : null]}>{tr(`allocation${item[0].toUpperCase()}${item.slice(1)}`)}</Text>
                   </TouchableOpacity>
                 ))}
               </View>
+              <Text style={styles.note}>{tr('guideAllocationHint')}</Text>
               <Text style={styles.label}>{t.goal}</Text>
               <View style={styles.row}>
                 {(['profit', 'waste', 'cash', 'balanced'] as Session['goal'][]).map(item => (
                   <TouchableOpacity
                     key={item}
                     style={[styles.chip, goal === item ? styles.chipActive : null]}
+                    disabled={Boolean(session && session.status !== 'ACTIVE')}
                     onPress={() => setGoal(item)}
                   >
                     <Text style={[styles.chipText, goal === item ? styles.chipTextActive : null]}>{tr(`goal${item[0].toUpperCase()}${item.slice(1)}`)}</Text>
                   </TouchableOpacity>
                 ))}
               </View>
-              {session && (
+              <Text style={styles.note}>{tr('guideGoalHint')}</Text>
+              {session?.status === 'ACTIVE' && (
                 <TouchableOpacity
                   accessibilityRole="button"
                   accessibilityState={{ busy: savingPeriod, disabled: savingPeriod }}
@@ -4414,9 +5225,22 @@ export default function IntelliSokoScreen() {
                       Alert.alert(tr('title'), tr('guideInvalidPeriod'));
                       return;
                     }
+                    if (
+                      deadlineExtensionRequested
+                      && parsePeriodInput(periodEnd, 'end').getTime()
+                        <= parsePeriodInput(session.periodEnd, 'end').getTime()
+                    ) {
+                      Alert.alert(tr('title'), tr('deadlineMustExtend'));
+                      return;
+                    }
                     setSavingPeriod(true);
                     try {
-                      await saveSession({ ...session, periodStart, periodEnd, goal, organizationId: selectedOrganizationId || undefined, sharedCost: numberValue(sharedCost), sharedCostAllocation });
+                      const saved = await saveSession({ ...session, periodStart, periodEnd, goal, organizationId: selectedOrganizationId || undefined, sharedCost: numberValue(sharedCost), sharedCostAllocation });
+                      if (!saved) {
+                        Alert.alert(tr('title'), tr('stockSyncFailed'));
+                      } else {
+                        setDeadlineExtensionRequested(false);
+                      }
                     } finally {
                       setSavingPeriod(false);
                     }
@@ -4424,7 +5248,7 @@ export default function IntelliSokoScreen() {
                 >
                   {savingPeriod
                     ? <ActivityIndicator size="small" color="#ffffff" />
-                    : <Text style={styles.buttonText}>{t.savePeriod}</Text>}
+                    : <Text style={styles.buttonText}>{tr(deadlineExtensionRequested ? 'saveDeadlineExtension' : 'savePeriod')}</Text>}
                 </TouchableOpacity>
               )}
               {session && <Text style={styles.note}>{tr('savePeriodHint')}</Text>}
@@ -4438,9 +5262,9 @@ export default function IntelliSokoScreen() {
                 return (
                   <View key={ad.id} style={{ marginBottom: 8 }}>
                     <TouchableOpacity
-                      disabled={addingAdIds.has(ad.id)}
-                      accessibilityState={{ busy: addingAdIds.has(ad.id), disabled: addingAdIds.has(ad.id) }}
-                      style={[styles.chip, activeBatch ? styles.chipActive : null, addingAdIds.has(ad.id) ? { opacity: 0.65 } : null]}
+                      disabled={addingAdIds.has(ad.id) || Boolean(session && session.status !== 'ACTIVE')}
+                      accessibilityState={{ busy: addingAdIds.has(ad.id), disabled: addingAdIds.has(ad.id) || Boolean(session && session.status !== 'ACTIVE') }}
+                      style={[styles.chip, activeBatch ? styles.chipActive : null, addingAdIds.has(ad.id) || Boolean(session && session.status !== 'ACTIVE') ? { opacity: 0.65 } : null]}
                       onPress={() => void addAdToSession(ad)}
                     >
                       {addingAdIds.has(ad.id)
@@ -4460,6 +5284,7 @@ export default function IntelliSokoScreen() {
                             <TextInput
                               style={styles.input}
                               keyboardType="numeric"
+                              editable={session?.status === 'ACTIVE' && activeBatch.status !== 'CLOSED'}
                               value={stockDrafts[activeBatch.adId] ?? ''}
                               placeholder="1"
                               placeholderTextColor="#444"
@@ -4471,8 +5296,8 @@ export default function IntelliSokoScreen() {
                             <Text style={styles.note}>{tr('guideQuantityHint')}</Text>
                             <TouchableOpacity
                               accessibilityRole="button"
-                              accessibilityState={{ busy: savingStockIds.has(activeBatch.adId), disabled: savingStockIds.has(activeBatch.adId) }}
-                              disabled={savingStockIds.has(activeBatch.adId)}
+                              accessibilityState={{ busy: savingStockIds.has(activeBatch.adId), disabled: savingStockIds.has(activeBatch.adId) || session?.status !== 'ACTIVE' || activeBatch.status === 'CLOSED' }}
+                              disabled={savingStockIds.has(activeBatch.adId) || session?.status !== 'ACTIVE' || activeBatch.status === 'CLOSED'}
                               style={[styles.button, { backgroundColor: savingStockIds.has(activeBatch.adId) ? '#aab8c2' : '#1678b9' }]}
                               onPress={() => void saveStartingStock(activeBatch)}
                             >
@@ -4494,8 +5319,42 @@ export default function IntelliSokoScreen() {
 
             {session && (
               <>
+                {session.status === 'CLOSED' && (
+                  <View style={styles.panel}>
+                    <Text style={styles.panelTitle}>{tr('closedSessionFeedback')}</Text>
+                    {effectiveClosedAt(session) !== null && (
+                      <Text style={styles.note}>
+                        {tr('sessionClosedAt', {
+                          time: new Date(effectiveClosedAt(session) as number).toLocaleString(),
+                        })}
+                      </Text>
+                    )}
+                    {session.closedAtEstimated && (
+                      <Text style={styles.note}>{tr('estimatedLegacyCloseTime')}</Text>
+                    )}
+                    <Text style={styles.note}>
+                      {tr(closedSessionProjectionMode === 'AT_CLOSE'
+                        ? 'closeTimeFeedbackHint'
+                        : 'plannedDeadlineWhatIfHint')}
+                    </Text>
+                    <TouchableOpacity
+                      accessibilityRole="button"
+                      style={[styles.chip, { alignSelf: 'flex-start', marginTop: 8 }]}
+                      onPress={() => setClosedSessionProjectionMode(mode => (
+                        mode === 'AT_CLOSE' ? 'PLANNED_DEADLINE' : 'AT_CLOSE'
+                      ))}
+                    >
+                      <Text style={styles.chipText}>
+                        {tr(closedSessionProjectionMode === 'AT_CLOSE'
+                          ? 'showPlannedDeadlineWhatIf'
+                          : 'showCloseTimeFeedback')}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                )}
                 <View style={styles.panel}>
                   <Text style={styles.panelTitle}>{t.portfolio}</Text>
+                  <Text style={styles.note}>{tr('sessionPerformanceScopeHint')}</Text>
                   <View style={styles.row}>
                     <View style={styles.metric}><Text>{tr('unitsSold')}</Text><Text style={styles.metricValue}>{portfolio.sold}</Text></View>
                     <View style={styles.metric}><Text>{tr('unitsRemaining')}</Text><Text style={styles.metricValue}>{portfolio.remaining}</Text></View>
@@ -4511,14 +5370,30 @@ export default function IntelliSokoScreen() {
                   return (
                     <View key={batch.adId} style={styles.panel}>
                       <Text style={styles.panelTitle}>{batch.name}</Text>
-                      <Text style={styles.label}>{tr('unitCost')}</Text>
-                      <CurrencyInput value={batch.unitCost} nationality={nationality} ratesMap={ratesMap} hint={tr('guideMoneyHint', { currency: inputCurrency })} onCommit={value => commitBatchCurrencyInput(batch.adId, 'unitCost', value)} />
-                      <Text style={styles.label}>{tr('transportCost')}</Text>
-                      <CurrencyInput value={batch.transportCost} nationality={nationality} ratesMap={ratesMap} hint={tr('guideMoneyHint', { currency: inputCurrency })} onCommit={value => commitBatchCurrencyInput(batch.adId, 'transportCost', value)} />
-                      <Text style={styles.label}>{tr('marketFees')}</Text>
-                      <CurrencyInput value={batch.marketFees} nationality={nationality} ratesMap={ratesMap} hint={tr('guideMoneyHint', { currency: inputCurrency })} onCommit={value => commitBatchCurrencyInput(batch.adId, 'marketFees', value)} />
+                      <TouchableOpacity
+                        accessibilityRole="button"
+                        accessibilityState={{ expanded: itemCostExplanationExpanded }}
+                        style={[styles.row, { alignItems: 'center', justifyContent: 'space-between' }]}
+                        onPress={() => setItemCostExplanationExpanded(value => !value)}
+                      >
+                        <Text style={styles.label}>{tr('itemCostExplanationTitle')}</Text>
+                        <Ionicons name={itemCostExplanationExpanded ? 'chevron-up' : 'chevron-down'} size={18} color="#425466" />
+                      </TouchableOpacity>
+                      {itemCostExplanationExpanded && (
+                        <Text style={[styles.note, { marginBottom: 8 }]}>{tr('itemCostExplanation')}</Text>
+                      )}
+                      <Text style={styles.label}>{tr('itemCostPerUnit')}</Text>
+                      <CurrencyInput
+                        value={calculateIntelliSokoItemCostPerUnit(batch) ?? batch.unitCost}
+                        nationality={nationality}
+                        ratesMap={ratesMap}
+                        hint={tr('guideMoneyHint', { currency: inputCurrency })}
+                        editable={session.status === 'ACTIVE' && batch.status !== 'CLOSED'}
+                        onCommit={value => commitBatchCurrencyInput(batch.adId, 'unitCost', value)}
+                      />
                       <Text style={styles.label}>{tr('minimumPrice')}</Text>
-                      <CurrencyInput value={batch.minimumPrice} nationality={nationality} ratesMap={ratesMap} hint={tr('guideMoneyHint', { currency: inputCurrency })} onCommit={value => commitBatchCurrencyInput(batch.adId, 'minimumPrice', value)} />
+                      <CurrencyInput value={batch.minimumPrice} nationality={nationality} ratesMap={ratesMap} hint={tr('guideMoneyHint', { currency: inputCurrency })} editable={session.status === 'ACTIVE' && batch.status !== 'CLOSED'} onCommit={value => commitBatchCurrencyInput(batch.adId, 'minimumPrice', value)} />
+                      <Text style={styles.note}>{tr('minimumPriceReferenceOnly')}</Text>
                       <Text style={styles.note}>{tr('guideMoneyHint', { currency: inputCurrency })}</Text>
 
                       <View style={[styles.row, { marginTop: 10 }]}>
@@ -4531,13 +5406,15 @@ export default function IntelliSokoScreen() {
                         <View style={styles.metric}><Text>{tr('itemProfit')}</Text><Text style={styles.metricValue}>{metrics.profit === null ? tr('profitUnavailableShort') : formatCurrency(metrics.profit)}</Text></View>
                       </View>
                       {metrics.profit === null && <Text style={[styles.note, { color: '#b42318' }]}>{tr('profitUnavailable')}</Text>}
-                      <Text style={styles.note}>
-                        {metrics.finishHours
-                          ? `${tr('finishEstimate', { hours: metrics.finishHours.toFixed(1) })} `
-                          : `${tr('salesNotStarted')} `}
-                        {metrics.velocity < metrics.requiredVelocity ? tr('belowRequiredPace') : tr('atOrAboveRequiredPace')}
-                      </Text>
-                      <TouchableOpacity
+                      {session.status === 'CLOSED' && closedSessionProjectionMode === 'AT_CLOSE'
+                        ? <Text style={styles.note}>{tr('closedAtPaceHint')}</Text>
+                        : <Text style={styles.note}>
+                          {metrics.finishHours
+                            ? `${tr('finishEstimate', { hours: metrics.finishHours.toFixed(1) })} `
+                            : `${tr('salesNotStarted')} `}
+                          {metrics.velocity < metrics.requiredVelocity ? tr('belowRequiredPace') : tr('atOrAboveRequiredPace')}
+                        </Text>}
+                      {session.status === 'ACTIVE' && batch.status !== 'CLOSED' && <TouchableOpacity
                         accessibilityState={{ busy: closingBatchIds.has(batch.adId), disabled: closingBatchIds.has(batch.adId) || removingBatchIds.has(batch.adId) }}
                         disabled={closingBatchIds.has(batch.adId) || removingBatchIds.has(batch.adId)}
                         style={[styles.button, { backgroundColor: closingBatchIds.has(batch.adId) || removingBatchIds.has(batch.adId) ? '#aab8c2' : '#704d00' }]}
@@ -4546,8 +5423,8 @@ export default function IntelliSokoScreen() {
                         {closingBatchIds.has(batch.adId)
                           ? <ActivityIndicator size="small" color="#ffffff" />
                           : <Text style={styles.buttonText}>{t.closeBatch}</Text>}
-                      </TouchableOpacity>
-                      <TouchableOpacity
+                      </TouchableOpacity>}
+                      {session.status === 'ACTIVE' && batch.status !== 'CLOSED' && <TouchableOpacity
                         accessibilityState={{ busy: removingBatchIds.has(batch.adId), disabled: removingBatchIds.has(batch.adId) || closingBatchIds.has(batch.adId) }}
                         disabled={removingBatchIds.has(batch.adId) || closingBatchIds.has(batch.adId)}
                         style={[styles.button, { backgroundColor: removingBatchIds.has(batch.adId) || closingBatchIds.has(batch.adId) ? '#aab8c2' : '#b42318' }]}
@@ -4556,13 +5433,17 @@ export default function IntelliSokoScreen() {
                         {removingBatchIds.has(batch.adId)
                           ? <ActivityIndicator size="small" color="#ffffff" />
                           : <Text style={styles.buttonText}>{tr('removeItem')}</Text>}
-                      </TouchableOpacity>
+                      </TouchableOpacity>}
                     </View>
                   );
                 })}
 
                 <View style={styles.panel}>
-                  <Text style={styles.panelTitle}>{t.scenario}</Text>
+                  <Text style={styles.panelTitle}>{tr(session.status === 'CLOSED'
+                    ? closedSessionProjectionMode === 'AT_CLOSE'
+                      ? 'closeTimeScenarioTitle'
+                      : 'plannedDeadlineScenarioTitle'
+                    : 'scenario')}</Text>
                   <ScenarioExplanationDisclosure
                     text={`${tr('scenarioCardsHint')}\n\n${tr('scenarioZoneLegend')}`}
                     expandLabel={tr('expandScenarioInstructions')}
@@ -4600,7 +5481,7 @@ export default function IntelliSokoScreen() {
                         highMarkerTag={tr('scenarioMarkerHigh')}
                         formatCurrency={formatCurrency}
                         onPriceChange={price => updateScenarioPrice(card.batch, price)}
-                        disabled={recommendingPrices}
+                        disabled={recommendingPrices || session.status !== 'ACTIVE'}
                       />
                       <ScenarioExplanationDisclosure
                         text={tr('scenarioBreakEvenFixedVolumeHint')}
@@ -4824,9 +5705,9 @@ export default function IntelliSokoScreen() {
                   <TouchableOpacity
                     accessibilityRole="button"
                     accessibilityHint={tr('scenarioRecommendHint')}
-                    disabled={recommendingPrices}
-                    accessibilityState={{ busy: recommendingPrices, disabled: recommendingPrices }}
-                    style={[styles.button, { backgroundColor: recommendingPrices ? '#aab8c2' : '#1678b9' }]}
+                    disabled={recommendingPrices || session.status !== 'ACTIVE'}
+                    accessibilityState={{ busy: recommendingPrices, disabled: recommendingPrices || session.status !== 'ACTIVE' }}
+                    style={[styles.button, { backgroundColor: recommendingPrices || session.status !== 'ACTIVE' ? '#aab8c2' : '#1678b9' }]}
                     onPress={() => void recommendScenarioPrices()}
                   >
                     {recommendingPrices
@@ -4835,9 +5716,9 @@ export default function IntelliSokoScreen() {
                   </TouchableOpacity>
                   <TouchableOpacity
                     accessibilityRole="button"
-                    disabled={recommendingPrices || !Object.keys(scenarioPrices).length}
-                    accessibilityState={{ disabled: recommendingPrices || !Object.keys(scenarioPrices).length }}
-                    style={[styles.button, { backgroundColor: recommendingPrices ? '#aab8c2' : '#704d00' }]}
+                    disabled={recommendingPrices || session.status !== 'ACTIVE' || !Object.keys(scenarioPrices).length}
+                    accessibilityState={{ disabled: recommendingPrices || session.status !== 'ACTIVE' || !Object.keys(scenarioPrices).length }}
+                    style={[styles.button, { backgroundColor: recommendingPrices || session.status !== 'ACTIVE' ? '#aab8c2' : '#704d00' }]}
                     onPress={resetScenarioPrices}
                   >
                     <Text style={styles.buttonText}>{tr('scenarioRevertPrices')}</Text>
@@ -4852,9 +5733,9 @@ export default function IntelliSokoScreen() {
                         })}
                       </Text>
                       <TouchableOpacity
-                        accessibilityState={{ busy: decidingRecommendation, disabled: decidingRecommendation }}
-                        disabled={decidingRecommendation}
-                        style={[styles.button, { backgroundColor: decidingRecommendation ? '#aab8c2' : '#1678b9' }]}
+                        accessibilityState={{ busy: decidingRecommendation, disabled: decidingRecommendation || session.status !== 'ACTIVE' }}
+                        disabled={decidingRecommendation || session.status !== 'ACTIVE'}
+                        style={[styles.button, { backgroundColor: decidingRecommendation || session.status !== 'ACTIVE' ? '#aab8c2' : '#1678b9' }]}
                         onPress={() => void decideRecommendation('APPROVED')}
                       >
                         {decidingRecommendation
@@ -4862,9 +5743,9 @@ export default function IntelliSokoScreen() {
                           : <Text style={styles.buttonText}>{tr('approveRecommendation')}</Text>}
                       </TouchableOpacity>
                       <TouchableOpacity
-                        accessibilityState={{ busy: decidingRecommendation, disabled: decidingRecommendation }}
-                        disabled={decidingRecommendation}
-                        style={[styles.button, { backgroundColor: decidingRecommendation ? '#aab8c2' : '#b42318' }]}
+                        accessibilityState={{ busy: decidingRecommendation, disabled: decidingRecommendation || session.status !== 'ACTIVE' }}
+                        disabled={decidingRecommendation || session.status !== 'ACTIVE'}
+                        style={[styles.button, { backgroundColor: decidingRecommendation || session.status !== 'ACTIVE' ? '#aab8c2' : '#b42318' }]}
                         onPress={() => void decideRecommendation('REJECTED')}
                       >
                         {decidingRecommendation
@@ -4874,47 +5755,109 @@ export default function IntelliSokoScreen() {
                     </View>
                   )}
                 </View>
-                <View style={styles.panel}>
-                  <TouchableOpacity
-                    accessibilityRole="button"
-                    accessibilityHint={tr('saleFormHint')}
-                    accessibilityState={{ expanded: manualSaleFormOpen }}
-                    style={[styles.button, { backgroundColor: '#1678b9', marginTop: 0 }]}
-                    onPress={toggleManualSaleForm}
-                  >
-                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>
-                      <Text style={styles.buttonText}>{t.recordSale}</Text>
-                      <Ionicons name={manualSaleFormOpen ? 'chevron-up' : 'chevron-down'} size={18} color="#ffffff" />
-                    </View>
-                  </TouchableOpacity>
-                  {manualSaleFormOpen && (
-                    <View style={{ marginTop: 10 }}>
-                      <Text style={[styles.note, { marginBottom: 8 }]}>{tr('saleFormHint')}</Text>
-                      <Text style={styles.label}>{tr('item')}</Text>
-                      {session.batches.map(batch => (
-                        <TouchableOpacity
-                          key={batch.adId}
-                          style={[styles.chip, manualAdId === batch.adId ? styles.chipActive : null]}
-                          onPress={() => setManualAdId(batch.adId)}
-                        >
-                          <Text style={[styles.chipText, manualAdId === batch.adId ? styles.chipTextActive : null]}>{batch.name}</Text>
+                {session.status === 'ACTIVE' && (
+                  <View style={styles.panel}>
+                    <TouchableOpacity
+                      accessibilityRole="button"
+                      accessibilityHint={tr('saleFormHint')}
+                      accessibilityState={{ expanded: manualSaleFormOpen }}
+                      style={[styles.button, { backgroundColor: '#1678b9', marginTop: 0 }]}
+                      onPress={toggleManualSaleForm}
+                    >
+                      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>
+                        <Text style={styles.buttonText}>{t.recordSale}</Text>
+                        <Ionicons name={manualSaleFormOpen ? 'chevron-up' : 'chevron-down'} size={18} color="#ffffff" />
+                      </View>
+                    </TouchableOpacity>
+                    {manualSaleFormOpen && (
+                      <View style={{ marginTop: 10 }}>
+                        <Text style={[styles.note, { marginBottom: 8 }]}>{tr('saleFormHint')}</Text>
+                        <Text style={styles.label}>{tr('item')}</Text>
+                        {session.batches.filter(batch => batch.status !== 'CLOSED').map(batch => (
+                          <TouchableOpacity
+                            key={batch.adId}
+                            style={[styles.chip, manualAdId === batch.adId ? styles.chipActive : null]}
+                            onPress={() => setManualAdId(batch.adId)}
+                          >
+                            <Text style={[styles.chipText, manualAdId === batch.adId ? styles.chipTextActive : null]}>{batch.name}</Text>
+                          </TouchableOpacity>
+                        ))}
+                        {!session.batches.some(batch => batch.status !== 'CLOSED') && (
+                          <Text style={styles.note}>{tr('noOpenBatches')}</Text>
+                        )}
+                        <Text style={styles.label}>{tr('saleQuantity')}</Text>
+                        <TextInput style={styles.input} keyboardType="numeric" value={manualQuantity} onChangeText={setManualQuantity} placeholder="1" placeholderTextColor="#444" accessibilityHint={tr('guideQuantityHint')} />
+                        <Text style={styles.label}>{tr('actualSalePrice')}</Text>
+                        <TextInput style={styles.input} keyboardType="numeric" value={manualPrice} onChangeText={setManualPrice} placeholder={tr('enterPriceReceived')} placeholderTextColor="#444" accessibilityHint={tr('guideMoneyHint', { currency: inputCurrency })} />
+                        <Text style={styles.note}>{tr('guideMoneyHint', { currency: inputCurrency })}</Text>
+                        <TouchableOpacity accessibilityRole="button" accessibilityHint={tr('saleFormHint')} accessibilityState={{ busy: saving, disabled: saving }} disabled={saving} style={[styles.button, { backgroundColor: saving ? '#aab8c2' : '#1678b9' }]} onPress={() => void recordManualSale()}>
+                          {saving
+                            ? <ActivityIndicator size="small" color="#ffffff" />
+                            : <Text style={styles.buttonText}>{tr('recordSaleAnalytics')}</Text>}
                         </TouchableOpacity>
-                      ))}
-                      <Text style={styles.label}>{tr('saleQuantity')}</Text>
-                      <TextInput style={styles.input} keyboardType="numeric" value={manualQuantity} onChangeText={setManualQuantity} placeholder="1" placeholderTextColor="#444" accessibilityHint={tr('guideQuantityHint')} />
-                      <Text style={styles.label}>{tr('actualSalePrice')}</Text>
-                      <TextInput style={styles.input} keyboardType="numeric" value={manualPrice} onChangeText={setManualPrice} placeholder={tr('enterPriceReceived')} placeholderTextColor="#444" accessibilityHint={tr('guideMoneyHint', { currency: inputCurrency })} />
-                      <Text style={styles.note}>{tr('guideMoneyHint', { currency: inputCurrency })}</Text>
-                      <TouchableOpacity accessibilityRole="button" accessibilityHint={tr('saleFormHint')} accessibilityState={{ busy: saving, disabled: saving }} disabled={saving} style={[styles.button, { backgroundColor: saving ? '#aab8c2' : '#1678b9' }]} onPress={() => void recordManualSale()}>
-                        {saving
-                          ? <ActivityIndicator size="small" color="#ffffff" />
-                          : <Text style={styles.buttonText}>{tr('recordSaleAnalytics')}</Text>}
-                      </TouchableOpacity>
-                    </View>
-                  )}
-                </View>
+                      </View>
+                    )}
+                  </View>
+                )}
               </>
             )}
+            <View style={styles.panel}>
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityState={{ expanded: outsideExpenseFormOpen }}
+                style={[styles.button, { backgroundColor: '#c46919', marginTop: 0 }]}
+                onPress={() => setOutsideExpenseFormOpen(open => !open)}
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>
+                  <Text style={styles.buttonText}>{tr('recordOutsideExpense')}</Text>
+                  <Ionicons name={outsideExpenseFormOpen ? 'chevron-up' : 'chevron-down'} size={18} color="#ffffff" />
+                </View>
+              </TouchableOpacity>
+              {outsideExpenseFormOpen && (
+                <View style={{ marginTop: 10 }}>
+                  <Text style={[styles.note, { marginBottom: 8 }]}>{tr('outsideExpenseHint')}</Text>
+                  <Text style={styles.label}>{tr('outsideExpenseAmount')}</Text>
+                  <TextInput
+                    style={styles.input}
+                    keyboardType="numeric"
+                    value={outsideExpenseAmount}
+                    onChangeText={setOutsideExpenseAmount}
+                    placeholder="0"
+                    placeholderTextColor="#444"
+                    accessibilityHint={tr('guideMoneyHint', { currency: inputCurrency })}
+                  />
+                  <Text style={styles.label}>{tr('outsideExpenseItem')}</Text>
+                  <TextInput
+                    style={styles.input}
+                    value={outsideExpenseItem}
+                    onChangeText={setOutsideExpenseItem}
+                    placeholder={tr('outsideExpenseItem')}
+                    placeholderTextColor="#444"
+                  />
+                  <Text style={styles.label}>{tr('outsideExpenseDescription')}</Text>
+                  <TextInput
+                    style={styles.input}
+                    value={outsideExpenseDescription}
+                    onChangeText={setOutsideExpenseDescription}
+                    placeholder={tr('outsideExpenseDescription')}
+                    placeholderTextColor="#444"
+                    multiline
+                  />
+                  <Text style={styles.note}>{tr('guideMoneyHint', { currency: inputCurrency })}</Text>
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityState={{ busy: savingOutsideExpense, disabled: savingOutsideExpense }}
+                    disabled={savingOutsideExpense}
+                    style={[styles.button, { backgroundColor: savingOutsideExpense ? '#aab8c2' : '#c46919' }]}
+                    onPress={() => void saveOutsideExpense()}
+                  >
+                    {savingOutsideExpense
+                      ? <ActivityIndicator size="small" color="#ffffff" />
+                      : <Text style={styles.buttonText}>{tr('saveOutsideExpense')}</Text>}
+                  </TouchableOpacity>
+                </View>
+              )}
+            </View>
           </>
         )}
       </ScrollView>

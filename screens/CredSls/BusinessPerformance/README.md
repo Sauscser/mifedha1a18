@@ -26,14 +26,17 @@ The UI branch selector checks the signed-in email against `Admin1` through `Admi
 
 | Flow | Seller revenue | Buyer-business expense | Location |
 |---|---|---|---|
-| Marketplace full payment, pickup | Recorded after successful purchase processing | Recorded when the buyer is a business | Uses available purchase location data |
-| Completed partial payment | Recorded when the partial-pay transaction is completed | Recorded only for a business buyer | Uses available location data in the completion flow |
-| NiSenti delivery | Recorded when the receiver completes delivery | Recorded only for a business buyer | Receiver GPS is attached when delivery is received |
-| NiSenti cash, pickup | Recorded for the seller | Recorded when the buyer is a business | No individual buyer financial analytics |
+| Go Shopping full payment, pickup | Recorded after successful purchase processing | Not recorded here; item and shared costs are recorded when the IntelliSoko session closes | Uses available purchase location data |
+| Go Shopping partial payment | Recorded when the partial-pay transaction is completed | Not recorded here; item and shared costs are recorded when the IntelliSoko session closes | Uses available location data in the completion flow |
+| Go Shopping delivery | Recorded when the receiver completes delivery | Not recorded here; item and shared costs are recorded when the IntelliSoko session closes | Receiver GPS is attached when delivery is received |
+| QuickPurchaseForm | Seller revenue remains recorded | No longer recorded by this form | No individual buyer financial analytics |
+| Standalone B2B PayCash | Recorded for the seller | Still recorded for the business buyer | No individual buyer financial analytics |
 | COMB settlement | Recorded for the seller | Recorded for the business buyer | No buyer identity is added to analytics |
-| Activity outside NiSenti | Added manually as revenue or expense for the selected branch | N/A | Not captured by the manual form |
+| CascadePayments | Existing seller revenue behavior remains | Existing buyer-business expense behavior remains | Existing flow behavior |
+| IntelliSoko session close | Session sales revenue is already captured as sales occur | Records all acquired item costs, shared session costs, and the cost of unsold stock treated as waste | No buyer location is added |
+| Expense outside NiSenti | N/A | Entered manually from IntelliSoko and recorded for the selected branch | Not captured by the manual form |
 
-Individual buyers do not receive financial analytics records, but their available location can contribute to the seller's heat map. Cascaded payments are currently excluded.
+Individual buyers do not receive financial analytics records, but their available location can contribute to the seller's heat map. The IntelliSoko item cost is entered per item and includes the purchase price, payment transaction fees, and other item-specific costs; shared costs are entered separately. A session can be closed only after sales and stock reconcile. At closure, unsold stock is treated as waste, so extend the session deadline before it expires if the stock may still be sold. Session history lists live sessions before closed sessions; the eye control hides or restores a session, and closed sessions remain viewable but cannot be edited or reactivated. Closing records a session-level `closedAt` timestamp without changing its planned deadline. Closed-session feedback defaults to sales and costs through that close time; a separate read-only what-if projects remaining stock through the original planned deadline using only sales recorded by close time. Older closed sessions without `closedAt` use their last update timestamp as an estimate. Outside-NiSenti expenses can be recorded separately.
 
 Analytics writes are separate from the payment settlement flow. If a transaction completes but its analytics write fails, the transaction is not rolled back; the failure is logged and the relevant screen may report that analytics capture failed.
 
@@ -63,7 +66,7 @@ Analytics writes are separate from the payment settlement flow. If a transaction
 - GraphQL models, indexes, and authorization rules: [schema.graphql](../../../amplify/backend/api/mifedha1a/schema.graphql)
 - GraphQL query and mutation documents: [queries.js](../../../src/graphql/queries.js), [mutations.js](../../../src/graphql/mutations.js)
 - Credit Sales navigation and branch-linking shortcut: [CredSls/index.tsx](../index.tsx)
-- Transaction capture: [SrchItemAd](../../Ads/Search/SrchItemAd/index.tsx), [PartialPayFlow](../../Ads/Search/PartialPayFlow/index.tsx), [ReceiveDelivery2](../../Transport/ReceiveDelivery2/index.tsx), [B2BPayCash](../PayCash/B2B/B2BPayCash/index.tsx), [PayCash2](../PayCash/P2B/PayCash2/index.tsx), and [FunderClearBill](../../COMB/FunderClearBill/index.tsx).
+- Transaction and session capture: [SrchItemAd](../../Ads/Search/SrchItemAd/index.tsx), [PartialPayFlow](../../Ads/Search/PartialPayFlow/index.tsx), [ReceiveDelivery2](../../Transport/ReceiveDelivery2/index.tsx), [QuickPurchaseForm](../PayCash/QuickPurchaseForm.tsx), [B2BPayCash](../PayCash/B2B/B2BPayCash/index.tsx), [PayCash2](../PayCash/P2B/PayCash2/index.tsx), [FunderClearBill](../../COMB/FunderClearBill/index.tsx), and [IntelliSoko](../IntelliSoko/index.tsx).
 
 ## Authorization and privacy notes
 
@@ -82,7 +85,7 @@ Analytics writes are separate from the payment settlement flow. If a transaction
 
 ## Build and deployment checks
 
-The schema and generated GraphQL API changes must be deployed to the target Amplify environment before the organization and analytics API calls can work there. Schema compilation alone does not deploy them.
+The schema and generated GraphQL API changes must be deployed to the target Amplify environment before the organization and analytics API calls can work there. The IntelliSoko close-time snapshot also requires deploying the optional `IntelliSokoSession.closedAt` schema field before the updated session queries and mutations can run against that environment. Schema compilation alone does not deploy these changes.
 
 The `amountKes` and `exchangeRateToKes` field names do not accurately describe the CHF value used for manual entries, and the schema does not enforce a CHF record currency. Renaming or migrating them requires a coordinated schema and historical-data migration; until that is done, validate each source's amount units before relying on old records as currency-verified.
 

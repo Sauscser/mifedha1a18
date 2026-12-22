@@ -50,6 +50,15 @@ const unique = (items: (string | undefined | null)[]) => {
   return Array.from(set);
 };
 
+const buildLookupCandidates = (raw: string) => {
+  const key = raw.trim();
+  const upper = key.toUpperCase();
+  const compactUpper = key.replace(/\s+/g, '').toUpperCase();
+  const countryCode = nationalityToCode(key) || (upper.length === 2 ? upper : undefined);
+  const isoFromCountry = countryCode ? countryToCurrency[countryCode] : undefined;
+  return unique([key, upper, compactUpper, countryCode, isoFromCountry]);
+};
+
 const parseExchangeRate = (rates: {
   sellingPrice?: unknown;
   buyingPrice?: unknown;
@@ -57,25 +66,25 @@ const parseExchangeRate = (rates: {
 } | null | undefined) => {
   const sellingPrice = Number(rates?.sellingPrice);
   const buyingPrice = Number(rates?.buyingPrice);
-  if (!Number.isFinite(sellingPrice) || sellingPrice <= 0 ||
-      !Number.isFinite(buyingPrice) || buyingPrice <= 0) {
-    return null;
-  }
+  if (
+    !Number.isFinite(sellingPrice)
+    || sellingPrice <= 0
+    || !Number.isFinite(buyingPrice)
+    || buyingPrice <= 0
+  ) return null;
   return {
     sellingPrice,
     buyingPrice,
-    symbol: typeof rates?.symbol === 'string' && rates.symbol ? rates.symbol : 'CHF'
+    symbol: typeof rates?.symbol === 'string' && rates.symbol ? rates.symbol : undefined,
   };
 };
 
-const buildLookupCandidates = (raw: string) => {
-  const key = raw.trim();
-  const upper = key.toUpperCase();
-  const compactUpper = key.replace(/\s+/g, '').toUpperCase();
-  const isoFromCountry = upper.length === 2 ? countryToCurrency[upper] : undefined;
-  const codeFromCountryName = upper.length > 2 ? nationalityToCode(key) : undefined;
-  const isoFromCode = codeFromCountryName ? countryToCurrency[codeFromCountryName] : undefined;
-  return unique([key, upper, compactUpper, isoFromCountry, codeFromCountryName, isoFromCode]);
+const isChfCurrency = (nationality: string) => {
+  const trimmed = nationality.trim();
+  const countryCode = nationalityToCode(trimmed)
+    || (trimmed.length === 2 ? trimmed.toUpperCase() : undefined);
+  return trimmed.toUpperCase() === BASE_EXCHANGE_CURRENCY_ISO
+    || Boolean(countryCode && countryToCurrency[countryCode] === BASE_EXCHANGE_CURRENCY_ISO);
 };
 
 /**
@@ -107,13 +116,6 @@ export async function getUserNationalityByEmail(email: string): Promise<string |
   }
 }
 
-export function parseBackendNumericValue(value: unknown, fallback = 0): number {
-  if (value === null || value === undefined || value === '') return fallback;
-  if (typeof value === 'number') return Number.isFinite(value) ? value : fallback;
-  const parsed = Number(String(value).trim());
-  return Number.isFinite(parsed) ? parsed : fallback;
-}
-
 export async function getExRatesForNationality(nationality: string): Promise<{ sellingPrice: number; buyingPrice: number; symbol?: string } | null> {
   try {
     const candidates = buildLookupCandidates(nationality);
@@ -136,126 +138,106 @@ export async function getExRatesForNationality(nationality: string): Promise<{ s
     const found = items.find((item: any) => {
       const curNorm = normalizeKey(String(item?.cur || ''));
       const symbolNorm = normalizeKey(String(item?.symbol || ''));
-      return (normalizedCandidates.includes(curNorm) || normalizedCandidates.includes(symbolNorm)) &&
-        parseExchangeRate(item) !== null;
+      return (normalizedCandidates.includes(curNorm) || normalizedCandidates.includes(symbolNorm))
+        && parseExchangeRate(item) !== null;
     });
 
-    if (!found) return null;
-    return parseExchangeRate(found);
+    if (found) return parseExchangeRate(found);
+    if (isChfCurrency(nationality)) return { sellingPrice: 1, buyingPrice: 1, symbol: BASE_EXCHANGE_SYMBOL };
+    return null;
   } catch (e) {
     console.warn('getExRatesForNationality error', e);
     return null;
   }
 }
 
-// Backend money values are CHF; use this only when a numeric UI value is needed.
 export async function convertCHFToUserCurrency(amountCHF: number, nationality: string): Promise<number> {
-  if (!Number.isFinite(amountCHF)) {
-    throw new Error('A finite CHF amount is required for conversion');
-  }
+  if (!Number.isFinite(amountCHF)) throw new Error('A finite CHF amount is required for conversion.');
+  if (!nationality.trim()) throw new Error('Nationality is required to convert CHF to the user currency.');
+  if (isChfCurrency(nationality)) return amountCHF;
+
   const rates = await getExRatesForNationality(nationality);
   if (!rates || !Number.isFinite(rates.buyingPrice) || rates.buyingPrice <= 0) {
-    throw new Error(`Missing valid CHF-to-user-currency rate for nationality "${nationality}"`);
+    throw new Error(`Missing valid CHF-to-user-currency rate for nationality "${nationality}".`);
   }
   return amountCHF * rates.buyingPrice;
 }
 
-// Legacy name retained for existing call sites; the stored base currency is CHF, not KES.
-export async function convertKshToUserCurrency(amountKsh: number, nationality: string): Promise<number> {
-  try {
-    return await convertCHFToUserCurrency(amountKsh, nationality);
-  } catch (e) {
-    console.warn('convertKshToUserCurrency error', e);
-    return amountKsh;
+export async function convertUserCurrencyToCHF(amountUserCurrency: number, nationality: string): Promise<number> {
+  if (!Number.isFinite(amountUserCurrency)) throw new Error('A finite user-currency amount is required for conversion.');
+  if (!nationality.trim()) throw new Error('Nationality is required to convert user currency to CHF.');
+  if (isChfCurrency(nationality)) return amountUserCurrency;
+
+  const rates = await getExRatesForNationality(nationality);
+  if (!rates || !Number.isFinite(rates.sellingPrice) || rates.sellingPrice <= 0) {
+    throw new Error(`Missing valid user-currency-to-CHF rate for nationality "${nationality}".`);
   }
+  return amountUserCurrency / rates.sellingPrice;
 }
 
-export async function formatAmountForUser(amountKsh: number, nationality?: string, symbolFallback = 'Ksh'): Promise<string> {
+// Legacy name retained for compatibility; the base amount is CHF.
+export async function convertKshToUserCurrency(amountCHF: number, nationality: string): Promise<number> {
+  const rates = await getExRatesForNationality(nationality);
+  if (!rates) return amountCHF;
+  return amountCHF * rates.buyingPrice;
+}
+
+export async function formatAmountForUser(
+  amountCHF: number,
+  nationality?: string,
+  symbolFallback = BASE_EXCHANGE_SYMBOL,
+): Promise<string> {
   try {
     let nat = nationality;
-    if (!nat) return `${symbolFallback} ${amountKsh.toFixed(2)}`;
+    if (!nat) return `${symbolFallback} ${amountCHF.toFixed(2)}`;
+    if (isChfCurrency(nat)) return `${BASE_EXCHANGE_SYMBOL} ${amountCHF.toFixed(2)}`;
     const rates = await getExRatesForNationality(nat);
-    if (!rates) return `${symbolFallback} ${amountKsh.toFixed(2)}`;
-    // Display: convert KES to user's home currency using buyingPrice
-    const converted = amountKsh * rates.buyingPrice;
+    if (!rates) return `${symbolFallback} ${amountCHF.toFixed(2)}`;
+    const converted = amountCHF * rates.buyingPrice;
     const symbol = rates.symbol || symbolFallback;
     return `${symbol} ${converted.toFixed(2)}`;
   } catch (e) {
     console.warn('formatAmountForUser error', e);
-    return `${symbolFallback} ${amountKsh.toFixed(2)}`;
+    return `${symbolFallback} ${amountCHF.toFixed(2)}`;
   }
 }
 
 // Synchronous formatting helper using an in-memory rates map (useful for fallbacks)
-export function formatAmountSync(amountKsh: number, nationality?: string, ratesMap?: Record<string, any>, symbolFallback = BASE_EXCHANGE_SYMBOL): string {
+export function formatAmountSync(amountCHF: number, nationality?: string, ratesMap?: Record<string, any>, symbolFallback = BASE_EXCHANGE_SYMBOL): string {
   try {
-    if (!nationality || !ratesMap) return `${symbolFallback} ${amountKsh.toFixed(2)}`;
-    const trimmedNationality = nationality.trim();
-    const countryCode = nationalityToCode(trimmedNationality) ||
-      (trimmedNationality.length === 2 ? trimmedNationality.toUpperCase() : undefined);
-    const currencyIso = countryCode ? countryToCurrency[countryCode] : undefined;
-    const candidates = [trimmedNationality, countryCode, currencyIso].filter(Boolean) as string[];
-    const normalizedCandidates = candidates.map((candidate) => candidate.toUpperCase());
-    const rateKey = Object.keys(ratesMap).find((key) =>
-      normalizedCandidates.includes(key.trim().toUpperCase())
-    );
+    if (!nationality) return `${symbolFallback} ${amountCHF.toFixed(2)}`;
+    if (isChfCurrency(nationality)) return `${BASE_EXCHANGE_SYMBOL} ${amountCHF.toFixed(2)}`;
+    if (!ratesMap) return `${symbolFallback} ${amountCHF.toFixed(2)}`;
+    const candidates = buildLookupCandidates(nationality).map(normalizeKey);
+    const rateKey = Object.keys(ratesMap).find(key => candidates.includes(normalizeKey(key)));
     const r = rateKey ? ratesMap[rateKey] : undefined;
-    if (!r) return `${symbolFallback} ${amountKsh.toFixed(2)}`;
-    // Display: convert base CHF amount to user's home currency using buyingPrice
+    if (!r) return `${symbolFallback} ${amountCHF.toFixed(2)}`;
     const buyingPrice = Number(r.buyingPrice);
     if (!Number.isFinite(buyingPrice) || buyingPrice <= 0) {
-      return `${symbolFallback} ${amountKsh.toFixed(2)}`;
+      return `${symbolFallback} ${amountCHF.toFixed(2)}`;
     }
-    const converted = amountKsh * buyingPrice;
+    const converted = amountCHF * buyingPrice;
+    const countryCode = nationalityToCode(nationality)
+      || (nationality.trim().length === 2 ? nationality.trim().toUpperCase() : undefined);
+    const currencyIso = countryCode ? countryToCurrency[countryCode] : undefined;
     const symbol = r.symbol || currencyIso || symbolFallback;
     return `${symbol} ${converted.toFixed(2)}`;
   } catch (e) {
-    return `${symbolFallback} ${amountKsh.toFixed(2)}`;
+    return `${symbolFallback} ${amountCHF.toFixed(2)}`;
   }
 }
 
-// Convert a user-entered amount into the CHF base currency used by backend records.
-export async function convertUserCurrencyToCHF(amountUserCurrency: number, nationality: string): Promise<number> {
-  if (!Number.isFinite(amountUserCurrency)) {
-    throw new Error('A finite user-currency amount is required for conversion');
-  }
-  if (!nationality) {
-    throw new Error('Nationality is required to convert user currency to CHF');
-  }
-
-  const rates = await getExRatesForNationality(nationality);
-  if (!rates || !Number.isFinite(rates.sellingPrice) || rates.sellingPrice <= 0) {
-    throw new Error(`Missing valid user-currency-to-CHF rate for nationality "${nationality}"`);
-  }
-
-  // Rate values are foreign-currency units per CHF, so divide to convert back to CHF.
-  return amountUserCurrency / rates.sellingPrice;
-}
-
-// Legacy name retained for existing call sites; this helper returns CHF, not KES.
+// Legacy name retained for compatibility; the result is CHF, not KES.
 export async function convertForeignToKsh(amountForeign: number, nationality?: string): Promise<number> {
   try {
-    if (!nationality) return amountForeign;
-    return await convertUserCurrencyToCHF(amountForeign, nationality);
+    if (!nationality) return amountForeign; // assume already base currency if unknown
+    const rates = await getExRatesForNationality(nationality);
+    if (!rates || !rates.sellingPrice || Number(rates.sellingPrice) === 0) return amountForeign;
+    return amountForeign / rates.sellingPrice;
   } catch (e) {
     console.warn('convertForeignToKsh error', e);
     return amountForeign;
   }
-}
-
-export async function convertForeignToChf(amountForeign: number, nationality: string): Promise<number> {
-  if (!Number.isFinite(amountForeign) || amountForeign <= 0) {
-    throw new Error('The amount must be a positive number.');
-  }
-  if (!nationality.trim()) {
-    throw new Error('The signed-in user currency is unavailable.');
-  }
-  const rates = await getExRatesForNationality(nationality);
-  const foreignPerChf = Number(rates?.sellingPrice);
-  if (!Number.isFinite(foreignPerChf) || foreignPerChf <= 0) {
-    throw new Error(`No valid CHF exchange rate is available for ${nationality}.`);
-  }
-  return amountForeign / foreignPerChf;
 }
 
 export function getCurrencyIsoFromCountryCode(countryCode: string): string | null {

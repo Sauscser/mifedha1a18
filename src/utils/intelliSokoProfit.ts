@@ -8,6 +8,35 @@ export type IntelliSokoCostAllocationBatch = {
   revenue: number;
 };
 
+export const calculateIntelliSokoSessionClosingCost = (
+  batches: Array<{
+    quantityAcquired: number;
+    unitCost: number;
+    transportCost: number;
+    marketFees: number;
+    allocatedSharedCost: number;
+  }>,
+  sharedCost: number,
+) => batches.length
+  ? batches.reduce((total, batch) => (
+    total
+      + batch.quantityAcquired * batch.unitCost
+      + batch.transportCost
+      + batch.marketFees
+      + batch.allocatedSharedCost
+  ), 0)
+  : sharedCost;
+
+export const calculateIntelliSokoItemCostPerUnit = (input: {
+  quantityAcquired: number;
+  unitCost: number;
+  transportCost: number;
+  marketFees: number;
+}) => {
+  if (!Number.isFinite(input.quantityAcquired) || input.quantityAcquired <= 0) return null;
+  return input.unitCost + (input.transportCost + input.marketFees) / input.quantityAcquired;
+};
+
 export const allocateIntelliSokoSharedCost = (
   batches: IntelliSokoCostAllocationBatch[],
   batchId: string,
@@ -41,9 +70,7 @@ export const calculateIntelliSokoBatchProfit = (input: {
   const directCostPerUnit = input.quantityAcquired > 0
     ? (input.transportCost + input.marketFees) / input.quantityAcquired
     : 0;
-  const itemCostPerUnit = input.quantityAcquired > 0
-    ? input.unitCost + directCostPerUnit
-    : null;
+  const itemCostPerUnit = calculateIntelliSokoItemCostPerUnit(input);
   const itemCost = input.quantityAcquired * input.unitCost
     + input.transportCost
     + input.marketFees;

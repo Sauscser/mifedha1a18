@@ -2691,6 +2691,7 @@ export const getCompany = /* GraphQL */ `
       performanceReadFee
       performanceDownloadFee
       intelliSokoFee
+      intelliSokoTrialFee
       agentCom
       sagentCom
       companyCom
@@ -2875,6 +2876,7 @@ export const listCompanies = /* GraphQL */ `
         performanceReadFee
         performanceDownloadFee
         intelliSokoFee
+        intelliSokoTrialFee
         agentCom
         sagentCom
         companyCom
@@ -5074,6 +5076,7 @@ export const getIntelliSokoSession = /* GraphQL */ `
       name
       periodStart
       periodEnd
+      closedAt
       goal
       status
       hiddenFromHistory
@@ -5108,6 +5111,7 @@ export const listIntelliSokoSessions = /* GraphQL */ `
         name
         periodStart
         periodEnd
+        closedAt
         goal
         status
         hiddenFromHistory
@@ -10336,6 +10340,7 @@ export const intelliSokoSessionsByOwner = /* GraphQL */ `
         name
         periodStart
         periodEnd
+        closedAt
         goal
         status
         hiddenFromHistory
@@ -10379,6 +10384,7 @@ export const intelliSokoSessionsByBusiness = /* GraphQL */ `
         name
         periodStart
         periodEnd
+        closedAt
         goal
         status
         hiddenFromHistory

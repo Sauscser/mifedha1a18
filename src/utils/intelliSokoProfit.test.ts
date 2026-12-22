@@ -1,6 +1,8 @@
 import {
   allocateIntelliSokoSharedCost,
+  calculateIntelliSokoItemCostPerUnit,
   calculateIntelliSokoBatchProfit,
+  calculateIntelliSokoSessionClosingCost,
   calculateIntelliSokoScenarioBreakEvenPrice,
   calculateIntelliSokoScenarioProfit,
 } from './intelliSokoProfit';
@@ -48,7 +50,40 @@ describe('allocateIntelliSokoSharedCost', () => {
   });
 });
 
+describe('calculateIntelliSokoSessionClosingCost', () => {
+  it('records all acquired item costs, shared costs, and unsold stock write-offs', () => {
+    expect(calculateIntelliSokoSessionClosingCost([
+      {
+        quantityAcquired: 10,
+        unitCost: 100,
+        transportCost: 200,
+        marketFees: 100,
+        allocatedSharedCost: 50,
+      },
+    ], 50)).toBe(1350);
+  });
+
+  it('records session shared costs when a session has no batches', () => {
+    expect(calculateIntelliSokoSessionClosingCost([], 75)).toBe(75);
+  });
+});
+
 describe('calculateIntelliSokoBatchProfit', () => {
+  it('combines legacy batch-level direct costs into an all-in item cost per unit', () => {
+    expect(calculateIntelliSokoItemCostPerUnit({
+      quantityAcquired: 10,
+      unitCost: 100,
+      transportCost: 200,
+      marketFees: 100,
+    })).toBe(130);
+    expect(calculateIntelliSokoItemCostPerUnit({
+      quantityAcquired: 0,
+      unitCost: 100,
+      transportCost: 200,
+      marketFees: 100,
+    })).toBeNull();
+  });
+
   it('subtracts unit purchase, direct and allocated shared costs', () => {
     const metrics = calculateIntelliSokoBatchProfit({
       revenue: 900,
@@ -133,6 +168,23 @@ describe('calculateIntelliSokoBatchProfit', () => {
 });
 
 describe('calculateIntelliSokoScenarioProfit', () => {
+  it('projects using the all-in per-item cost, including legacy batch costs', () => {
+    const itemCostPerUnit = calculateIntelliSokoItemCostPerUnit({
+      quantityAcquired: 10,
+      unitCost: 100,
+      transportCost: 200,
+      marketFees: 100,
+    });
+
+    expect(calculateIntelliSokoScenarioProfit({
+      realizedProfit: 0,
+      unitsSold: 5,
+      pricePerUnit: 200,
+      unitCost: itemCostPerUnit ?? 0,
+      directCostPerUnit: 0,
+    })).toBe(350);
+  });
+
   it('adds forecast contribution to realized profit without charging shared costs twice', () => {
     expect(calculateIntelliSokoScenarioProfit({
       realizedProfit: 75,

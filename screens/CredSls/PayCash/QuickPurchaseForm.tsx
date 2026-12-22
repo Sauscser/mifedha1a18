@@ -399,20 +399,13 @@ const QuickPurchaseForm = () => {
     purchaseItems: SokoItem[],
     purchaseQuantities: Record<string, number>,
     seller: AccountRecord,
-    buyer: AccountRecord,
-    buyerType: BuyerMode,
-    feeRate: number,
   ) => {
     if (!seller.owner) throw new Error('Seller analytics owner is unavailable.');
-    if (buyerType === 'B2B' && !buyer.owner) {
-      throw new Error('Business buyer analytics owner is unavailable.');
-    }
 
     const occurredAt = new Date().toISOString();
     for (const item of purchaseItems) {
       const quantity = purchaseQuantities[item.id] || 1;
       const amount = Number(item.sokoprice) * quantity;
-      const fee = amount * feeRate;
       const commonRecord = {
         amountKes: amount,
         occurredAt,
@@ -435,22 +428,6 @@ const QuickPurchaseForm = () => {
           recordId: sellerRecord.id,
           sourceReference: commonRecord.sourceReference,
         });
-      }
-
-      if (buyerType === 'B2B') {
-        const buyerRecord = await saveBusinessPerformanceEntry({
-          ...commonRecord,
-          ownerSub: String(buyer.owner),
-          businessAccount: String(buyer.BusKntct),
-          recordType: 'EXPENSE',
-          feesKes: fee,
-        });
-        if (__DEV__) {
-          console.info('[PayCash] IntelliSoko business buyer expense recorded', {
-            recordId: buyerRecord.id,
-            sourceReference: commonRecord.sourceReference,
-          });
-        }
       }
     }
   };
@@ -757,9 +734,6 @@ const QuickPurchaseForm = () => {
           items,
           quantities,
           seller,
-          buyer,
-          buyerMode,
-          Number(currentCompany.biznaCashSaleFee),
         );
       } catch (analyticsError) {
         analyticsRecorded = false;

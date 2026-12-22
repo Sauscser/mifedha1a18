@@ -1,6 +1,6 @@
-export const calculateIntelliSokoScenarioFee = (sessionFee: number) => {
-  if (!Number.isFinite(sessionFee) || sessionFee < 0) {
-    throw new Error('IntelliSoko session fee must be a non-negative number.');
+export const calculateIntelliSokoScenarioFee = (trialFee: number) => {
+  if (!Number.isFinite(trialFee) || trialFee < 0) {
+    throw new Error('IntelliSoko trial fee must be a non-negative number.');
   }
-  return sessionFee / 4;
+  return trialFee;
 };

@@ -25,8 +25,6 @@ import { nationalityToCode } from '../../../../src/utils/nationalityToCode';
 import { buildOsrmRouteUrl } from '../../../../src/config/osrm';
 import { FontAwesome } from '@expo/vector-icons';
 import { Image } from 'react-native';
-import { safeNavigateFrom } from '../../../../src/utils/navigationHelper';
-
 const client = generateClient();
 const SCREEN_WIDTH = Dimensions.get('window').width;
 const SCREEN_HEIGHT = Dimensions.get('window').height;
@@ -171,7 +169,7 @@ function SalesItemMapScreenInner({ navigation }: { navigation: any }) {
 
   const handleCascadePaymentsReturn = useCallback((returnData?: { businessCheckoutPayload?: any }) => {
     if (fromCascadePayments) {
-      safeNavigateFrom(navigation, 'CascadePaymentsScreen', {
+      navigation.navigate('CascadePaymentsScreen', {
         fromCascadePaymentsReturn: true,
         businessCheckoutPayload: returnData?.businessCheckoutPayload,
         senderAccountRef: route.params?.senderAccountRef || cascadeSenderRef,
@@ -437,7 +435,7 @@ function SalesItemMapScreenInner({ navigation }: { navigation: any }) {
         const result: any = await client.graphql({
           query: getCompany,
           variables: {
-            AdminId: ""
+            AdminId: "BaruchHabaB'ShemAdonai2"
           }
         });
         setCompany(result.data.getCompany);
@@ -506,13 +504,7 @@ function SalesItemMapScreenInner({ navigation }: { navigation: any }) {
       const sellerBreakdown: Array<any> = [];
       let totalCost = 0;
       let totalFees = 0;
-      const sellersMap = new Map<string, {
-        totalCost: number;
-        totalFees: number;
-        description: string[];
-        itemCount: number;
-        items: Array<{ id: string; itemName: string; category: string; quantity: number; amount: number; fee: number }>;
-      }>();
+      const sellersMap = new Map<string, { totalCost: number; totalFees: number; description: string[]; itemCount: number }>();
 
       for (const item of cart) {
         const qty = quantities[item.id] || 1;
@@ -523,20 +515,12 @@ function SalesItemMapScreenInner({ navigation }: { navigation: any }) {
           continue;
         }
         if (!sellersMap.has(sellerKey)) {
-          sellersMap.set(sellerKey, { totalCost: 0, totalFees: 0, description: [], itemCount: 0, items: [] });
+          sellersMap.set(sellerKey, { totalCost: 0, totalFees: 0, description: [], itemCount: 0 });
         }
         const bucket = sellersMap.get(sellerKey)!;
         bucket.totalCost += itemCost;
         bucket.totalFees += fee;
         bucket.itemCount += 1;
-        bucket.items.push({
-          id: item.id,
-          itemName: item.sokoname || '',
-          category: item.businessType || '',
-          quantity: qty,
-          amount: itemCost,
-          fee,
-        });
         bucket.description.push(`${qty} ${item.itemUnit || ''} of ${item.sokoname || ''} @ ${item.sokoprice || 0} from ${item.bizName || ''}`.trim());
         totalCost += itemCost;
         totalFees += fee;
@@ -549,7 +533,6 @@ function SalesItemMapScreenInner({ navigation }: { navigation: any }) {
           totalFees: Number(bucket.totalFees || 0),
           description: bucket.description.join('; '),
           itemCount: bucket.itemCount,
-          items: bucket.items,
         });
       }
 
@@ -788,7 +771,7 @@ function SalesItemMapScreenInner({ navigation }: { navigation: any }) {
                       <Text>−</Text>
                     </TouchableOpacity>
 
-                    <TouchableOpacity onPress={() => safeNavigateFrom(navigation, 'DtldSalesInfo', {
+                    <TouchableOpacity onPress={() => navigation.navigate("DtldSalesInfo", {
                 item: item.id
               })} style={[styles.btn, {
                 backgroundColor: '#e58d29'
@@ -845,7 +828,7 @@ function SalesItemMapScreenInner({ navigation }: { navigation: any }) {
                     </View>
                   ))}
                   <View style={styles.cartFooter}>
-                    <Text style={styles.cartTotal}>{t.total}: {formatAmountSync(Number(OverallTotalDebit), natCode, ratesMap)}</Text>
+                    <Text style={styles.cartTotal}>Total: {formatAmountSync(Number(OverallTotalDebit), natCode, ratesMap)}</Text>
                     <View style={styles.passwordRow}>
                       <TextInput
                         placeholder={t.enterPassword}
@@ -1210,3 +1193,4 @@ const styles = StyleSheet.create({
     alignItems: 'center'
   }
 });
+

@@ -631,24 +631,6 @@ const TransportOrdersScreen = () => {
           businessAccount: orderDtlz.sellerContact,
           recordType: "REVENUE",
         });
-
-        if (orderDtlz.purchaseType === "B2B" && orderDtlz.customerEmail) {
-          const buyerBizResult: any = await client.graphql({
-            query: getBizna,
-            variables: { BusKntct: orderDtlz.customerEmail },
-          });
-          const buyerBiz = buyerBizResult?.data?.getBizna;
-          if (!buyerBiz?.owner) {
-            throw new Error("Business buyer analytics ownership is missing.");
-          }
-          await saveBusinessPerformanceEntry({
-            ...commonRecord,
-            ownerSub: buyerBiz.owner,
-            businessAccount: orderDtlz.customerEmail,
-            recordType: "EXPENSE",
-            feesKes: Number(nonLoanDtlz.fees || 0),
-          });
-        }
       } catch (analyticsError) {
         businessAnalyticsFailed = true;
         console.error("Delivery received, but business analytics capture failed:", analyticsError);

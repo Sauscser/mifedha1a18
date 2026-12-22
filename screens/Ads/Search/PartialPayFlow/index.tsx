@@ -12,19 +12,15 @@ import { generateClient } from 'aws-amplify/api';
 import { getCurrentUser, fetchUserAttributes } from 'aws-amplify/auth';
 import { getUrl } from 'aws-amplify/storage';
 import { listPartialPays, listSokoAds, getSMAccount, getBizna, getCompany, listBiznas, listPartialPayContributions } from '../../../../src/graphql/queries';
-import { createPartialPay, updatePartialPay, createPartialPayContributions, updateSMAccount, updateBizna, createBenefitContributions2, createNonLoans, createBizSls, updateCompany, createMarketConsumption } from '../../../../src/graphql/mutations';
+import { createPartialPay, updatePartialPay, createPartialPayContributions, updateSMAccount, updateBizna, createBenefitContributions2, createNonLoans, updateCompany, createMarketConsumption } from '../../../../src/graphql/mutations';
 import { useTranslation } from 'react-i18next';
 import { translations } from './translation';
 import { ShoppingModeProvider, useShoppingMode } from '../ShoppingModeContext';
 import { useExchange } from '../../../../src/contexts/ExchangeContext';
-import { countryToCurrency, formatAmountSync, convertForeignToKsh, getExRatesForNationality, BASE_EXCHANGE_SYMBOL } from '../../../../src/utils/exchange';
+import { formatAmountSync, convertForeignToKsh } from '../../../../src/utils/exchange';
 import { nationalityToCode } from '../../../../src/utils/nationalityToCode';
 import { buildOsrmRouteUrl } from '../../../../src/config/osrm';
 import { FontAwesome } from '@expo/vector-icons';
-import { safeNavigateFrom } from '../../../../src/utils/navigationHelper';
-import { saveBusinessPerformanceEntry } from '../../../../src/utils/businessPerformance';
-import { useBusinessPerformanceTranslation } from '../../../CredSls/BusinessPerformance/translation';
-
 
 const client = generateClient();
 const SCREEN_WIDTH = Dimensions.get('window').width;
@@ -34,35 +30,9 @@ const GAP = 4;
 const SIDE_PADDING = 8;
 const INPUT_WIDTH = (SCREEN_WIDTH - SIDE_PADDING * 2 - GAP * (INPUT_KEYS.length - 1)) / INPUT_KEYS.length;
 const CAROUSEL_CONTENT_PADDING = 8;
-const normalizeRateKey = (value: string) => value.trim().toUpperCase();
-const resolveRateKey = (value: string | null | undefined, ratesMap?: Record<string, any> | null): string | undefined => {
-  if (!value || !ratesMap) return undefined;
-
-  const trimmed = value.trim();
-  const countryCode = nationalityToCode(trimmed) || (trimmed.length === 2 ? trimmed.toUpperCase() : undefined);
-  const currencyIso = countryCode ? countryToCurrency[countryCode] : undefined;
-  const candidates = [trimmed, trimmed.toUpperCase(), countryCode, currencyIso].filter(Boolean) as string[];
-
-  for (const candidate of candidates) {
-    if (ratesMap[candidate]) return candidate;
-  }
-
-  const normalizedRates = Object.keys(ratesMap).reduce<Record<string, string>>((acc, key) => {
-    acc[normalizeRateKey(key)] = key;
-    return acc;
-  }, {});
-
-  for (const candidate of candidates) {
-    const resolved = normalizedRates[normalizeRateKey(candidate)];
-    if (resolved) return resolved;
-  }
-
-  return undefined;
-};
 
 function PartialPayFlowInner({ navigation, route }: { navigation: any; route: any }) {
   const { i18n } = useTranslation();
-  const tPerformance = useBusinessPerformanceTranslation();
   const lang = i18n.language ? i18n.language.split('-')[0] : 'en';
   const t = { ...translations.en, ...(translations[lang] || {}) };
   const { nationality, ratesMap } = useExchange();
@@ -71,47 +41,6 @@ function PartialPayFlowInner({ navigation, route }: { navigation: any; route: an
 
   // Share the selected shopping mode and business through the navigation chain.
   const { mode, setMode, selectedBizna, setSelectedBizna } = useShoppingMode();
-  const displayNationality = selectedBizna?.Nationality || safeNationality;
-  const displayRateKey = resolveRateKey(displayNationality, ratesMap);
-  const [fallbackDisplayRate, setFallbackDisplayRate] = useState<{ nationality: string; buyingPrice: number; symbol?: string } | null>(null);
-
-  useEffect(() => {
-    let mounted = true;
-
-    const fetchFallbackRate = async () => {
-      if (!displayNationality || displayRateKey) {
-        if (mounted) setFallbackDisplayRate(null);
-        return;
-      }
-
-      setFallbackDisplayRate(null);
-      const rate = await getExRatesForNationality(displayNationality);
-      if (mounted && rate) {
-        setFallbackDisplayRate({
-          nationality: displayNationality,
-          buyingPrice: Number(rate.buyingPrice) || 1,
-          symbol: rate.symbol
-        });
-      }
-    };
-
-    fetchFallbackRate();
-    return () => {
-      mounted = false;
-    };
-  }, [displayNationality, displayRateKey]);
-
-  const formatDisplayAmount = (amount: number) => {
-    if (displayRateKey && ratesMap) {
-      return formatAmountSync(amount, displayRateKey, ratesMap);
-    }
-
-    if (fallbackDisplayRate?.nationality === displayNationality) {
-      return `${fallbackDisplayRate.symbol || BASE_EXCHANGE_SYMBOL} ${(amount * fallbackDisplayRate.buyingPrice).toFixed(2)}`;
-    }
-
-    return `${BASE_EXCHANGE_SYMBOL} ${amount.toFixed(2)}`;
-  };
   const [biznas, setBiznas] = useState<any[]>([]);
   const [loadingBiznas, setLoadingBiznas] = useState(false);
   const [showBuyerModeModal, setShowBuyerModeModal] = useState(false);
@@ -219,7 +148,7 @@ function PartialPayFlowInner({ navigation, route }: { navigation: any; route: an
       try {
         const res: any = await client.graphql({
           query: getCompany,
-          variables: { AdminId: "" }
+          variables: { AdminId: "BaruchHabaB'ShemAdonai2" }
         });
         setCompany(res?.data?.getCompany || null);
       } catch (err) {
@@ -713,7 +642,7 @@ function PartialPayFlowInner({ navigation, route }: { navigation: any; route: an
         buyerType: 'Biz',
         buyerEmail: selectedBizna.BusKntct,
         buyerAccount: selectedBizna.BusKntct,
-        buyerName: buyerBiz.busName?.trim() || selectedBizna.busName?.trim() || attrs.email,
+        buyerName: buyerBiz.busName,
         currentBalance: Number(buyerBiz.earningsBal || 0),
         account: buyerBiz
       };
@@ -726,7 +655,7 @@ function PartialPayFlowInner({ navigation, route }: { navigation: any; route: an
       buyerType: 'Pal',
       buyerEmail: attrs.email,
       buyerAccount: attrs.email,
-      buyerName: buyerSm.name?.trim() || attrs.email,
+      buyerName: buyerSm.name,
       currentBalance: Number(buyerSm.balance || 0),
       account: buyerSm
     };
@@ -815,7 +744,7 @@ function PartialPayFlowInner({ navigation, route }: { navigation: any; route: an
 
     const companyRecord = company || (await client.graphql({
       query: getCompany,
-      variables: { AdminId: "" }
+      variables: { AdminId: "BaruchHabaB'ShemAdonai2" }
     })).data.getCompany;
     if (!companyRecord) {
       throw new Error('Company record not found');
@@ -850,7 +779,7 @@ function PartialPayFlowInner({ navigation, route }: { navigation: any; route: an
       query: updateCompany,
       variables: {
         input: {
-          AdminId: "",
+          AdminId: "BaruchHabaB'ShemAdonai2",
           companyEarningBal: companyEarnings + parseFloat(companyRecord.companyEarningBal || '0'),
           companyEarning: companyEarnings + parseFloat(companyRecord.companyEarning || '0'),
           ttlNonLonssRecSM: amountPaid + parseFloat(companyRecord.ttlNonLonssRecSM || '0'),
@@ -908,7 +837,7 @@ function PartialPayFlowInner({ navigation, route }: { navigation: any; route: an
   };
 
   const VwSalesDtls4Transport = () => {
-    safeNavigateFrom(navigation, 'VwSalesDtls4Transport', { mode, selectedBizna });
+    navigation.navigate('VwSalesDtls4Transport', { mode, selectedBizna });
   };
 
   const createMarketConsumptionForPartialPayEntry = async (entry: any) => {
@@ -948,13 +877,6 @@ function PartialPayFlowInner({ navigation, route }: { navigation: any; route: an
       if (!sellerAccount) {
         throw new Error('Seller account missing');
       }
-      const buyerAccount = selectedEntry.buyerAccount || selectedEntry.buyerEmail || attrs.email || user.username;
-      const buyerName = selectedEntry.buyerName?.trim() || selectedEntry.buyerEmail || attrs.email || user.username;
-      const sellerName = selectedEntry.sellerName?.trim() || sellerAccount;
-      const attendingAdmin = attrs.email || user.username || buyerAccount;
-      if (!buyerAccount || !buyerName || !attendingAdmin || !selectedEntry.id) {
-        throw new Error('Required buyer or transaction details are missing');
-      }
 
       const sellerResult: any = await client.graphql({
         query: getBizna,
@@ -967,7 +889,7 @@ function PartialPayFlowInner({ navigation, route }: { navigation: any; route: an
 
       const companyRecord = company || (await client.graphql({
         query: getCompany,
-        variables: { AdminId: "" }
+        variables: { AdminId: "BaruchHabaB'ShemAdonai2" }
       })).data.getCompany;
       const feeRate = parseFloat(companyRecord?.biznaCashSaleFee || '0') || 0;
       const accumulatedFees = Number(selectedEntry.partialfees || 0);
@@ -984,7 +906,7 @@ function PartialPayFlowInner({ navigation, route }: { navigation: any; route: an
       });
 
       const nonLoanStatus = modeParam === 'quick'
-        ? 'cashSales'
+        ? 'DeliveryPayment'
         : (selectedEntry.buyerType === 'Biz' ? 'Biz2Biz' : 'Biz2Pal');
 
       await client.graphql({
@@ -992,14 +914,14 @@ function PartialPayFlowInner({ navigation, route }: { navigation: any; route: an
         variables: {
           input: {
             recPhn: sellerAccount,
-            senderPhn: buyerAccount,
-            amount: Number(itemCost.toFixed(0)),
+            senderPhn: selectedEntry.buyerAccount || attrs.email,
+            amount: itemCost.toFixed(0),
             description: selectedEntry.itemDesc || selectedEntry.itemName || '',
-            RecName: seller.busName?.trim() || sellerName,
-            SenderName: buyerName,
+            RecName: selectedEntry.sellerName || '',
+            SenderName: selectedEntry.buyerName || attrs.email,
             status: nonLoanStatus,
             owner: selectedEntry.itemUrl || selectedEntry.id,
-            fees: Number(accumulatedFees.toFixed(0))
+            fees: accumulatedFees.toFixed(0)
           }
         }
       });
@@ -1010,46 +932,43 @@ function PartialPayFlowInner({ navigation, route }: { navigation: any; route: an
                                 input: {
                                   saleId: selectedEntry.id,
                                   recPhn: sellerAccount,
-                                  senderPhn: buyerAccount,
-                                  amount: Number(itemCost.toFixed(0)),
+                                  senderPhn: selectedEntry.buyerAccount || attrs.email,
+                                  amount: itemCost.toFixed(0),
                                   description: selectedEntry.itemDesc || selectedEntry.itemName || 'Cascade payment checkout',
-                                  RecName: seller.busName?.trim() || sellerName,
-                                  SenderName: buyerName,
+                                  RecName: seller.busName || selectedEntry.sellerName ,
+                                  SenderName: selectedEntry.buyerName || attrs.email,
                                   status: "cashSales",
-                                  owner: attendingAdmin,
-                                  attendingAdmin,
+                                  owner: attrs.email,
+                                  attendingAdmin: attrs.email,
                                 }
                               }
                             });
 
-      let buyerAccountDetails: any = null;
-      if (modeParam === 'quick' && selectedEntry.buyerType === 'Biz') {
-        const buyerRes: any = await client.graphql({
-          query: getBizna,
-          variables: { BusKntct: buyerAccount }
-        });
-        buyerAccountDetails = buyerRes?.data?.getBizna;
-        if (!buyerAccountDetails) {
-          throw new Error('Business buyer record not found for completed partial payment.');
-        }
-      } else if (modeParam === 'quick') {
-        const buyerRes: any = await client.graphql({
-          query: getSMAccount,
-          variables: { awsemail: selectedEntry.buyerEmail }
-        });
-        buyerAccountDetails = buyerRes?.data?.getSMAccount;
-      }
-
       if (modeParam === 'quick') {
+        let buyerAccountDetails: any = null;
+        if (selectedEntry.buyerType === 'Biz') {
+          const buyerRes: any = await client.graphql({
+            query: getBizna,
+            variables: { BusKntct: selectedEntry.buyerAccount || selectedEntry.buyerEmail }
+          });
+          buyerAccountDetails = buyerRes?.data?.getBizna;
+        } else {
+          const buyerRes: any = await client.graphql({
+            query: getSMAccount,
+            variables: { awsemail: selectedEntry.buyerEmail }
+          });
+          buyerAccountDetails = buyerRes?.data?.getSMAccount;
+        }
+
         await transferPartialPayCompanyFee({
           amountPaid: itemCost,
           sellerAccount,
           sellerName: selectedEntry.sellerName || selectedEntry.sellerEmail || '',
           buyer: {
             buyerType: selectedEntry.buyerType,
-            buyerAccount,
+            buyerAccount: selectedEntry.buyerAccount || selectedEntry.buyerEmail,
             buyerEmail: selectedEntry.buyerEmail,
-            buyerName,
+            buyerName: selectedEntry.buyerName || attrs.email,
             account: buyerAccountDetails
           },
           creatorEmail: attrs.email,
@@ -1058,71 +977,6 @@ function PartialPayFlowInner({ navigation, route }: { navigation: any; route: an
           itemDesc: selectedEntry.itemDesc || '',
           itemUrl: selectedEntry.itemUrl || ''
         });
-
-        await createMarketConsumptionForPartialPayEntry({
-          id: selectedEntry.id,
-          itemCost,
-          sellerAccount,
-          buyerAccount: selectedEntry.buyerAccount,
-          itemName: selectedEntry.itemName || '',
-          itemBrand: selectedEntry.itemName || '',
-          itemDesc: selectedEntry.itemDesc || '',
-          itemPhoto: selectedEntry.itemPhoto || '',
-          itemUrl: selectedEntry.itemUrl || '',
-          sellerNationality: seller.Nationality || ''
-        });
-      }
-
-      let analyticsRecorded = true;
-      if (modeParam === 'quick') {
-        try {
-          const occurredAt = new Date().toISOString();
-          const location = userLocation
-            && Number.isFinite(Number(userLocation.latitude))
-            && Number.isFinite(Number(userLocation.longitude))
-            ? {
-                latitude: Number(userLocation.latitude),
-                longitude: Number(userLocation.longitude)
-              }
-            : null;
-          await saveBusinessPerformanceEntry({
-            ownerSub: seller.owner,
-            businessAccount: sellerAccount,
-            recordType: 'REVENUE',
-            amountKes: itemCost,
-            occurredAt,
-            source: 'NISENTI_PARTIAL_PAY',
-            sourceReference: selectedEntry.id,
-            itemName: selectedEntry.itemName || '',
-            quantity: 1,
-            fulfillmentType: 'PICKUP',
-            ...(location || {}),
-            description: selectedEntry.itemDesc || selectedEntry.itemName || ''
-          });
-          if (selectedEntry.buyerType === 'Biz') {
-            if (!buyerAccountDetails?.owner) {
-              throw new Error('Business buyer owner is missing for partial-payment analytics.');
-            }
-            await saveBusinessPerformanceEntry({
-              ownerSub: buyerAccountDetails.owner,
-              businessAccount: buyerAccount,
-              recordType: 'EXPENSE',
-              amountKes: itemCost,
-              feesKes: accumulatedFees,
-              occurredAt,
-              source: 'NISENTI_PARTIAL_PAY',
-              sourceReference: selectedEntry.id,
-              itemName: selectedEntry.itemName || '',
-              quantity: 1,
-              fulfillmentType: 'PICKUP',
-              ...(location || {}),
-              description: selectedEntry.itemDesc || selectedEntry.itemName || ''
-            });
-          }
-        } catch (analyticsError) {
-          analyticsRecorded = false;
-          console.error('Partial-pay purchase completed, but business analytics capture failed:', analyticsError);
-        }
       }
 
       await loadExistingPartialPays();
@@ -1132,12 +986,7 @@ function PartialPayFlowInner({ navigation, route }: { navigation: any; route: an
       if (modeParam === 'transport') {
         VwSalesDtls4Transport();
       } else {
-        Alert.alert(
-          t.success,
-          analyticsRecorded
-            ? (t.transactionCompleted || 'Transaction completed successfully.')
-            : tPerformance('analyticsCaptureFailed')
-        );
+        Alert.alert(t.success, t.transactionCompleted || 'Transaction completed successfully.');
       }
     } catch (err) {
       console.error('Failed to complete full payment records:', err);
@@ -1186,7 +1035,7 @@ function PartialPayFlowInner({ navigation, route }: { navigation: any; route: an
           t.error,
           t.useFullPaymentOption || 'You entered an amount that covers the full item cost. Please use the full payment option in SrchItemAd.'
         );
-        safeNavigateFrom(navigation, 'SrchItemAds');
+        navigation.navigate('SrchItemAds');
         setLoading(false);
         return;
       }
@@ -1275,6 +1124,19 @@ function PartialPayFlowInner({ navigation, route }: { navigation: any; route: an
         itemName,
         itemDesc,
         itemUrl
+      });
+
+      await createMarketConsumptionForPartialPayEntry({
+        id: createdPartialPay.id || itemUrl,
+        itemCost: totalCost,
+        sellerAccount: sellerContact,
+        buyerAccount: buyer.buyerAccount,
+        itemName,
+        itemBrand: cart[0]?.itemBrand || cart[0]?.sokoname || cart[0]?.bizName || '',
+        itemDesc,
+        itemPhoto,
+        itemUrl,
+        sellerNationality: cart[0]?.Nationality || cart[0]?.sellerNationality || ''
       });
 
       Alert.alert(t.successPartialPayment, t.partialPaymentRecorded);
@@ -1732,7 +1594,7 @@ function PartialPayFlowInner({ navigation, route }: { navigation: any; route: an
                     <Text style={styles.cardTitle}>{item.itemName || 'Item'}</Text>
                     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                       <Text style={{ flex: 1, marginRight: 8 }}>
-                        {t.paidLabel || 'Paid'}: {formatDisplayAmount(Number(item.amountPaid || 0))} / {formatDisplayAmount(Number(item.itemCost || 0))}
+                        {t.paidLabel || 'Paid'}: {formatAmountSync(Number(item.amountPaid || 0), natCode, ratesMap)} / {formatAmountSync(Number(item.itemCost || 0), natCode, ratesMap)}
                       </Text>
                       <TouchableOpacity
                         onPress={() => handleOpenContributionModal(item)}
@@ -1741,10 +1603,10 @@ function PartialPayFlowInner({ navigation, route }: { navigation: any; route: an
                         <FontAwesome name="eye-slash" size={18} color="#e29d58" />
                       </TouchableOpacity>
                     </View>
-                    <Text>{t.remainingLabel || 'Remaining'}: {formatDisplayAmount(remaining)} + {t.feeLabel || 'Fee'}: {formatDisplayAmount(fee)} = {t.grandRemaining || 'Grand Remaining'}: {formatDisplayAmount(remainingWithFees)}</Text>
+                    <Text>{t.remainingLabel || 'Remaining'}: {formatAmountSync(remaining, natCode, ratesMap)} + {t.feeLabel || 'Fee'}: {formatAmountSync(fee, natCode, ratesMap)} = {t.grandRemaining || 'Grand Remaining'}: {formatAmountSync(remainingWithFees, natCode, ratesMap)}</Text>
                     {selectedEntry?.id === item.id && payAmount ? (
                       <Text style={{ marginTop: 6, color: isOverpaying ? '#d32f2f' : '#333' }}>
-                        {t.grandRemaining || 'Grand Remaining'} after payment: {formatDisplayAmount(dynamicRemainingForSelected)}
+                        {t.grandRemaining || 'Grand Remaining'} after payment: {formatAmountSync(dynamicRemainingForSelected, natCode, ratesMap)}
                         {isOverpaying ? `  — ${t.overpaying || 'Overpaying not allowed'}` : ''}
                       </Text>
                     ) : null}
@@ -1796,7 +1658,7 @@ function PartialPayFlowInner({ navigation, route }: { navigation: any; route: an
                     {contributions.map((contribution: any) => (
                       <View key={contribution.id} style={{ marginBottom: 12, padding: 10, backgroundColor: '#f7f7f7', borderRadius: 8 }}>
                         <Text style={{ fontWeight: 'bold', marginBottom: 4 }}>{contribution.itemName || contribution.itemDesc || 'Payment'}</Text>
-                        <Text>{t.amountPaid || 'Amount Paid'}: {formatDisplayAmount(Number(contribution.amountPaid || 0))}</Text>
+                        <Text>{t.amountPaid || 'Amount Paid'}: {formatAmountSync(Number(contribution.amountPaid || 0), natCode, ratesMap)}</Text>
                         <Text>{t.date || 'Date'}: {contribution.createdAt || '-'}</Text>
                         <Text>{t.sellerName || 'Seller'}: {contribution.sellerName || contribution.sellerEmail || '-'}</Text>
                       </View>
@@ -1892,7 +1754,7 @@ function PartialPayFlowInner({ navigation, route }: { navigation: any; route: an
             </Animated.View>
           </TouchableOpacity>
 
-          <TouchableOpacity style={styles.purchaseTypeIcon} onPress={() => safeNavigateFrom(navigation, 'SrchItemAds')}>
+          <TouchableOpacity style={styles.purchaseTypeIcon} onPress={() => navigation.navigate('SrchItemAds')}>
             <FontAwesome name="arrows-h" size={20} color="#333" />
           </TouchableOpacity>
 
@@ -2011,7 +1873,7 @@ function PartialPayFlowInner({ navigation, route }: { navigation: any; route: an
 
                     <View style={{ flex: 1, paddingRight: 10 }}>
                       <Text style={styles.text}>
-                        [{qty}×{item.unitQuantity || 1}] {item.itemUnit || ''} {item.itemBrand || ''} {item.sokoname} @ {formatDisplayAmount(Number(item.sokoprice || 0))} at {item.bizName} ({item.bizType || item.businessType || ''}) = {formatDisplayAmount(Number(total || 0))}
+                        [{qty}×{item.unitQuantity || 1}] {item.itemUnit || ''} {item.itemBrand || ''} {item.sokoname} @ {formatAmountSync(Number(item.sokoprice || 0), natCode, ratesMap)} at {item.bizName} ({item.bizType || item.businessType || ''}) = {formatAmountSync(Number(total || 0), natCode, ratesMap)}
                         {'\n'}{item.bizContact || item.sokokntct} | {t.longPressToAdd}
                       </Text>
 
@@ -2020,7 +1882,7 @@ function PartialPayFlowInner({ navigation, route }: { navigation: any; route: an
                           <Text>−</Text>
                         </TouchableOpacity>
 
-                        <TouchableOpacity onPress={() => safeNavigateFrom(navigation, 'DtldSalesInfo', { item: item.id })} style={[styles.btn, { backgroundColor: '#e58d29' }]}> 
+                        <TouchableOpacity onPress={() => navigation.navigate('DtldSalesInfo', { item: item.id })} style={[styles.btn, { backgroundColor: '#e58d29' }]}> 
                           <Text style={{ color: 'white', fontSize: 12 }}>{t.viewDetails}</Text>
                         </TouchableOpacity>
 
@@ -2066,7 +1928,7 @@ function PartialPayFlowInner({ navigation, route }: { navigation: any; route: an
                     ]}
                   >
                     <Text style={styles.itemText} numberOfLines={1}>
-                      {formatDisplayAmount(Number(activeItem.sokoprice || 0))}
+                      {formatAmountSync(Number(activeItem.sokoprice || 0), natCode, ratesMap)}
                     </Text>
                   </View>
                 </>
@@ -2098,8 +1960,8 @@ function PartialPayFlowInner({ navigation, route }: { navigation: any; route: an
                           <Text style={styles.cartItemTitle}>{item.sokoname}</Text>
                           <Text style={styles.cartItemSubtitle}>
                             {feeRate > 0
-                              ? `${formatDisplayAmount(Number(item.sokoprice || 0) * (quantities[item.id] || 1))} + fee = ${formatDisplayAmount(getCartItemTotalWithFee(item))}`
-                              : `${formatDisplayAmount(Number(item.sokoprice || 0) * (quantities[item.id] || 1))}`}
+                              ? `${formatAmountSync(Number(item.sokoprice || 0) * (quantities[item.id] || 1), natCode, ratesMap)} + fee = ${formatAmountSync(getCartItemTotalWithFee(item), natCode, ratesMap)}`
+                              : `${formatAmountSync(Number(item.sokoprice || 0) * (quantities[item.id] || 1), natCode, ratesMap)}`}
                           </Text>
                         </View>
                         <TouchableOpacity onPress={() => removeFromCart(item.id)}>
@@ -2108,14 +1970,14 @@ function PartialPayFlowInner({ navigation, route }: { navigation: any; route: an
                       </View>
                     ))}
                     <View style={styles.cartFooter}>
-                      <Text style={styles.cartTotal}>Subtotal: {formatDisplayAmount(cartNetTotal)}</Text>
+                      <Text style={styles.cartTotal}>Subtotal: {formatAmountSync(cartNetTotal, natCode, ratesMap)}</Text>
                       {feeRate > 0 ? (
                         <>
-                          <Text style={styles.cartTotal}>Fee: {formatDisplayAmount(cartFeeTotal)}</Text>
-                          <Text style={styles.cartTotal}>Grand Total (with fees): {formatDisplayAmount(cartTotalWithFees)}</Text>
+                          <Text style={styles.cartTotal}>Fee: {formatAmountSync(cartFeeTotal, natCode, ratesMap)}</Text>
+                          <Text style={styles.cartTotal}>Grand Total (with fees): {formatAmountSync(cartTotalWithFees, natCode, ratesMap)}</Text>
                         </>
                       ) : (
-                        <Text style={styles.cartTotal}>Total: {formatDisplayAmount(cartTotalWithFees)}</Text>
+                        <Text style={styles.cartTotal}>Total: {formatAmountSync(cartTotalWithFees, natCode, ratesMap)}</Text>
                       )}
                       <TextInput
                         style={styles.partialAmountInput}
