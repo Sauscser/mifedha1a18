@@ -2996,15 +2996,6 @@ const BusinessPerformanceScreen = () => {
         </>
       )}
 
-      {selectedBusiness && !selectedOrganization && <View style={{ marginTop: 18 }}>
-        <TouchableOpacity
-          onPress={() => openManualEntry('EXPENSE')}
-          style={{ padding: 13, borderRadius: 9, backgroundColor: '#c46919', alignItems: 'center' }}
-        >
-          <Text style={{ color: '#fff', fontWeight: '800' }}>{t('addOutsideExpense')}</Text>
-        </TouchableOpacity>
-      </View>}
-
       <Modal
         visible={Boolean(performanceDetails)}
         transparent
