@@ -26,7 +26,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import { uploadData } from '@aws-amplify/storage';
 import { PhoneNumberUtil } from 'google-libphonenumber';
 import countries from '../../../src/data/countries.json';
-import Pdf from 'react-native-pdf';
+import Pdf from '../../../components/PdfViewer';
 import * as Linking from 'expo-linking';
 import * as FileSystem from 'expo-file-system';
 

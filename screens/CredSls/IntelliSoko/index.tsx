@@ -101,6 +101,25 @@ import {
 } from '../../../src/graphql/mutations';
 
 const client = generateClient();
+const INTELLISOKO_SESSION_REQUEST_TIMEOUT_MS = 30_000;
+const withIntelliSokoSessionRequestTimeout = <T,>(request: Promise<T>): Promise<T> => new Promise((resolve, reject) => {
+  const timeout = setTimeout(() => {
+    const error = new Error('SESSION_REQUEST_TIMEOUT');
+    reject(error);
+    client.cancel(request, error.message);
+  }, INTELLISOKO_SESSION_REQUEST_TIMEOUT_MS);
+
+  request.then(
+    result => {
+      clearTimeout(timeout);
+      resolve(result);
+    },
+    error => {
+      clearTimeout(timeout);
+      reject(error);
+    },
+  );
+});
 const INTELLISOKO_FEE_COMPANY_QUERY = /* GraphQL */ `
   query IntelliSokoFeeCompany($AdminId: String!) {
     getCompany(AdminId: $AdminId) {
@@ -828,6 +847,13 @@ export default function IntelliSokoScreen() {
       template,
     );
   };
+  const showUserAlert = (title: string, message: string) => {
+    if (Platform.OS === 'web') {
+      window.alert(`${title}\n\n${message}`);
+      return;
+    }
+    Alert.alert(title, message);
+  };
   const [nationality, setNationality] = useState<string | null>(null);
   const [ratesMap, setRatesMap] = useState<Record<string, any> | null>(null);
   const [loading, setLoading] = useState(true);
@@ -929,6 +955,73 @@ export default function IntelliSokoScreen() {
       hour: '2-digit',
     });
   };
+  const renderPeriodField = (
+    endpoint: 'start' | 'end',
+    field: 'date' | 'time',
+    value: string,
+    disabled = false,
+  ) => {
+    const target = `${endpoint}${field === 'date' ? 'Date' : 'Time'}` as PeriodPickerTarget;
+    const date = formatPeriodDate(value, endpoint);
+    const time = formatPeriodTime(value, endpoint);
+    const label = field === 'date'
+      ? tr(endpoint === 'start' ? 'chooseStartDate' : 'chooseEndDate', { date })
+      : `${tr(endpoint === 'start' ? 'startTime' : 'endTime')}: ${time}`;
+
+    if (Platform.OS === 'web') {
+      return React.createElement('input', {
+        type: field,
+        value: field === 'date' ? value.slice(0, 10) : value.slice(11, 16),
+        'aria-label': label,
+        disabled,
+        onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
+          const selectedValue = event.currentTarget.value;
+          if (!selectedValue) return;
+          const [currentDate, currentTime] = value.split('T');
+          const updatedValue = field === 'date'
+            ? `${selectedValue}T${currentTime}`
+            : `${currentDate}T${selectedValue}`;
+          const formattedValue = formatPeriodInput(parsePeriodInput(updatedValue, endpoint));
+          if (endpoint === 'start') setPeriodStart(formattedValue);
+          else setPeriodEnd(formattedValue);
+        },
+        style: {
+          flexGrow: field === 'date' ? 1 : 0,
+          width: field === 'date' ? undefined : 140,
+          minHeight: 42,
+          boxSizing: 'border-box',
+          borderWidth: 1,
+          borderStyle: 'solid',
+          borderColor: '#b8c7d1',
+          borderRadius: 7,
+          padding: '8px 10px',
+          color: '#222',
+          fontWeight: 700,
+          backgroundColor: '#fff',
+        },
+      });
+    }
+
+    return (
+      <TouchableOpacity
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        accessibilityHint={tr('guideDateHint')}
+        disabled={disabled}
+        onPress={() => setDatePickerTarget(target)}
+        style={[styles.input, field === 'date' ? { flexGrow: 1, justifyContent: 'center' } : { justifyContent: 'center' }]}
+      >
+        {field === 'date'
+          ? <Text style={{ color: '#222', fontWeight: '700' }}>{date}</Text>
+          : (
+            <>
+              <Text style={styles.note}>{tr(endpoint === 'start' ? 'startTime' : 'endTime')}</Text>
+              <Text style={{ color: '#222', fontWeight: '700' }}>{time}</Text>
+            </>
+          )}
+      </TouchableOpacity>
+    );
+  };
   const handlePeriodPickerChange = (event: DateTimePickerEvent, selectedDate?: Date) => {
     if (datePickerTarget && selectedDate) {
       const endpoint = datePickerTarget.startsWith('start') ? 'start' : 'end';
@@ -949,7 +1042,7 @@ export default function IntelliSokoScreen() {
     }
   };
   const renderPeriodPicker = () => {
-    if (!datePickerTarget) return null;
+    if (Platform.OS === 'web' || !datePickerTarget) return null;
     const endpoint = datePickerTarget.startsWith('start') ? 'start' : 'end';
     const value = endpoint === 'start' ? periodStart : periodEnd;
     return (
@@ -980,10 +1073,10 @@ export default function IntelliSokoScreen() {
     Alert.alert(tr('title'), tr('currencyConversionFailed'));
   };
   const getFeeQuote = async (feeField: 'intelliSokoFee' | 'intelliSokoTrialFee') => {
-    const result: any = await client.graphql({
+    const result: any = await withIntelliSokoSessionRequestTimeout(client.graphql({
       query: INTELLISOKO_FEE_COMPANY_QUERY,
       variables: { AdminId: '' },
-    });
+    }));
     const company = result?.data?.getCompany;
     const fee = company?.[feeField];
     if (
@@ -1004,23 +1097,26 @@ export default function IntelliSokoScreen() {
   };
   const getSessionFeeQuote = () => getFeeQuote('intelliSokoFee');
   const getScenarioFeeQuote = () => getFeeQuote('intelliSokoTrialFee');
-  const requestSessionFeeConfirmation = (message: string, title = tr('scenarioFeeTitle')) => new Promise<boolean>(resolve => {
-    Alert.alert(
-      title,
-      message,
-      [
-        { text: tr('cancel'), style: 'cancel', onPress: () => resolve(false) },
-        { text: tr('guideContinue'), onPress: () => resolve(true) },
-      ],
-      { cancelable: false },
-    );
-  });
+  const requestSessionFeeConfirmation = (message: string, title = tr('scenarioFeeTitle')) => {
+    if (Platform.OS === 'web') return Promise.resolve(window.confirm(`${title}\n\n${message}`));
+    return new Promise<boolean>(resolve => {
+      Alert.alert(
+        title,
+        message,
+        [
+          { text: tr('cancel'), style: 'cancel', onPress: () => resolve(false) },
+          { text: tr('guideContinue'), onPress: () => resolve(true) },
+        ],
+        { cancelable: false },
+      );
+    });
+  };
   const chargeSessionFee = async (quote: Awaited<ReturnType<typeof getSessionFeeQuote>>, confirmationTitle = tr('scenarioFeeTitle')) => {
     if (quote.amountChf === 0) return true;
-    const biznaResult: any = await client.graphql({
+    const biznaResult: any = await withIntelliSokoSessionRequestTimeout(client.graphql({
       query: INTELLISOKO_FEE_BIZNA_QUERY,
       variables: { BusKntct: selectedBusiness?.BusKntct },
-    });
+    }));
     const bizna = biznaResult?.data?.getBizna;
     const businessBalance = Number(bizna?.earningsBal);
     const businessNetEarnings = Number(bizna?.netEarnings);
@@ -1037,10 +1133,10 @@ export default function IntelliSokoScreen() {
     let personalBalance = 0;
     if (businessBalance < quote.amountChf) {
       if (!signedInEmail) throw new Error('SESSION_FEE_ACCOUNT_UNAVAILABLE');
-      const personalResult: any = await client.graphql({
+      const personalResult: any = await withIntelliSokoSessionRequestTimeout(client.graphql({
         query: INTELLISOKO_FEE_PERSONAL_QUERY,
         variables: { awsemail: signedInEmail },
-      });
+      }));
       personalAccount = personalResult?.data?.getSMAccount;
       personalBalance = Number(personalAccount?.balance);
       if (!personalAccount?.awsemail || !Number.isFinite(personalBalance) || personalBalance < quote.amountChf) {
@@ -1055,10 +1151,10 @@ export default function IntelliSokoScreen() {
       payer = 'personal';
     }
 
-    const companyResult: any = await client.graphql({
+    const companyResult: any = await withIntelliSokoSessionRequestTimeout(client.graphql({
       query: INTELLISOKO_FEE_COMPANY_QUERY,
       variables: { AdminId: '' },
-    });
+    }));
     const company = companyResult?.data?.getCompany;
     if (
       !company?.AdminId
@@ -1078,7 +1174,7 @@ export default function IntelliSokoScreen() {
     if (payer === 'business') {
       debitedBusinessBalance = businessBalance - quote.amountChf;
       debitedBusinessNetEarnings = businessNetEarnings - quote.amountChf;
-      const debitResult: any = await client.graphql({
+      const debitResult: any = await withIntelliSokoSessionRequestTimeout(client.graphql({
         query: INTELLISOKO_FEE_UPDATE_BIZNA,
         variables: {
           input: {
@@ -1091,26 +1187,26 @@ export default function IntelliSokoScreen() {
             netEarnings: { eq: businessNetEarnings },
           },
         },
-      });
+      }));
       if (!debitResult?.data?.updateBizna?.BusKntct) {
         throw new Error('SESSION_FEE_DEBIT_FAILED');
       }
     } else {
       debitedPersonalBalance = personalBalance - quote.amountChf;
-      const debitResult: any = await client.graphql({
+      const debitResult: any = await withIntelliSokoSessionRequestTimeout(client.graphql({
         query: INTELLISOKO_FEE_UPDATE_PERSONAL,
         variables: {
           input: { awsemail: personalAccount.awsemail, balance: debitedPersonalBalance },
           condition: { balance: { eq: personalBalance } },
         },
-      });
+      }));
       if (!debitResult?.data?.updateSMAccount?.awsemail) {
         throw new Error('SESSION_FEE_DEBIT_FAILED');
       }
     }
 
     try {
-      const creditResult: any = await client.graphql({
+      const creditResult: any = await withIntelliSokoSessionRequestTimeout(client.graphql({
         query: INTELLISOKO_FEE_UPDATE_COMPANY,
         variables: {
           input: {
@@ -1123,14 +1219,14 @@ export default function IntelliSokoScreen() {
             companyEarning: { eq: companyEarning },
           },
         },
-      });
+      }));
       if (!creditResult?.data?.updateCompany?.AdminId) {
         throw new Error('SESSION_FEE_CREDIT_FAILED');
       }
     } catch (error) {
       try {
         if (payer === 'business' && debitedBusinessBalance !== null && debitedBusinessNetEarnings !== null) {
-          const refundResult: any = await client.graphql({
+          const refundResult: any = await withIntelliSokoSessionRequestTimeout(client.graphql({
             query: INTELLISOKO_FEE_UPDATE_BIZNA,
             variables: {
               input: {
@@ -1143,18 +1239,18 @@ export default function IntelliSokoScreen() {
                 netEarnings: { eq: debitedBusinessNetEarnings },
               },
             },
-          });
+          }));
           if (!refundResult?.data?.updateBizna?.BusKntct) {
             throw new Error('SESSION_FEE_REFUND_FAILED');
           }
         } else if (debitedPersonalBalance !== null) {
-          const refundResult: any = await client.graphql({
+          const refundResult: any = await withIntelliSokoSessionRequestTimeout(client.graphql({
             query: INTELLISOKO_FEE_UPDATE_PERSONAL,
             variables: {
               input: { awsemail: personalAccount.awsemail, balance: personalBalance },
               condition: { balance: { eq: debitedPersonalBalance } },
             },
-          });
+          }));
           if (!refundResult?.data?.updateSMAccount?.awsemail) {
             throw new Error('SESSION_FEE_REFUND_FAILED');
           }
@@ -1164,6 +1260,7 @@ export default function IntelliSokoScreen() {
         throw new Error('SESSION_FEE_REFUND_FAILED');
       }
       console.error('intelliSoko fee credit failed; payer debit was reversed:', error);
+      if (error instanceof Error && error.message === 'SESSION_REQUEST_TIMEOUT') throw error;
       throw new Error('SESSION_FEE_CREDIT_FAILED');
     }
     return true;
@@ -1834,7 +1931,7 @@ export default function IntelliSokoScreen() {
           },
         });
       } else {
-        const result: any = await client.graphql({
+        const result: any = await withIntelliSokoSessionRequestTimeout(client.graphql({
           query: createIntelliSokoSession,
           variables: {
             input: {
@@ -1850,7 +1947,7 @@ export default function IntelliSokoScreen() {
               sharedCost: next.sharedCost,
             },
           },
-        });
+        }));
         cloudSessionId = result?.data?.createIntelliSokoSession?.id;
         if (cloudSessionId) setSession({ ...next, cloudId: cloudSessionId });
       }
@@ -1918,7 +2015,7 @@ export default function IntelliSokoScreen() {
     }
   };
 
-  const startNewSession = () => {
+  const startNewSession = (onCreated?: () => void) => {
     if (!selectedBusiness) return;
 
     const createSession = async () => {
@@ -1929,7 +2026,7 @@ export default function IntelliSokoScreen() {
         const start = parsePeriodInput(periodStart, 'start');
         const end = parsePeriodInput(periodEnd, 'end');
         if (end.getTime() < start.getTime()) {
-          Alert.alert(tr('title'), tr('guideInvalidPeriod'));
+          showUserAlert(tr('title'), tr('guideInvalidPeriod'));
           return;
         }
         if (!ownerSub) throw new Error('SESSION_FEE_ACCOUNT_UNAVAILABLE');
@@ -1957,7 +2054,7 @@ export default function IntelliSokoScreen() {
           batches: [],
           removedBatchAdIds: [],
         };
-        const result: any = await client.graphql({
+        const result: any = await withIntelliSokoSessionRequestTimeout(client.graphql({
           query: createIntelliSokoSession,
           variables: {
             input: {
@@ -1973,16 +2070,16 @@ export default function IntelliSokoScreen() {
               sharedCost: next.sharedCost,
             },
           },
-        });
+        }));
         const cloudSession = result?.data?.createIntelliSokoSession;
         if (!cloudSession?.id) throw new Error('New IntelliSoko session was not confirmed');
         try {
           const charged = await chargeSessionFee(feeQuote);
           if (!charged) {
-            const deleteResult: any = await client.graphql({
+            const deleteResult: any = await withIntelliSokoSessionRequestTimeout(client.graphql({
               query: deleteIntelliSokoSession,
               variables: { input: { id: cloudSession.id } },
-            });
+            }));
             if (!deleteResult?.data?.deleteIntelliSokoSession?.id) {
               throw new Error('Uncharged IntelliSoko draft could not be removed');
             }
@@ -1991,10 +2088,10 @@ export default function IntelliSokoScreen() {
         } catch (error) {
           const code = error instanceof Error ? error.message : '';
           if (code !== 'SESSION_FEE_REFUND_FAILED') {
-            const deleteResult: any = await client.graphql({
+            const deleteResult: any = await withIntelliSokoSessionRequestTimeout(client.graphql({
               query: deleteIntelliSokoSession,
               variables: { input: { id: cloudSession.id } },
-            });
+            }));
             if (!deleteResult?.data?.deleteIntelliSokoSession?.id) {
               throw new Error('Uncharged IntelliSoko draft could not be removed');
             }
@@ -2004,10 +2101,10 @@ export default function IntelliSokoScreen() {
 
         let activated = false;
         try {
-          const activationResult: any = await client.graphql({
+          const activationResult: any = await withIntelliSokoSessionRequestTimeout(client.graphql({
             query: updateIntelliSokoSession,
             variables: { input: { id: cloudSession.id, status: 'ACTIVE' } },
-          });
+          }));
           activated = Boolean(activationResult?.data?.updateIntelliSokoSession?.id);
           if (!activated) throw new Error('IntelliSoko session activation was not confirmed');
         } catch (activationError) {
@@ -2040,15 +2137,19 @@ export default function IntelliSokoScreen() {
         }, ...previous.filter(item => item.id !== cloudSession.id)]);
 
         if (!activated) {
-          Alert.alert(tr('title'), tr('sessionSavedAsDraft'));
+          showUserAlert(tr('title'), tr('sessionSavedAsDraft'));
+        } else {
+          onCreated?.();
         }
       } catch (error) {
         console.error('Failed to start new intelliSoko session:', error);
         const code = error instanceof Error ? error.message : '';
-        if (code.startsWith('SESSION_FEE_')) {
+        if (code === 'SESSION_REQUEST_TIMEOUT') {
+          showUserAlert(tr('title'), tr('sessionRequestTimedOut'));
+        } else if (code.startsWith('SESSION_FEE_')) {
           showSessionFeeError(error);
         } else {
-          Alert.alert(tr('title'), tr('newSessionFailed'));
+          showUserAlert(tr('title'), tr('newSessionFailed'));
         }
       } finally {
         sessionActionInFlight.current = false;
@@ -2073,10 +2174,10 @@ export default function IntelliSokoScreen() {
           setShowAllSessionHistory(true);
           setSelectedSessionId(activeSession.id);
           setSessionReloadKey(value => value + 1);
-          Alert.alert(tr('title'), tr('selectActiveSessionToClose'));
+          showUserAlert(tr('title'), tr('selectActiveSessionToClose'));
         } catch (error) {
           console.error('Could not restore hidden active intelliSoko session:', error);
-          Alert.alert(tr('title'), tr('closeSessionFailed'));
+          showUserAlert(tr('title'), tr('closeSessionFailed'));
         }
       })();
       return;
@@ -2084,24 +2185,26 @@ export default function IntelliSokoScreen() {
     if (activeSession && session?.cloudId !== activeSession.id) {
       setSelectedSessionId(activeSession.id);
       setSessionReloadKey(value => value + 1);
-      Alert.alert(tr('title'), tr('selectActiveSessionToClose'));
+      showUserAlert(tr('title'), tr('selectActiveSessionToClose'));
     } else if (activeSession && session) {
-      Alert.alert(
-        tr('newSession'),
-        tr('newSessionConfirm'),
-        [
-          { text: tr('cancel'), style: 'cancel' },
-          {
-            text: tr('newSession'),
-            onPress: () => {
-              void (async () => {
-                const closed = await closeSession(session);
-                if (closed) await createSession();
-              })();
-            },
-          },
-        ],
-      );
+      const createAfterClosing = () => {
+        void (async () => {
+          const closed = await closeSession(session);
+          if (closed) await createSession();
+        })();
+      };
+      if (Platform.OS === 'web') {
+        if (window.confirm(`${tr('newSession')}\n\n${tr('newSessionConfirm')}`)) createAfterClosing();
+      } else {
+        Alert.alert(
+          tr('newSession'),
+          tr('newSessionConfirm'),
+          [
+            { text: tr('cancel'), style: 'cancel' },
+            { text: tr('newSession'), onPress: createAfterClosing },
+          ],
+        );
+      }
     } else {
       void createSession();
     }
@@ -2669,6 +2772,8 @@ export default function IntelliSokoScreen() {
     const code = error instanceof Error ? error.message : '';
     const translationKey = code === 'SESSION_FEE_SETTINGS_UNAVAILABLE'
       ? 'scenarioFeeUnavailable'
+      : code === 'SESSION_REQUEST_TIMEOUT'
+        ? 'sessionRequestTimedOut'
       : code === 'SESSION_FEE_CHANGED'
         ? 'scenarioFeeChanged'
         : code === 'SESSION_FEE_INSUFFICIENT'
@@ -2679,7 +2784,7 @@ export default function IntelliSokoScreen() {
               ? 'scenarioFeeCurrencyUnavailable'
               : 'scenarioFeeFailed';
     console.error('Failed to process intelliSoko session fee:', error);
-    Alert.alert(tr('title'), tr(translationKey));
+    showUserAlert(tr('title'), tr(translationKey));
   };
 
   const showScenarioFeeError = (error: unknown) => {
@@ -4308,18 +4413,26 @@ export default function IntelliSokoScreen() {
     }
   };
 
-  const startGuidedSetup = () => {
-    if (session && session.status !== 'ACTIVE') {
-      Alert.alert(tr('title'), tr('closedSessionReadOnly'));
-      return;
-    }
+  const beginGuidedSetup = (firstStep: GuidedSetupStep = 'business') => {
     setDatePickerTarget(null);
-    setGuidedStep('business');
+    setGuidedStep(firstStep);
     setGuidedBatchId('');
     setGuidedCompletedAdIds([]);
     setGuidedOrganizationChoice('');
     setGuidedInput('');
     setGuidedError(false);
+  };
+
+  const startGuidedSetup = () => {
+    if (session?.status === 'DRAFT') {
+      showUserAlert(tr('title'), tr('closedSessionReadOnly'));
+      return;
+    }
+    if (!session || session.status !== 'ACTIVE') {
+      startNewSession(() => beginGuidedSetup('goal'));
+      return;
+    }
+    beginGuidedSetup();
   };
 
   const selectGuidedProduct = async (ad: SokoAd) => {
@@ -4531,11 +4644,17 @@ export default function IntelliSokoScreen() {
             <TouchableOpacity
               accessibilityRole="button"
               accessibilityHint={tr('guideStartHint')}
-              disabled={Boolean(session && session.status !== 'ACTIVE')}
-              style={[styles.button, { backgroundColor: '#1678b9', marginBottom: 14 }]}
+              accessibilityState={{
+                busy: creatingSession,
+                disabled: creatingSession || session?.status === 'DRAFT',
+              }}
+              disabled={creatingSession || session?.status === 'DRAFT'}
+              style={[styles.button, { backgroundColor: creatingSession || session?.status === 'DRAFT' ? '#aab8c2' : '#1678b9', marginBottom: 14 }]}
               onPress={startGuidedSetup}
             >
-              <Text style={styles.buttonText}>{tr('guideStart')}</Text>
+              {creatingSession
+                ? <ActivityIndicator size="small" color="#ffffff" />
+                : <Text style={styles.buttonText}>{tr('guideStart')}</Text>}
             </TouchableOpacity>
             <Text style={[styles.note, { marginBottom: 10 }]}>{tr('guideStartHint')}</Text>
           </>
@@ -4683,25 +4802,8 @@ export default function IntelliSokoScreen() {
                   <>
                     <Text style={styles.label}>{tr(guidedPeriodEndpoint === 'start' ? 'startDate' : 'endDate')}</Text>
                     <View style={styles.row}>
-                      <TouchableOpacity
-                        accessibilityRole="button"
-                        accessibilityLabel={tr(guidedPeriodEndpoint === 'start' ? 'chooseStartDate' : 'chooseEndDate', { date: formatPeriodDate(guidedPeriodValue, guidedPeriodEndpoint) })}
-                        accessibilityHint={tr('guideDateHint')}
-                        onPress={() => setDatePickerTarget(guidedPeriodEndpoint === 'start' ? 'startDate' : 'endDate')}
-                        style={[styles.input, { flexGrow: 1, justifyContent: 'center' }]}
-                      >
-                        <Text style={{ color: '#222', fontWeight: '700' }}>{formatPeriodDate(guidedPeriodValue, guidedPeriodEndpoint)}</Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity
-                        accessibilityRole="button"
-                        accessibilityLabel={`${tr(guidedPeriodEndpoint === 'start' ? 'startTime' : 'endTime')}: ${formatPeriodTime(guidedPeriodValue, guidedPeriodEndpoint)}`}
-                        accessibilityHint={tr('guideDateHint')}
-                        onPress={() => setDatePickerTarget(guidedPeriodEndpoint === 'start' ? 'startTime' : 'endTime')}
-                        style={[styles.input, { justifyContent: 'center' }]}
-                      >
-                        <Text style={styles.note}>{tr(guidedPeriodEndpoint === 'start' ? 'startTime' : 'endTime')}</Text>
-                        <Text style={{ color: '#222', fontWeight: '700' }}>{formatPeriodTime(guidedPeriodValue, guidedPeriodEndpoint)}</Text>
-                      </TouchableOpacity>
+                      {renderPeriodField(guidedPeriodEndpoint, 'date', guidedPeriodValue)}
+                      {renderPeriodField(guidedPeriodEndpoint, 'time', guidedPeriodValue)}
                     </View>
                     {guidedError && <Text style={[styles.note, { color: '#b42318', marginTop: 8 }]}>{tr('guideInvalidPeriod')}</Text>}
                     <TouchableOpacity
@@ -5051,7 +5153,7 @@ export default function IntelliSokoScreen() {
                 accessibilityState={{ busy: creatingSession, disabled: creatingSession }}
                 disabled={creatingSession}
                 style={[styles.button, { backgroundColor: creatingSession ? '#aab8c2' : '#1678b9' }]}
-                onPress={startNewSession}
+                onPress={() => startNewSession()}
               >
                 {creatingSession
                   ? <ActivityIndicator size="small" color="#ffffff" />
@@ -5101,51 +5203,13 @@ export default function IntelliSokoScreen() {
               <Text style={styles.panelTitle}>{t.period}</Text>
               <Text style={styles.label}>{tr('startDate')}</Text>
               <View style={styles.row}>
-                <TouchableOpacity
-                  accessibilityRole="button"
-                  accessibilityLabel={tr('chooseStartDate', { date: formatPeriodDate(periodStart, 'start') })}
-                  accessibilityHint={tr('guideDateHint')}
-                  disabled={Boolean(session && session.status !== 'ACTIVE')}
-                  onPress={() => setDatePickerTarget('startDate')}
-                  style={[styles.input, { flexGrow: 1, justifyContent: 'center' }]}
-                >
-                  <Text style={{ color: '#222', fontWeight: '700' }}>{formatPeriodDate(periodStart, 'start')}</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  accessibilityRole="button"
-                  accessibilityLabel={`${tr('startTime')}: ${formatPeriodTime(periodStart, 'start')}`}
-                  accessibilityHint={tr('guideDateHint')}
-                  disabled={Boolean(session && session.status !== 'ACTIVE')}
-                  onPress={() => setDatePickerTarget('startTime')}
-                  style={[styles.input, { justifyContent: 'center' }]}
-                >
-                  <Text style={styles.note}>{tr('startTime')}</Text>
-                  <Text style={{ color: '#222', fontWeight: '700' }}>{formatPeriodTime(periodStart, 'start')}</Text>
-                </TouchableOpacity>
+                {renderPeriodField('start', 'date', periodStart, Boolean(session && session.status !== 'ACTIVE'))}
+                {renderPeriodField('start', 'time', periodStart, Boolean(session && session.status !== 'ACTIVE'))}
               </View>
               <Text style={styles.label}>{tr('endDate')}</Text>
               <View style={styles.row}>
-                <TouchableOpacity
-                  accessibilityRole="button"
-                  accessibilityLabel={tr('chooseEndDate', { date: formatPeriodDate(periodEnd, 'end') })}
-                  accessibilityHint={tr('guideDateHint')}
-                  disabled={Boolean(session && session.status !== 'ACTIVE')}
-                  onPress={() => setDatePickerTarget('endDate')}
-                  style={[styles.input, { flexGrow: 1, justifyContent: 'center' }]}
-                >
-                  <Text style={{ color: '#222', fontWeight: '700' }}>{formatPeriodDate(periodEnd, 'end')}</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  accessibilityRole="button"
-                  accessibilityLabel={`${tr('endTime')}: ${formatPeriodTime(periodEnd, 'end')}`}
-                  accessibilityHint={tr('guideDateHint')}
-                  disabled={Boolean(session && session.status !== 'ACTIVE')}
-                  onPress={() => setDatePickerTarget('endTime')}
-                  style={[styles.input, { justifyContent: 'center' }]}
-                >
-                  <Text style={styles.note}>{tr('endTime')}</Text>
-                  <Text style={{ color: '#222', fontWeight: '700' }}>{formatPeriodTime(periodEnd, 'end')}</Text>
-                </TouchableOpacity>
+                {renderPeriodField('end', 'date', periodEnd, Boolean(session && session.status !== 'ACTIVE'))}
+                {renderPeriodField('end', 'time', periodEnd, Boolean(session && session.status !== 'ACTIVE'))}
               </View>
               {session?.status === 'ACTIVE' && (
                 <>

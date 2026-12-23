@@ -1,7 +1,7 @@
 import React from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { FontAwesome, Fontisto, MaterialCommunityIcons, MaterialIcons } from '@expo/vector-icons';
-import { Alert, Linking, TouchableOpacity } from 'react-native';
+import { Alert, Linking, Platform, TouchableOpacity } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useMainAccountGuard } from '../../src/contexts/MainAccountGuardContext';
 
@@ -118,16 +118,18 @@ const HomeTabNavigator = ({ route, navigation }: any) => {
       />
 
       {/* NSNdogo (Location) */}
-      <BottomTab.Screen
-        name="NSNdogo"
-        component={FindKFNdogoLoc}
-        options={{
-          title: t('labels.ndogo'),
-          tabBarLabel: t('labels.ndogo'),
-          tabBarIcon: ({ color }) => <FontAwesome name="map-marker" size={25} color={color} />,
-        }}
-        listeners={{ tabPress: handleBlockedNavigation }}
-      />
+      {Platform.OS !== 'web' && (
+        <BottomTab.Screen
+          name="NSNdogo"
+          component={FindKFNdogoLoc}
+          options={{
+            title: t('labels.ndogo'),
+            tabBarLabel: t('labels.ndogo'),
+            tabBarIcon: ({ color }) => <FontAwesome name="map-marker" size={25} color={color} />,
+          }}
+          listeners={{ tabPress: handleBlockedNavigation }}
+        />
+      )}
 
       {/* My Account */}
       <BottomTab.Screen
@@ -154,16 +156,18 @@ const HomeTabNavigator = ({ route, navigation }: any) => {
       />
 
       {/* How To (Opens YouTube Channel) */}
-      <BottomTab.Screen
-        name="GoShopping"
-        component={GoShopping}
-        options={{
-          title: t('appShell.tabs.goShopping'),
-          tabBarLabel: t('appShell.tabs.goShopping'),
-          tabBarIcon: ({ color }) => <FontAwesome name="map-marker" size={25} color={color} />,
-        }}
-        listeners={{ tabPress: handleBlockedNavigation }}
-      />
+      {Platform.OS !== 'web' && (
+        <BottomTab.Screen
+          name="GoShopping"
+          component={GoShopping}
+          options={{
+            title: t('appShell.tabs.goShopping'),
+            tabBarLabel: t('appShell.tabs.goShopping'),
+            tabBarIcon: ({ color }) => <FontAwesome name="map-marker" size={25} color={color} />,
+          }}
+          listeners={{ tabPress: handleBlockedNavigation }}
+        />
+      )}
 
       {/* Search Pal */}
       <BottomTab.Screen

@@ -18,7 +18,7 @@ import { useAuthenticator } from '../../src/contexts/AuthContext';
 import { useMainAccountGuard } from '../../src/contexts/MainAccountGuardContext';
 import { Animated as RNAnimated } from 'react-native';
 import messaging from '@react-native-firebase/messaging';
-import { View, Text, SafeAreaView, TouchableOpacity, StyleSheet, Pressable, Dimensions, Linking, Easing, Alert, Image, ActivityIndicator, ScrollView } from 'react-native';
+import { View, Text, SafeAreaView, TouchableOpacity, StyleSheet, Pressable, Dimensions, Linking, Easing, Alert, Image, ActivityIndicator, ScrollView, Platform } from 'react-native';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { generateClient } from 'aws-amplify/api';
 import { getCurrentUser, fetchUserAttributes } from 'aws-amplify/auth';
@@ -275,33 +275,35 @@ const HomeScreen = () => {
                 setOverlayMessage(screenT.loadingUserProfile);
                 await loadUserPhoto(mainAccExists.photoPassport, mainAccExists.name);
 
-                // Refresh FCM token every time HomeScreen renders
-                const permissionGranted = await requestUserPermission();
-                if (!permissionGranted) {
-                    console.log("Notification permission not granted");
-                    return;
-                }
-                const token = await getFcmToken();
-                if (noteDtls) {
-                    await client.graphql({
-                        query: updateNotification,
-                        variables: {
-                            input: {
-                                awsemail: email,
-                                firebaseKey: token
+                if (Platform.OS !== 'web') {
+                    // Refresh FCM token every time HomeScreen renders
+                    const permissionGranted = await requestUserPermission();
+                    if (!permissionGranted) {
+                        console.log("Notification permission not granted");
+                        return;
+                    }
+                    const token = await getFcmToken();
+                    if (noteDtls) {
+                        await client.graphql({
+                            query: updateNotification,
+                            variables: {
+                                input: {
+                                    awsemail: email,
+                                    firebaseKey: token
+                                }
                             }
-                        }
-                    });
-                } else {
-                    await client.graphql({
-                        query: createNotification,
-                        variables: {
-                            input: {
-                                awsemail: email,
-                                firebaseKey: token
+                        });
+                    } else {
+                        await client.graphql({
+                            query: createNotification,
+                            variables: {
+                                input: {
+                                    awsemail: email,
+                                    firebaseKey: token
+                                }
                             }
-                        }
-                    });
+                        });
+                    }
                 }
             } catch (error) {
                 console.error("Error initializing HomeScreen:", error);
@@ -314,6 +316,7 @@ const HomeScreen = () => {
 
     }, []);
     useEffect(() => {
+        if (Platform.OS === 'web') return;
         // Foreground notifications
         const unsubscribe = messaging().onMessage(async remoteMessage => {
             Alert.alert(remoteMessage.notification?.title || "Notification", remoteMessage.notification?.body || "You have a new message");

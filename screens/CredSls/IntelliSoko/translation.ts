@@ -16,6 +16,7 @@ export const intelliSokoTranslations: Record<string, IntelliSokoTranslation> = {
 		sessionStatusActive: 'Active', sessionStatusClosed: 'Closed', sessionStatusCancelled: 'Cancelled', sessionStatusDraft: 'Draft',
 		newSession: 'Start a new session', newSessionConfirm: 'Close the active session first? Its selling costs will be recorded and any remaining stock will be treated as waste.',
 		newSessionFailed: 'Could not start a new selling session. Your previous session remains available in saved sessions.',
+		sessionRequestTimedOut: 'The request is taking longer than expected. Check your connection. If a session may have been created, refresh saved sessions before trying again.',
 		openSessionHint: 'Select a saved session to view its performance. Only live sessions can be edited.',
 		hideSession: 'Hide session from list', showSession: 'Show session in list',
 		hideSessionHint: 'Hide this session from the default list. You can show it again from all sessions.',

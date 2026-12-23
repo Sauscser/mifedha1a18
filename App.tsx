@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -9,7 +9,7 @@ import { Authenticator, useAuthenticator } from '@aws-amplify/ui-react-native';
 import useColorScheme from './hooks/useColorScheme';
 import RootNav from './navigation/RootNav';
 import { ExchangeProvider } from './src/contexts/ExchangeContext';
-import { getCurrentLanguage, setAppLanguage } from './src/i18n';
+import { normalizeLanguage, setAppLanguage } from './src/i18n';
 import { SUPPORTED_LANGUAGES } from './src/i18n/resources';
 import { I18nextProvider } from 'react-i18next';
 import i18n from './src/i18n';
@@ -80,10 +80,24 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'nowrap',
     gap: 10,
-    width: 'auto',
     justifyContent: 'flex-start',
     alignItems: 'center',
     paddingHorizontal: 8,
+  },
+  languageRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    width: '100%',
+  },
+  languageScroll: {
+    flex: 1,
+    minWidth: 0,
+  },
+  languageArrowButton: {
+    width: 32,
+    height: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   languageButton: {
     paddingVertical: 10,
@@ -111,51 +125,58 @@ const styles = StyleSheet.create({
   },
 });
 
-function LaunchLanguageSelector({ setLanguage }: { setLanguage?: (lang: SupportedLanguage) => void }) {
+function LaunchLanguageSelector() {
   const { i18n } = useTranslation();
-  const [selectedLanguage, setSelectedLanguage] = useState<SupportedLanguage>(getCurrentLanguage());
-  const [showArrow, setShowArrow] = useState(false);
+  const selectedLanguage = normalizeLanguage(i18n.language);
+  const scrollRef = useRef<ScrollView | null>(null);
   const [containerWidth, setContainerWidth] = useState(0);
   const [contentWidth, setContentWidth] = useState(0);
-
-  useEffect(() => {
-    const normalized = (i18n.language || 'en').split('-')[0] as SupportedLanguage;
-    if (normalized !== selectedLanguage && (SUPPORTED_LANGUAGES as readonly string[]).includes(normalized)) {
-      setSelectedLanguage(normalized);
-    }
-  }, [i18n.language, selectedLanguage]);
+  const [scrollOffset, setScrollOffset] = useState(0);
+  const canScrollLeft = scrollOffset > 8;
+  const canScrollRight = scrollOffset + containerWidth < contentWidth - 8;
 
   const handleLanguageChange = async (lang: SupportedLanguage) => {
-    setSelectedLanguage(lang);
     await setAppLanguage(lang);
-    if (setLanguage) setLanguage(lang);
   };
 
-  const handleContentSizeChange = (w: number, _h: number) => {
+  const handleContentSizeChange = (w: number) => {
     setContentWidth(w);
-    setShowArrow(w > containerWidth + 8);
   };
   const handleLayout = (e: any) => {
     setContainerWidth(e.nativeEvent.layout.width);
-    setShowArrow(contentWidth > e.nativeEvent.layout.width + 8);
   };
   const handleScroll = (event: any) => {
-    const { contentOffset, layoutMeasurement, contentSize } = event.nativeEvent;
-    if (contentOffset.x + layoutMeasurement.width >= contentSize.width - 24) {
-      setShowArrow(false);
-    } else if (contentSize.width > layoutMeasurement.width + 8) {
-      setShowArrow(true);
-    }
+    setScrollOffset(event.nativeEvent.contentOffset.x);
+  };
+  const scrollLanguages = (direction: -1 | 1) => {
+    const scrollLimit = Math.max(0, contentWidth - containerWidth);
+    const nextOffset = Math.max(
+      0,
+      Math.min(scrollOffset + direction * Math.max(containerWidth * 0.75, 160), scrollLimit)
+    );
+    scrollRef.current?.scrollTo({ x: nextOffset, animated: true });
   };
 
   return (
     <SafeAreaView edges={["top"]} style={{backgroundColor: '#fff'}}>
       <View style={styles.languageContainer}>
-        <View style={{flexDirection: 'row', alignItems: 'center', width: '100%'}} onLayout={handleLayout}>
+        <View style={styles.languageRow}>
+          {canScrollLeft && (
+            <TouchableOpacity
+              accessibilityLabel="Scroll languages left"
+              onPress={() => scrollLanguages(-1)}
+              style={styles.languageArrowButton}
+            >
+              <Ionicons name="chevron-back" size={24} color="#777" />
+            </TouchableOpacity>
+          )}
           <ScrollView
+            ref={scrollRef}
             horizontal
+            style={styles.languageScroll}
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.languageGrid}
+            onLayout={handleLayout}
             onContentSizeChange={handleContentSizeChange}
             onScroll={handleScroll}
             scrollEventThrottle={16}
@@ -173,8 +194,14 @@ function LaunchLanguageSelector({ setLanguage }: { setLanguage?: (lang: Supporte
               );
             })}
           </ScrollView>
-          {showArrow && (
-            <Ionicons name="chevron-forward" size={28} color="#bbb" style={{marginLeft: 2, marginBottom: 6}} />
+          {canScrollRight && (
+            <TouchableOpacity
+              accessibilityLabel="Scroll languages right"
+              onPress={() => scrollLanguages(1)}
+              style={styles.languageArrowButton}
+            >
+              <Ionicons name="chevron-forward" size={24} color="#777" />
+            </TouchableOpacity>
           )}
         </View>
       </View>
@@ -187,40 +214,41 @@ function AuthenticatedApp() {
   const colorScheme = useColorScheme();
 
   return (
-    <SafeAreaProvider>
+    <>
       <RootNav
         colorScheme={colorScheme}
         user={user}
         signOut={signOut}
       />
       <StatusBar />
-    </SafeAreaProvider>
+    </>
   );
 }
 
-function LanguageSelectorConditional({ setLanguage }: { setLanguage?: (lang: SupportedLanguage) => void }) {
+function LanguageSelectorConditional() {
   const { route } = useAuthenticator((context) => [context.route]);
   // Show only on signIn, signUp, forgotPassword, confirmSignUp, setupTotp, confirmResetPassword
   const show = [
     'signIn', 'signUp', 'forgotPassword', 'confirmSignUp', 'setupTotp', 'confirmResetPassword'
   ].includes(route);
   if (!show) return null;
-  return <LaunchLanguageSelector setLanguage={setLanguage} />;
+  return <LaunchLanguageSelector />;
 }
 
-function AppLayout({ language, setLanguage }: { language: SupportedLanguage, setLanguage: (lang: SupportedLanguage) => void }) {
+function AppLayout() {
   const { authStatus } = useAuthenticator((context) => [context.authStatus]);
+  useTranslation();
   return (
     <View style={styles.verticalRoot}>
       {/* Language selector at the top, always visible */}
-      <LaunchLanguageSelector setLanguage={setLanguage} />
+      <LaunchLanguageSelector />
       <View style={styles.topPane}>
         {authStatus === 'authenticated' ? (
           <ExchangeProvider>
             <AuthenticatedApp />
           </ExchangeProvider>
         ) : (
-          <Authenticator key={language}>
+          <Authenticator>
             <ExchangeProvider>
               <AuthenticatedApp />
             </ExchangeProvider>
@@ -232,21 +260,21 @@ function AppLayout({ language, setLanguage }: { language: SupportedLanguage, set
 }
 
 export default function App() {
-  const [language, setLanguage] = useState<SupportedLanguage>(getCurrentLanguage());
-
   return (
-    <AuthProvider>
-      <SessionTimeoutProvider>
-        <I18nextProvider i18n={i18n}>
-          <Authenticator.Provider>
-            <MainAccountGuardProvider>
-              <ChatBotProvider>
-                <AppLayout language={language} setLanguage={setLanguage} />
-              </ChatBotProvider>
-            </MainAccountGuardProvider>
-          </Authenticator.Provider>
-        </I18nextProvider>
-      </SessionTimeoutProvider>
-    </AuthProvider>
+    <SafeAreaProvider>
+      <AuthProvider>
+        <SessionTimeoutProvider>
+          <I18nextProvider i18n={i18n}>
+            <Authenticator.Provider>
+              <MainAccountGuardProvider>
+                <ChatBotProvider>
+                  <AppLayout />
+                </ChatBotProvider>
+              </MainAccountGuardProvider>
+            </Authenticator.Provider>
+          </I18nextProvider>
+        </SessionTimeoutProvider>
+      </AuthProvider>
+    </SafeAreaProvider>
   );
 }

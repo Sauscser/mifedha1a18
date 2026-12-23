@@ -1,11 +1,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Localization from 'expo-localization';
 import i18n from 'i18next';
-console.log('[i18n] instance imported:', i18n); // DEBUG: log i18n instance
 import { initReactI18next } from 'react-i18next';
 import { I18n as AmplifyI18n } from 'aws-amplify/utils';
 import * as Updates from 'expo-updates';
-import { I18nManager } from 'react-native';
+import { I18nManager, Platform } from 'react-native';
 import { resources, SUPPORTED_LANGUAGES } from './resources';
 import { amplifyCustomVocabularies } from './amplifyVocabularies';
 
@@ -43,38 +42,36 @@ const deviceLanguage = normalizeLanguage(
     'en'
 );
 
-syncLayoutDirection(deviceLanguage);
-
 const syncAmplifyLanguage = (lang: SupportedLanguage) => {
   AmplifyI18n.putVocabularies(amplifyCustomVocabularies);
   AmplifyI18n.setLanguage(lang);
 };
 
-void i18n.use(initReactI18next).init({
+syncLayoutDirection(deviceLanguage);
+syncAmplifyLanguage(deviceLanguage);
+
+const i18nInitialization = i18n.use(initReactI18next).init({
   compatibilityJSON: 'v4',
   resources,
   lng: deviceLanguage,
   fallbackLng: 'en',
   interpolation: { escapeValue: false }
-}).then(() => {
-  console.log('[i18n] initialized with language:', i18n.language);
 });
-
-syncAmplifyLanguage(deviceLanguage);
 
 void (async () => {
   try {
+    await i18nInitialization;
     const persisted = await AsyncStorage.getItem(STORAGE_KEY);
-    const resolved = normalizeLanguage(persisted);
+    const resolved = persisted ? normalizeLanguage(persisted) : deviceLanguage;
 
     const directionChanged = syncLayoutDirection(resolved);
+    syncAmplifyLanguage(resolved);
 
     if (resolved !== i18n.language) {
       await i18n.changeLanguage(resolved);
-      syncAmplifyLanguage(resolved);
     }
 
-    if (directionChanged) {
+    if (directionChanged && Platform.OS !== 'web') {
       await Updates.reloadAsync();
     }
   } catch (error) {
@@ -85,11 +82,11 @@ void (async () => {
 export const setAppLanguage = async (lang: string) => {
   const resolved = normalizeLanguage(lang);
   const directionChanged = syncLayoutDirection(resolved);
-  await i18n.changeLanguage(resolved);
   syncAmplifyLanguage(resolved);
+  await i18n.changeLanguage(resolved);
   await AsyncStorage.setItem(STORAGE_KEY, resolved);
 
-  if (directionChanged) {
+  if (directionChanged && Platform.OS !== 'web') {
     try {
       await Updates.reloadAsync();
     } catch (error) {
