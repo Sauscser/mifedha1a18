@@ -1,6 +1,12 @@
 // translation.tsx for SrchItemAd screen/component
 export const translations = {
   en: {
+    pickupCheckoutTitle: "Checkout — Pick Up Yourself",
+    pickupCheckoutMessage: "Choosing Checkout requires you to collect the item yourself from the seller. Your purchase will be completed now.",
+    transportCheckoutTitle: "Purchase — Ask for Transport",
+    transportCheckoutMessage: "Choosing this option completes the purchase here, then takes you to the transport section where you can engage a registered transporter for delivery.",
+    switchFlowTitle: "Change Purchase Flow",
+    switchFlowMessage: "This arrow lets you return to GoShopping and choose a different purchase flow, buyer type, or business.",
     buyAsIndividual: "Buy as an individual (C2B)",
     buyAsBusiness: "Buy as a business (B2B)",
     buyerModeExplanation: "SokoAd listings are sold by registered businesses. Choose whether you are buying personally or for a business.",
@@ -54,6 +60,12 @@ export const translations = {
     somethingWentWrong: "Something went wrong during the transaction."
   },
   ar: {
+    pickupCheckoutTitle: "الدفع — الاستلام بنفسك",
+    pickupCheckoutMessage: "اختيار الدفع يتطلب منك استلام العنصر بنفسك من البائع. سيتم إكمال عملية الشراء الآن.",
+    transportCheckoutTitle: "الشراء — طلب النقل",
+    transportCheckoutMessage: "اختيار هذا الخيار يكمل عملية الشراء هنا، ثم ينقلك إلى قسم النقل حيث يمكنك التواصل مع ناقل مسجل لتوصيل الطلب.",
+    switchFlowTitle: "تغيير مسار الشراء",
+    switchFlowMessage: "تتيح لك هذا السهم العودة إلى GoShopping واختيار مسار شراء مختلف أو نوع مشتري أو شركة.",
     locating: "جار تحديد موقعك…",
     radiusPlaceholder: "نطاق",
     brandPlaceholder: "علامة تجارية",
@@ -85,6 +97,12 @@ export const translations = {
     somethingWentWrong: "حدث خطأ أثناء المعاملة."
   },
   zh: {
+    pickupCheckoutTitle: "结账 — 自行取货",
+    pickupCheckoutMessage: "选择结账后，您需要亲自从卖家处取货。购买交易将在此处完成。",
+    transportCheckoutTitle: "购买 — 请求运输",
+    transportCheckoutMessage: "选择此选项将在此处完成购买，然后进入运输部分，可联系已注册的运输商为您配送。",
+    switchFlowTitle: "更改购买流程",
+    switchFlowMessage: "此箭头可让您返回 GoShopping，并选择不同的购买流程、买家类型或企业。",
     locating: "正在定位您…",
     radiusPlaceholder: "半径",
     brandPlaceholder: "品牌",
@@ -116,6 +134,12 @@ export const translations = {
     somethingWentWrong: "交易过程中出现问题。"
   },
   ru: {
+    pickupCheckoutTitle: "Оформление — забрать самостоятельно",
+    pickupCheckoutMessage: "При оформлении вы сами забираете товар у продавца. Покупка будет завершена сейчас.",
+    transportCheckoutTitle: "Покупка — заказать доставку",
+    transportCheckoutMessage: "Этот вариант завершает покупку здесь, затем переводит вас в раздел транспорта, где можно выбрать зарегистрированного перевозчика.",
+    switchFlowTitle: "Изменить способ покупки",
+    switchFlowMessage: "Эта стрелка позволяет вернуться в GoShopping и выбрать другой способ покупки, тип покупателя или бизнес.",
     locating: "Определение вашего местоположения…",
     radiusPlaceholder: "Радиус",
     brandPlaceholder: "Бренд",
@@ -147,6 +171,12 @@ export const translations = {
     somethingWentWrong: "Что-то пошло не так во время транзакции."
   },
   sw: {
+    pickupCheckoutTitle: "Malipo — Jichukie Mwenyewe",
+    pickupCheckoutMessage: "Ukichagua Malipo utahitaji kuchukua bidhaa mwenyewe kutoka kwa muuzaji. Ununuzi utakamilika sasa.",
+    transportCheckoutTitle: "Nunua — Omba Usafiri",
+    transportCheckoutMessage: "Chaguo hili hukamilisha ununuzi hapa, kisha hukupeleka kwenye sehemu ya usafiri ambapo unaweza kumtumia msafirishaji aliyesajiliwa.",
+    switchFlowTitle: "Badilisha Mkondo wa Ununuzi",
+    switchFlowMessage: "Mshale huu hukuwezesha kurudi GoShopping na kuchagua mkondo tofauti wa ununuzi, aina ya mnunuzi, au biashara.",
     locating: "Inakupata sasa…",
     radiusPlaceholder: "Radius",
     brandPlaceholder: "Chapa",
@@ -178,6 +208,12 @@ export const translations = {
     somethingWentWrong: "Kuna tatizo wakati wa muamala."
   },
   fr: {
+    pickupCheckoutTitle: "Paiement — Retrait personnel",
+    pickupCheckoutMessage: "En choisissant Paiement, vous devrez récupérer l’article vous-même auprès du vendeur. L’achat sera finalisé maintenant.",
+    transportCheckoutTitle: "Acheter — Demander un transport",
+    transportCheckoutMessage: "Cette option finalise l’achat ici, puis vous dirige vers la section Transport pour engager un transporteur enregistré.",
+    switchFlowTitle: "Changer le mode d’achat",
+    switchFlowMessage: "Cette flèche vous permet de revenir à GoShopping afin de choisir un autre mode d’achat, type d’acheteur ou entreprise.",
     locating: "Localisation en cours…",
     radiusPlaceholder: "Rayon",
     brandPlaceholder: "Marque",
@@ -209,6 +245,12 @@ export const translations = {
     somethingWentWrong: "Une erreur s'est produite lors de la transaction."
   },
   es: {
+    pickupCheckoutTitle: "Compra — Recoger personalmente",
+    pickupCheckoutMessage: "Al elegir Compra, deberás recoger el artículo personalmente del vendedor. La compra se completará ahora.",
+    transportCheckoutTitle: "Comprar — Solicitar transporte",
+    transportCheckoutMessage: "Esta opción completa la compra aquí y luego te lleva a la sección de transporte para contratar un transportista registrado.",
+    switchFlowTitle: "Cambiar flujo de compra",
+    switchFlowMessage: "Esta flecha te permite volver a GoShopping y elegir otro flujo de compra, tipo de comprador o negocio.",
     locating: "Localizándote ahora…",
     radiusPlaceholder: "Radio",
     brandPlaceholder: "Marca",
@@ -240,6 +282,12 @@ export const translations = {
     somethingWentWrong: "Algo salió mal durante la transacción."
   },
   de: {
+    pickupCheckoutTitle: "Kasse — Selbst abholen",
+    pickupCheckoutMessage: "Bei dieser Auswahl holen Sie den Artikel selbst beim Verkäufer ab. Der Kauf wird jetzt abgeschlossen.",
+    transportCheckoutTitle: "Kaufen — Transport anfordern",
+    transportCheckoutMessage: "Diese Option schließt den Kauf hier ab und führt Sie zum Transportbereich, wo Sie einen registrierten Transporteur engagieren können.",
+    switchFlowTitle: "Kaufablauf ändern",
+    switchFlowMessage: "Dieser Pfeil führt Sie zurück zu GoShopping, damit Sie einen anderen Kaufablauf, Käufertyp oder ein anderes Geschäft auswählen können.",
     locating: "Standort wird ermittelt…",
     radiusPlaceholder: "Radius",
     brandPlaceholder: "Marke",
@@ -271,6 +319,12 @@ export const translations = {
     somethingWentWrong: "Bei der Transaktion ist etwas schief gelaufen."
   },
   pt: {
+    pickupCheckoutTitle: "Compra — Retirar pessoalmente",
+    pickupCheckoutMessage: "Ao escolher Compra, você deverá retirar o item pessoalmente com o vendedor. A compra será concluída agora.",
+    transportCheckoutTitle: "Comprar — Solicitar transporte",
+    transportCheckoutMessage: "Esta opção conclui a compra aqui e depois leva você à seção de transporte para contratar um transportador registrado.",
+    switchFlowTitle: "Alterar fluxo de compra",
+    switchFlowMessage: "Esta seta permite voltar ao GoShopping e escolher outro fluxo de compra, tipo de comprador ou negócio.",
     locating: "Localizando você agora…",
     radiusPlaceholder: "Raio",
     brandPlaceholder: "Marca",
@@ -302,6 +356,12 @@ export const translations = {
     somethingWentWrong: "Algo deu errado durante a transação."
   },
   it: {
+    pickupCheckoutTitle: "Acquisto — Ritiro personale",
+    pickupCheckoutMessage: "Scegliendo Acquisto dovrai ritirare personalmente l'articolo dal venditore. L'acquisto verrà completato ora.",
+    transportCheckoutTitle: "Acquista — Richiedi trasporto",
+    transportCheckoutMessage: "Questa opzione completa l'acquisto qui, poi ti porta alla sezione trasporti per incaricare un trasportatore registrato.",
+    switchFlowTitle: "Cambia modalità di acquisto",
+    switchFlowMessage: "Questa freccia permette di tornare a GoShopping e scegliere un'altra modalità di acquisto, tipo di acquirente o azienda.",
     locating: "Ti stiamo localizzando…",
     radiusPlaceholder: "Raggio",
     brandPlaceholder: "Marca",
@@ -333,6 +393,12 @@ export const translations = {
     somethingWentWrong: "Qualcosa è andato storto durante la transazione."
   },
   he: {
+    pickupCheckoutTitle: "תשלום — איסוף עצמי",
+    pickupCheckoutMessage: "בחירת תשלום פירושה שתאסוף את הפריט בעצמך מהמוכר. הרכישה תושלם עכשיו.",
+    transportCheckoutTitle: "רכישה — בקשת הובלה",
+    transportCheckoutMessage: "אפשרות זו משלימה את הרכישה כאן ואז מעבירה אותך למקטע ההובלה כדי להעסיק מוביל רשום.",
+    switchFlowTitle: "שנה את תהליך הרכישה",
+    switchFlowMessage: "חץ זה מאפשר לך לחזור ל-GoShopping ולבחור תהליך רכישה, סוג קונה או עסק אחר.",
     locating: "מאתר אותך כעת…",
     radiusPlaceholder: "רדיוס",
     brandPlaceholder: "מותג",
@@ -364,6 +430,12 @@ export const translations = {
     somethingWentWrong: "משהו השתבש במהלך העסקה."
   },
   hi: {
+    pickupCheckoutTitle: "चेकआउट — स्वयं प्राप्त करें",
+    pickupCheckoutMessage: "चेकआउट चुनने पर आपको विक्रेता से आइटम स्वयं लेना होगा। खरीद अब पूरी हो जाएगी.",
+    transportCheckoutTitle: "खरीद — परिवहन के लिए पूछें",
+    transportCheckoutMessage: "यह विकल्प यहां खरीद पूरी करता है, फिर आपको परिवहन अनुभाग में ले जाता है जहां पंजीकृत परिवहनकर्ता को नियुक्त कर सकते हैं.",
+    switchFlowTitle: "खरीद प्रक्रिया बदलें",
+    switchFlowMessage: "यह तीर आपको GoShopping पर वापस जाने और कोई अलग खरीद प्रक्रिया, खरीदार प्रकार या व्यवसाय चुनने देता है.",
     locating: "आपको ढूंढा जा रहा है…",
     radiusPlaceholder: "त्रिज्या",
     brandPlaceholder: "ब्रांड",
@@ -395,6 +467,12 @@ export const translations = {
     somethingWentWrong: "लेन-देन के दौरान कुछ गलत हो गया।"
   },
   am: {
+    pickupCheckoutTitle: "ይረክቡ — በራስ ይውሰዱ",
+    pickupCheckoutMessage: "ይረክቡን መምረጥ እቃውን ከሻጩ በራስዎ መውሰድ ያስፈልግዎታል። ግዢው አሁን ይጠናቀቃል።",
+    transportCheckoutTitle: "ግዢ — ትራንስፖርት ይጠይቁ",
+    transportCheckoutMessage: "ይህ አማራጭ ግዢውን እዚህ ያጠናቅቃል፣ ከዚያ ወደ ትራንስፖርት ክፍል ያስተላልፎ የተመዘገበ ትራንስፖርተር መቅጠር ይችላሉ።",
+    switchFlowTitle: "የግዢ ሂደትን ይቀይሩ",
+    switchFlowMessage: "ይህ ቀስት ወደ GoShopping መመለስ እና የተለየ የግዢ ሂደት፣ የገዢ አይነት ወይም ንግድ መምረጥ ያስችላል።",
     locating: "አሁን ቦታዎን እየተወደደ ነው…",
     radiusPlaceholder: "ርቀት",
     brandPlaceholder: "ምርት",

@@ -7,7 +7,6 @@ import { View, Text, TextInput, FlatList, TouchableOpacity, StyleSheet,
   Dimensions, ActivityIndicator, Animated, PanResponder, ScrollView, 
   Alert, KeyboardAvoidingView, TouchableWithoutFeedback, Keyboard, 
   Platform, Easing } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import MapView, { Marker, Polyline } from 'react-native-maps';
 import axios from 'axios';
 import * as Location from 'expo-location';
@@ -20,10 +19,10 @@ import { getCurrentUser, fetchUserAttributes } from 'aws-amplify/auth';
 import { listSokoAds, getBizna, getCompany, getSMAccount, listCovCreditSellers, listCvrdGroupLoans, listSMLoansCovereds, listBiznas } from '../../../../src/graphql/queries';
 import { createBenefitContributions2, createNonLoans, updateCompany, updateSMAccount, updateBizna, createMarketConsumption } from '../../../../src/graphql/mutations';
 import { getUrl } from 'aws-amplify/storage';
-import { formatAmountSync, convertForeignToKsh, getUserNationalityByEmail } from '../../../../src/utils/exchange';
 import { useExchange } from '../../../../src/contexts/ExchangeContext';
-import { nationalityToCode } from '../../../../src/utils/nationalityToCode';
+import { useUserCurrencyFormatter } from '../../../../src/hooks/useUserCurrencyFormatter';
 import { buildOsrmRouteUrl } from '../../../../src/config/osrm';
+import { safeNavigateFrom } from '../../../../src/utils/navigationHelper';
 import { FontAwesome } from '@expo/vector-icons';
 import { Image } from 'react-native';
 const client = generateClient();
@@ -42,6 +41,7 @@ const PLACEHOLDERS: Record<string,string> = {
   bizName: 'BizName'
 };
 function SalesItemMapScreenInner({ navigation }: { navigation: any }) {
+    const carouselTabClearance = 66;
     // Fetch signed-in user's email and then fetch Biznas
     const fetchUserEmailAndBiznas = async () => {
       console.log('fetchUserEmailAndBiznas CALLED');
@@ -97,7 +97,7 @@ function SalesItemMapScreenInner({ navigation }: { navigation: any }) {
       setShowBiznaModal(false);
     };
   // Shopping mode context
-  const { mode, setMode, selectedBizna, setSelectedBizna } = useShoppingMode();
+  const { mode, setMode, resetMode, selectedBizna, setSelectedBizna } = useShoppingMode();
   const [showModeModal, setShowModeModal] = useState(false);
   const [showBiznaModal, setShowBiznaModal] = useState(false);
   const [biznas, setBiznas] = useState<any[]>([]);
@@ -132,10 +132,13 @@ function SalesItemMapScreenInner({ navigation }: { navigation: any }) {
     const { i18n } = useTranslation();
     const lang = i18n.language ? i18n.language.split('-')[0] : 'en';
     const t = translations[lang] || translations.en;
-  const { nationality, ratesMap } = useExchange();
+  const { nationality } = useExchange();
   // Defensive: ensure nationality is a simple string (some flows return null or an object)
   const safeNationality = typeof nationality === 'string' ? nationality : (nationality && typeof nationality === 'object' && 'nationality' in nationality ? (nationality as any).nationality : null);
-  const natCode = nationalityToCode(safeNationality);
+  const {
+    formatAmount: formatUserCurrencyAmount,
+    isCurrencyAvailable,
+  } = useUserCurrencyFormatter(safeNationality);
   const [filters, setFilters] = useState({
     radius: '0.1 KM',
     brand: '',
@@ -202,6 +205,36 @@ function SalesItemMapScreenInner({ navigation }: { navigation: any }) {
   const [Ttl, setFilteredItems3] = useState<any[]>([]);
   const [company, setCompany] = useState<any | null>(null);
 
+  const getBuyerAvailableBalance = (buyer: any) => {
+    if (mode === 'B2B' && selectedBizna?.BusKntct) {
+      return Number(buyer?.earningsBal ?? buyer?.netEarnings ?? 0);
+    }
+    return Number(buyer?.balance ?? 0);
+  };
+
+  const authenticateSignedInSMAccount = async (attributes: any, enteredPassword: string) => {
+    const signedInEmail = String(
+      attributes?.email
+      || attributes?.preferred_username
+      || ''
+    ).trim();
+    if (!signedInEmail) {
+      throw new Error('Could not determine the signed-in user account.');
+    }
+    const smResult: any = await client.graphql({
+      query: getSMAccount,
+      variables: { awsemail: signedInEmail }
+    });
+    const signedInAccount = smResult?.data?.getSMAccount;
+    if (!signedInAccount) {
+      throw new Error('Could not find the signed-in SMAccount.');
+    }
+    if (String(signedInAccount.pw ?? '').trim() !== String(enteredPassword ?? '').trim()) {
+      throw new Error(t.incorrectPassword || 'Incorrect password.');
+    }
+    return { signedInEmail, signedInAccount };
+  };
+
   const createMarketConsumptionForItem = async (item: any, buyerId: string) => {
     const qty = quantities[item.id] || 1;
     const itemCost = parseFloat(item.sokoprice || '0') * qty;
@@ -212,7 +245,7 @@ function SalesItemMapScreenInner({ navigation }: { navigation: any }) {
           marketItemID: item.id,
           price: itemCost.toFixed(2),
           sellerID: item.sokokntct,
-          buyerID,
+          buyerID: buyerId,
           soldAt: Date.now(),
           sokoname: item.sokoname || '',
           itemBrand: item.itemBrand || item.sokoname || '',
@@ -228,7 +261,7 @@ function SalesItemMapScreenInner({ navigation }: { navigation: any }) {
     navigation.navigate('VwSalesDtls4Transport', { mode, selectedBizna });
   };
   const [OverallTotalDebit, setOverallTotalDebit] = useState(0);
-  const carouselPosition = useRef(new Animated.Value(SCREEN_HEIGHT * 0.4)).current;
+  const carouselPosition = useRef(new Animated.Value(carouselTabClearance)).current;
   const [isLoading2, setIsLoading2] = useState(false); // For Quick Checkout
   const [isLoadingTransport, setIsLoadingTransport] = useState(false); // For Purchase (Ask for Transport)
   const [isLoading, setIsLoading] = useState(false);
@@ -255,13 +288,13 @@ function SalesItemMapScreenInner({ navigation }: { navigation: any }) {
   useEffect(() => {
     const keyboardDidShowListener = Keyboard.addListener('keyboardDidShow', () => {
       Animated.spring(carouselPosition, {
-        toValue: SCREEN_HEIGHT * 0.25,
+        toValue: carouselTabClearance + 38,
         useNativeDriver: false
       }).start();
     });
     const keyboardDidHideListener = Keyboard.addListener('keyboardDidHide', () => {
       Animated.spring(carouselPosition, {
-        toValue: SCREEN_HEIGHT * 0.4,
+        toValue: carouselTabClearance,
         useNativeDriver: false
       }).start();
     });
@@ -269,18 +302,19 @@ function SalesItemMapScreenInner({ navigation }: { navigation: any }) {
       keyboardDidShowListener.remove();
       keyboardDidHideListener.remove();
     };
-  }, []);
+  }, [carouselTabClearance]);
 
   // Carousel drag
   const carouselPanResponder = useRef(PanResponder.create({
     onMoveShouldSetPanResponder: (_, gestureState) => Math.abs(gestureState.dy) > 10,
     onPanResponderMove: (_, gestureState) => {
-      carouselPosition.setValue(Math.min(Math.max(gestureState.moveY, SCREEN_HEIGHT * 0.2), SCREEN_HEIGHT * 0.8));
+      const nextBottom = carouselTabClearance - gestureState.dy;
+      carouselPosition.setValue(Math.min(Math.max(nextBottom, carouselTabClearance - 8), carouselTabClearance + 116));
     },
     onPanResponderRelease: (_, gestureState) => {
-      const finalY = gestureState.moveY;
-      let toValue = SCREEN_HEIGHT * 0.55;
-      if (finalY < SCREEN_HEIGHT * 0.4) toValue = SCREEN_HEIGHT * 0.3;else if (finalY > SCREEN_HEIGHT * 0.7) toValue = SCREEN_HEIGHT * 0.75;
+      const toValue = gestureState.dy < -20
+        ? carouselTabClearance + 116
+        : carouselTabClearance;
       Animated.spring(carouselPosition, {
         toValue,
         useNativeDriver: false
@@ -602,31 +636,36 @@ function SalesItemMapScreenInner({ navigation }: { navigation: any }) {
       // User account
       let sender;
       if (mode === 'B2B' && selectedBizna && selectedBizna.BusKntct) {
-        // Use Bizna as buyer
         const biznaResult: any = await client.graphql({
           query: getBizna,
           variables: { BusKntct: selectedBizna.BusKntct }
         });
         sender = biznaResult.data.getBizna;
-        // Optionally, you may want to check a Bizna password or other field here if needed
-        // For now, we skip password check for Bizna
         if (!sender) {
           if (modeParam === 'transport') setIsLoadingTransport(false); else setIsLoading2(false);
           Alert.alert(t.error, t.couldNotFindBiznaRecord);
           return;
         }
+        try {
+          await authenticateSignedInSMAccount(attributes, password);
+        } catch (authError) {
+          if (modeParam === 'transport') setIsLoadingTransport(false); else setIsLoading2(false);
+          Alert.alert(t.authenticationFailed, authError instanceof Error ? authError.message : t.incorrectPassword);
+          return;
+        }
       } else {
-        // Use user account as buyer (B2C)
         const userResult: any = await client.graphql({
           query: getSMAccount,
           variables: {
-            awsemail: attributes.email
+            awsemail: String(attributes.email || attributes.preferred_username || '').trim()
           }
         });
         sender = userResult.data.getSMAccount;
-        if (!sender || sender.pw !== password) {
+        try {
+          await authenticateSignedInSMAccount(attributes, password);
+        } catch (authError) {
           if (modeParam === 'transport') setIsLoadingTransport(false); else setIsLoading2(false);
-          Alert.alert(t.authenticationFailed, t.incorrectPassword);
+          Alert.alert(t.authenticationFailed, authError instanceof Error ? authError.message : t.incorrectPassword);
           return;
         }
       }
@@ -655,7 +694,7 @@ function SalesItemMapScreenInner({ navigation }: { navigation: any }) {
         const totalDebit = itemCost + fee;
         const benefit = fee * parseFloat(company.p2BBenCom) * 0.01;
         const compEarnings = fee - 2 * benefit;
-        if (parseFloat(sender.balance) < totalDebit) {
+        if (getBuyerAvailableBalance(sender) < totalDebit) {
           if (modeParam === 'transport') setIsLoadingTransport(false); else setIsLoading2(false);
           Alert.alert(t.insufficientFundsTitle, t.insufficientFunds);
           return;
@@ -675,9 +714,7 @@ function SalesItemMapScreenInner({ navigation }: { navigation: any }) {
           Alert.alert(t.couldNotFindAccount, item.bizName);
           return;
         }
-        // Convert itemCost (KES) to user's currency and attach symbol
-        const userCurrencyKey = natCode;
-        const itemCostDisplay = formatAmountSync(itemCost, userCurrencyKey, ratesMap);
+        const itemCostDisplay = formatUserCurrencyAmount(itemCost);
         const description = `${qty} ${item.itemUnit} of ${item.sokoname} @ $ ${itemCostDisplay} bought at ${item.bizName} ${item.businessType}`;
         if (!sellerTotals[item.sokokntct]) {
           sellerTotals[item.sokokntct] = {
@@ -772,20 +809,33 @@ function SalesItemMapScreenInner({ navigation }: { navigation: any }) {
         const feeForSeller = Number(totals.totalItemCost) > 0
           ? Number(totals.totalItemCost) * parseFloat(company.biznaCashSaleFee)
           : 0;
+        const nonLoanInput = {
+          recPhn: String(sokokntct || '').trim(),
+          senderPhn: String(
+            mode === 'B2B' && selectedBizna?.BusKntct
+              ? selectedBizna.BusKntct
+              : attributes.email || ''
+          ).trim(),
+          amount: Number(Number(totals.totalItemCost || 0).toFixed(2)),
+          description: String(totals.description?.join('\n') || 'GoShopping purchase'),
+          RecName: String(biz?.busName || biz?.busContact || sokokntct || 'Seller').trim(),
+          SenderName: String(
+            mode === 'B2B'
+              ? (selectedBizna?.busName || usrDtlsx?.busName || selectedBizna?.BusKntct || 'Business buyer')
+              : (usrDtlsx?.name || attributes.email || 'Buyer')
+          ).trim(),
+          status: mode === 'B2B' ? 'Biz2Biz' : 'Biz2Pal',
+          owner: String(allItemsID || sokokntct).trim(),
+          fees: Number(feeForSeller.toFixed(2))
+        };
+        if (!nonLoanInput.recPhn || !nonLoanInput.senderPhn || !nonLoanInput.owner) {
+          throw new Error('Cannot create transaction: missing recipient, sender, or purchase reference.');
+        }
+        console.log('[DEBUG] createNonLoans input:', nonLoanInput);
         await client.graphql({
           query: createNonLoans,
           variables: {
-            input: {
-              recPhn: sokokntct,
-              senderPhn: mode === 'B2B' && selectedBizna && selectedBizna.BusKntct ? selectedBizna.BusKntct : attributes.email,
-              amount: Number(totals.totalItemCost).toFixed(0),
-              description: totals.description.join('\n'),
-              RecName: biz ? biz.busName : '',
-              SenderName: mode === 'B2B' && selectedBizna && selectedBizna.busName ? selectedBizna.busName : usrDtlsx.name,
-              status: mode === 'B2B' ? 'Biz2Biz' : 'Biz2Pal',
-              owner: allItemsID,
-              fees: feeForSeller.toFixed(0)
-            }
+            input: nonLoanInput
           }
         });
       }
@@ -798,8 +848,8 @@ function SalesItemMapScreenInner({ navigation }: { navigation: any }) {
           variables: {
             input: {
               BusKntct: selectedBizna.BusKntct,
-              earningsBal: parseFloat(selectedBizna.earningsBal) - OverallTotalDebit,
-              netEarnings: parseFloat(selectedBizna.netEarnings) - OverallTotalDebit,
+              earningsBal: Number(sender?.earningsBal ?? selectedBizna.earningsBal ?? 0) - OverallTotalDebit,
+              netEarnings: Number(sender?.netEarnings ?? selectedBizna.netEarnings ?? 0) - OverallTotalDebit,
             }
           }
         });
@@ -910,7 +960,6 @@ function SalesItemMapScreenInner({ navigation }: { navigation: any }) {
       // User or Bizna account depending on shopping mode
       let sender;
       if (mode === 'B2B' && selectedBizna && selectedBizna.BusKntct) {
-        // Use Bizna as buyer
         const biznaResult: any = await client.graphql({
           query: getBizna,
           variables: { BusKntct: selectedBizna.BusKntct }
@@ -921,22 +970,32 @@ function SalesItemMapScreenInner({ navigation }: { navigation: any }) {
           Alert.alert(t.error, t.couldNotFindBiznaRecord);
           return;
         }
-        // Optionally, you may want to check a Bizna password or other field here if needed
+        try {
+          await authenticateSignedInSMAccount(attributes, password);
+        } catch (authError) {
+          setIsLoading(false);
+          Alert.alert(t.authenticationFailed, authError instanceof Error ? authError.message : t.incorrectPassword);
+          return;
+        }
       } else {
-        // Use user account as buyer (B2C)
         const userResult: any = await client.graphql({
           query: getSMAccount,
           variables: {
-            awsemail: attributes.email
+            awsemail: String(attributes.email || attributes.preferred_username || '').trim()
           }
         });
         sender = userResult.data.getSMAccount;
-        if (!sender || sender.pw !== password) {
+        try {
+          await authenticateSignedInSMAccount(attributes, password);
+        } catch (authError) {
           setIsLoading(false);
-          Alert.alert(t.authenticationFailed, t.incorrectPassword);
+          Alert.alert(t.authenticationFailed, authError instanceof Error ? authError.message : t.incorrectPassword);
           return;
         }
       }
+      const buyerId = mode === 'B2B' && selectedBizna && selectedBizna.BusKntct
+        ? selectedBizna.BusKntct
+        : attributes.email;
       const companyResult: any = await client.graphql({
         query: getCompany,
         variables: {
@@ -957,7 +1016,7 @@ function SalesItemMapScreenInner({ navigation }: { navigation: any }) {
         const totalDebit = itemCost + fee;
         const benefit = fee * parseFloat(company.p2BBenCom);
         const compEarnings = fee - 2 * benefit;
-        if (parseFloat(sender.balance) < totalDebit) {
+        if (getBuyerAvailableBalance(sender) < totalDebit) {
           setIsLoading(false);
           Alert.alert("Insufficient Funds");
           return;
@@ -970,9 +1029,9 @@ function SalesItemMapScreenInner({ navigation }: { navigation: any }) {
           }
         });
         const biz = bizResult.data.getBizna;
-        console.log('[DEBUG] getBizna result for', sokokntct, ':', biz);
+        console.log('[DEBUG] getBizna result for', item.sokokntct, ':', biz);
         if (!biz) {
-          console.warn('[DEBUG] getBizna returned undefined/null for', sokokntct, 'raw result:', bizResult);
+          console.warn('[DEBUG] getBizna returned undefined/null for', item.sokokntct, 'raw result:', bizResult);
         }
         if (!biz) {
           setIsLoading(false);
@@ -980,9 +1039,7 @@ function SalesItemMapScreenInner({ navigation }: { navigation: any }) {
             Alert.alert(t.success, t.transactionCompleted);
           return;
         }
-        // Convert itemCost (KES) to user's currency and attach symbol
-        const userCurrencyKey = natCode;
-        const itemCostDisplay = formatAmountSync(itemCost, userCurrencyKey, ratesMap);
+        const itemCostDisplay = formatUserCurrencyAmount(itemCost);
         const description = `${qty} ${item.itemUnit} of ${item.sokoname} @ ${itemCostDisplay} bought at ${item.bizName} ${item.businessType}`;
         if (!sellerTotals[item.sokokntct]) {
           sellerTotals[item.sokokntct] = {
@@ -1048,7 +1105,7 @@ function SalesItemMapScreenInner({ navigation }: { navigation: any }) {
           usrDts = usrDt.data.getSMAccount;
         }
         // Defensive: check before every use of biz and all mutation values
-        if (biz) {
+        if (biz && modeParam !== 'transport') {
           const netEarnings = isNaN(parseFloat(biz.netEarnings)) ? 0 : parseFloat(biz.netEarnings);
           const earningsBal = isNaN(parseFloat(biz.earningsBal)) ? 0 : parseFloat(biz.earningsBal);
           const benefitsAmount = isNaN(parseFloat(biz.benefitsAmount)) ? 0 : parseFloat(biz.benefitsAmount);
@@ -1068,37 +1125,52 @@ function SalesItemMapScreenInner({ navigation }: { navigation: any }) {
         const feeForSeller2 = Number(totalInKes) > 0
           ? Number(totalInKes) * parseFloat(company.biznaCashSaleFee)
           : 0;
+        const nonLoanInput = {
+          recPhn: String(sokokntct || '').trim(),
+          senderPhn: String(
+            mode === 'B2B' && selectedBizna?.BusKntct
+              ? selectedBizna.BusKntct
+              : attributes.email || ''
+          ).trim(),
+          amount: Number(Number(totalInKes || 0).toFixed(2)),
+          description: String(totals.description?.join('\n') || 'GoShopping purchase'),
+          RecName: String(biz?.busName || biz?.busContact || sokokntct || 'Seller').trim(),
+          SenderName: String(
+            mode === 'B2B'
+              ? (selectedBizna?.busName || usrDts?.busName || selectedBizna?.BusKntct || 'Business buyer')
+              : (usrDts?.name || attributes.email || 'Buyer')
+          ).trim(),
+          status: 'DeliveryPayment',
+          owner: String(allItemsID || sokokntct).trim(),
+          fees: Number(feeForSeller2.toFixed(2))
+        };
+        if (!nonLoanInput.recPhn || !nonLoanInput.senderPhn || !nonLoanInput.owner) {
+          throw new Error('Cannot create transaction: missing recipient, sender, or purchase reference.');
+        }
+        console.log('[DEBUG] createNonLoans input:', nonLoanInput);
         await client.graphql({
           query: createNonLoans,
           variables: {
-            input: {
-              recPhn: sokokntct,
-              senderPhn: mode === 'B2B' && selectedBizna && selectedBizna.BusKntct ? selectedBizna.BusKntct : attributes.email,
-              amount: totalInKes.toFixed(0),
-              description: totals.description.join('\n'),
-              RecName: biz ? biz.busName : '',
-              SenderName: mode === 'B2B' && selectedBizna && selectedBizna.busName ? selectedBizna.busName : usrDts.name,
-              status: 'DeliveryPayment',
-              owner: allItemsID, 
-              fees: feeForSeller2.toFixed(0)
-            }
+            input: nonLoanInput
           }
         });
       }
 
       // Update company
-      await client.graphql({
-        query: updateCompany,
-        variables: {
-          input: {
-            AdminId: "BaruchHabaB'ShemAdonai2",
-            companyEarningBal: totalCompanyEarnings + parseFloat(company.companyEarningBal),
-            companyEarning: totalCompanyEarnings + parseFloat(company.companyEarning),
-            ttlNonLonssRecSM: (totalCostKes || totalCost) + parseFloat(company.ttlNonLonssRecSM),
-            ttlNonLonssSentSM: (totalCostKes || totalCost) + parseFloat(company.ttlNonLonssSentSM)
+      if (modeParam !== 'transport') {
+        await client.graphql({
+          query: updateCompany,
+          variables: {
+            input: {
+              AdminId: "BaruchHabaB'ShemAdonai2",
+              companyEarningBal: totalCompanyEarnings + parseFloat(company.companyEarningBal),
+              companyEarning: totalCompanyEarnings + parseFloat(company.companyEarning),
+              ttlNonLonssRecSM: (totalCostKes || totalCost) + parseFloat(company.ttlNonLonssRecSM),
+              ttlNonLonssSentSM: (totalCostKes || totalCost) + parseFloat(company.ttlNonLonssSentSM)
+            }
           }
-        }
-      });
+        });
+      }
 
       // Update user or Bizna + contribution based on shopping mode
       if (mode === 'B2B' && selectedBizna && selectedBizna.BusKntct) {
@@ -1107,9 +1179,11 @@ function SalesItemMapScreenInner({ navigation }: { navigation: any }) {
           variables: {
             input: {
               BusKntct: selectedBizna.BusKntct,
-              earningsBal: parseFloat(sender.earningsBal) - OverallTotalDebit,
-              netEarnings: parseFloat(sender.netEarnings) - OverallTotalDebit,
-              benefitsAmount: parseFloat(sender.benefitsAmount) + totalBenefit
+              earningsBal: Number(sender?.earningsBal ?? selectedBizna.earningsBal ?? 0) - OverallTotalDebit,
+              netEarnings: Number(sender?.netEarnings ?? selectedBizna.netEarnings ?? 0) - OverallTotalDebit,
+              benefitsAmount: modeParam === 'transport'
+                ? Number(sender?.benefitsAmount ?? selectedBizna.benefitsAmount ?? 0)
+                : Number(sender?.benefitsAmount ?? selectedBizna.benefitsAmount ?? 0) + totalBenefit
             }
           }
         });
@@ -1121,36 +1195,44 @@ function SalesItemMapScreenInner({ navigation }: { navigation: any }) {
               awsemail: attributes.email,
               ttlNonLonsSentSM: parseFloat(sender.ttlNonLonsSentSM) + (totalCostKes || totalCost),
               balance: parseFloat(sender.balance) - OverallTotalDebit,
-              benefitsAmount: parseFloat(sender.benefitsAmount) + totalBenefit
+              benefitsAmount: modeParam === 'transport'
+                ? parseFloat(sender.benefitsAmount)
+                : parseFloat(sender.benefitsAmount) + totalBenefit
             }
           }
         });
       }
-      await client.graphql({
-        query: createBenefitContributions2,
-        variables: {
-          input: {
+      if (modeParam !== 'transport') {
+        await client.graphql({
+          query: createBenefitContributions2,
+          variables: {
+            input: {
             benefitsID: "String",
-            benefactorAc: cart.map(item => item.sokokntct).join(", "),
-            benefactorPhone: cart.map(item => item.bizName).join(", "),
-            beneficiaryAc: attributes.email,
-            beneficiaryPhone: attributes.phone_number || "String",
-            creatorEmail: attributes.email,
-            prodName: cart.map(item => item.sokoname).join(", "),
-            creatorName: sender.name,
-            owner: user.userId,
+            benefactorAc: String(cart.map(item => item.sokokntct).filter(Boolean).join(", ") || "String"),
+            benefactorPhone: String(cart.map(item => item.bizName).filter(Boolean).join(", ") || "String"),
+            beneficiaryAc: String(buyerId || (mode === 'B2B' ? selectedBizna?.BusKntct : attributes.email) || "String"),
+            beneficiaryPhone: String(mode === 'B2B' && selectedBizna?.BusKntct ? selectedBizna.BusKntct : (attributes.phone_number || attributes.email || "String")),
+            creatorEmail: String(mode === 'B2B' && selectedBizna?.BusKntct ? selectedBizna.BusKntct : (attributes.email || "String")),
+            prodName: String(cart.map(item => item.sokoname).filter(Boolean).join(", ") || "GoShopping purchase"),
+            creatorName: String(
+              mode === 'B2B'
+                ? (sender?.busName || selectedBizna?.busName || selectedBizna?.BusKntct || "Business buyer")
+                : (sender?.name || attributes.email || "Buyer")
+            ),
+            owner: String(mode === 'B2B' && selectedBizna?.BusKntct ? selectedBizna.BusKntct : (user?.userId || attributes.email || "String")),
             prodCost: 0,
-            benefitsAmount: totalBenefit,
-            beneficiaryType: "Pal",
-            prodDesc: cart.map(item => {
+            benefitsAmount: Number(totalBenefit || 0),
+            beneficiaryType: mode === 'B2B' ? "Biz" : "Pal",
+            prodDesc: String(cart.map(item => {
               const qty = quantities[item.id] || 1;
-              return `${qty} ${item.itemUnit} ${item.sokoname}`;
-            }).join("; "),
+              return `${qty} ${item.itemUnit || "item"} ${item.sokoname || "purchase"}`;
+            }).join("; ") || "GoShopping purchase"),
             benefitStatus: "Active",
-            amount: totalBenefit
+            amount: Number(totalBenefit || 0)
+            }
           }
-        }
-      });
+        });
+      }
       setCart([]);
       setQuantities({});
       setPassword('');
@@ -1278,7 +1360,8 @@ function SalesItemMapScreenInner({ navigation }: { navigation: any }) {
               style={{ marginVertical: 8, padding: 12, backgroundColor: '#2a7be4', borderRadius: 8, width: 240, alignItems: 'center' }}
               onPress={() => {
                 setShowPurchaseFlowModal(false);
-                navigation.navigate('PartialPayFlow');
+                resetMode();
+                safeNavigateFrom(navigation, 'PartialPayFlow');
               }}
             >
               <Text style={{ color: 'white', fontWeight: 'bold' }}>Partially Pay For Item</Text>
@@ -1346,7 +1429,7 @@ function SalesItemMapScreenInner({ navigation }: { navigation: any }) {
                 ]}
               >
                 <Text style={styles.itemText} numberOfLines={1}>
-                  {formatAmountSync(Number(activeItem.sokoprice), natCode, ratesMap)}
+                  {formatUserCurrencyAmount(Number(activeItem.sokoprice))}
                 </Text>
               </View>
             </>
@@ -1386,7 +1469,28 @@ function SalesItemMapScreenInner({ navigation }: { navigation: any }) {
           </Animated.View>
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.purchaseTypeIcon} onPress={() => navigation.navigate('PartialPayFlow')}>
+        <TouchableOpacity
+          style={styles.purchaseTypeIcon}
+          onPress={() => {
+            Alert.alert(
+              t.switchFlowTitle,
+              t.switchFlowMessage,
+              [
+                { text: t.cancel || 'Cancel', style: 'cancel' },
+                {
+                  text: t.continue || 'Continue',
+                  onPress: () => {
+                    resetMode();
+                    setSelectedPurchaseFlow(null);
+                    setShowPurchaseFlowModal(true);
+                    setShowModeModal(false);
+                    setShowBiznaModal(false);
+                  }
+                }
+              ]
+            );
+          }}
+        >
           <FontAwesome name="arrows-h" size={20} color="#333" />
         </TouchableOpacity>
       </View>
@@ -1442,7 +1546,7 @@ function SalesItemMapScreenInner({ navigation }: { navigation: any }) {
       {/* Responsive Carousel */}
       {showCarousel ? (
         <Animated.View style={[styles.carouselContainer, {
-          top: carouselPosition
+          bottom: carouselPosition
         }]} {...carouselPanResponder.panHandlers}>
           <TouchableOpacity style={styles.carouselCloseButton} onPress={() => setShowCarousel(false)}>
             <FontAwesome name="times" size={16} color="#333" />
@@ -1482,7 +1586,7 @@ function SalesItemMapScreenInner({ navigation }: { navigation: any }) {
             paddingRight: 10
           }}>
                   <Text style={styles.text}>
-                    [{qty}×{item.unitQuantity}] {item.itemUnit} {item.itemBrand} {item.sokoname} @ {formatAmountSync(Number(item.sokoprice), natCode, ratesMap)} at {item.bizName} ({item.businessType}) = {formatAmountSync(Number(total), natCode, ratesMap)}
+                    [{qty}×{item.unitQuantity}] {item.itemUnit} {item.itemBrand} {item.sokoname} @ {formatUserCurrencyAmount(Number(item.sokoprice))} at {item.bizName} ({item.businessType}) = {formatUserCurrencyAmount(Number(total))}
                     {'\n'}{item.bizContact} | {t.longPressToAdd}
                   </Text>
 
@@ -1539,7 +1643,7 @@ function SalesItemMapScreenInner({ navigation }: { navigation: any }) {
                       <View style={{ flex: 1 }}>
                         <Text style={styles.cartItemTitle}>{item.sokoname}</Text>
                         <Text style={styles.cartItemSubtitle}>
-                          {formatAmountSync(Number(item.sokoprice), natCode, ratesMap)} × {quantities[item.id] || 1}
+                          {formatUserCurrencyAmount(Number(item.sokoprice))} × {quantities[item.id] || 1}
                         </Text>
                       </View>
                       <TouchableOpacity onPress={() => removeFromCart(item.id)}>
@@ -1548,19 +1652,59 @@ function SalesItemMapScreenInner({ navigation }: { navigation: any }) {
                     </View>
                   ))}
                   <View style={styles.cartFooter}>
-                    <Text style={styles.cartTotal}>Total: {formatAmountSync(Number(OverallTotalDebit), natCode, ratesMap)}</Text>
-                    <TextInput
-                      placeholder={t.enterPassword}
-                      secureTextEntry={!isPasswordVisible}
-                      value={password}
-                      onChangeText={setPassword}
-                      style={styles.partialAmountInput}
-                    />
-                    <TouchableOpacity onPress={() => validateAndTransact()} style={styles.startBtn}>
+                    <Text style={styles.cartTotal}>Total: {formatUserCurrencyAmount(Number(OverallTotalDebit))}</Text>
+                    <View style={styles.passwordInputRow}>
+                      <TextInput
+                        placeholder={t.enterPassword}
+                        secureTextEntry={!isPasswordVisible}
+                        value={password}
+                        onChangeText={setPassword}
+                        style={[styles.partialAmountInput, { flex: 1 }]}
+                      />
+                      <TouchableOpacity
+                        onPress={() => setIsPasswordVisible(!isPasswordVisible)}
+                        style={styles.passwordVisibilityButton}
+                        accessibilityRole="button"
+                        accessibilityLabel={isPasswordVisible ? 'Hide password' : 'Show password'}
+                      >
+                        <FontAwesome name={isPasswordVisible ? 'eye' : 'eye-slash'} size={18} color="#666" />
+                      </TouchableOpacity>
+                    </View>
+                    <TouchableOpacity
+                      onPress={() => {
+                        Alert.alert(
+                          t.pickupCheckoutTitle,
+                          t.pickupCheckoutMessage,
+                          [
+                            { text: t.cancel || 'Cancel', style: 'cancel' },
+                            { text: t.continue || 'Continue', onPress: () => validateAndTransact() }
+                          ]
+                        );
+                      }}
+                      style={styles.startBtn}
+                    >
                       {isLoading ? <ActivityIndicator color="#fff" /> : <Text style={styles.btnText}>{t.quickCheckout}</Text>}
                     </TouchableOpacity>
-                    <TouchableOpacity onPress={() => validateAndTransact2('transport')} style={[styles.startBtn, { marginTop: 10, backgroundColor: '#2a7be4' }]}>
-                      {isLoadingTransport ? <ActivityIndicator color="#fff" /> : <Text style={[styles.btnText, { fontWeight: 'bold' }]}>Purchase (Ask for Transport)</Text>}
+                    <TouchableOpacity
+                      onPress={() => {
+                        Alert.alert(
+                          t.transportCheckoutTitle,
+                          t.transportCheckoutMessage,
+                          [
+                            { text: t.cancel || 'Cancel', style: 'cancel' },
+                            { text: t.continue || 'Continue', onPress: () => validateAndTransact2('transport') }
+                          ]
+                        );
+                      }}
+                      style={[styles.startBtn, styles.transportButton]}
+                    >
+                      {isLoadingTransport ? (
+                        <ActivityIndicator color="#fff" />
+                      ) : (
+                        <Text style={[styles.btnText, styles.transportButtonText]}>
+                          Purchase (Ask for Transport)
+                        </Text>
+                      )}
                     </TouchableOpacity>
                   </View>
                 </>
@@ -1619,7 +1763,9 @@ const styles = StyleSheet.create({
     top: 0,
     right: 0,
     bottom: 0,
-    zIndex: 200,
+    zIndex: 50,
+    elevation: 2,
+    overflow: 'hidden',
     pointerEvents: 'none'
   },
   mapConnectorLine: {
@@ -1629,7 +1775,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#333',
     opacity: 0.9,
     borderRadius: 1,
-    zIndex: 201
+    zIndex: 1
   },
   mapTextChip: {
     position: 'absolute',
@@ -1640,7 +1786,7 @@ const styles = StyleSheet.create({
     maxWidth: SCREEN_WIDTH * 0.42,
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.45)',
-    zIndex: 202
+    zIndex: 1
   },
   itemConnectorLine: {
     backgroundColor: '#e58d29'
@@ -1726,8 +1872,11 @@ const styles = StyleSheet.create({
   },
   carouselContainer: {
     position: 'absolute',
+    bottom: 66,
     width: SCREEN_WIDTH,
-    paddingVertical: 8
+    paddingVertical: 8,
+    zIndex: 2000,
+    elevation: 30
   },
   carouselCloseButton: {
     position: 'absolute',
@@ -1850,11 +1999,32 @@ const styles = StyleSheet.create({
     color: '#222',
     fontSize: 12
   },
+  passwordInputRow: {
+    flexDirection: 'row',
+    alignItems: 'center'
+  },
+  passwordVisibilityButton: {
+    height: 36,
+    marginBottom: 8,
+    paddingHorizontal: 10,
+    justifyContent: 'center'
+  },
   startBtn: {
     backgroundColor: '#2e8b57',
     paddingVertical: 10,
     borderRadius: 6,
     alignItems: 'center'
+  },
+  transportButton: {
+    marginTop: 10,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+    backgroundColor: '#2a7be4'
+  },
+  transportButtonText: {
+    fontWeight: 'bold',
+    textAlign: 'center',
+    paddingHorizontal: 4
   },
   btnText: { color: '#fff', fontWeight: 'bold' },
   cartIcon: {

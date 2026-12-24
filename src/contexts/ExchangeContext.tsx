@@ -3,7 +3,12 @@ import { generateClient } from 'aws-amplify/api';
 import { getSMAccount, listExRates } from '../graphql/queries';
 import { updateExRates, createExRates } from '../graphql/mutations';
 import { getCurrentUser, fetchUserAttributes } from 'aws-amplify/auth';
-import { fetchLiveRatesByBaseCurrency, buildCHFBasedRatesFromLive } from '../utils/exchange';
+import {
+  buildCHFBasedRatesFromLive,
+  convertCHFToUserCurrency,
+  fetchLiveRatesByBaseCurrency,
+  formatAmountSync,
+} from '../utils/exchange';
 
 const client = generateClient();
 
@@ -12,8 +17,8 @@ type Rate = { cur: string; buyingPrice: number; sellingPrice: number; symbol?: s
 type ExchangeContextValue = {
   nationality: string | null;
   ratesMap: Record<string, Rate> | null;
-  formatAmount: (amountKsh: number) => Promise<string>;
-  convert: (amountKsh: number) => Promise<number>;
+  formatAmount: (amountCHF: number) => Promise<string>;
+  convert: (amountCHF: number) => Promise<number>;
   refreshRates: () => Promise<void>;
 };
 
@@ -45,25 +50,12 @@ export const ExchangeProvider = ({ children }: { children: ReactNode }) => {
     init();
   }, []);
 
-  const formatAmount = async (amountKsh: number) => {
-    try {
-      const nat = nationality;
-      if (!nat || !ratesMap) return `CHF ${amountKsh.toFixed(2)}`;
-      const r = ratesMap[nat];
-      if (!r) return `CHF ${amountKsh.toFixed(2)}`;
-      const converted = amountKsh * r.buyingPrice;
-      const symbol = r.symbol || 'Ksh';
-      return `${symbol} ${converted.toFixed(2)}`;
-    } catch (e) {
-      return `CHF ${amountKsh.toFixed(2)}`;
-    }
+  const formatAmount = async (amountCHF: number) => {
+    return formatAmountSync(amountCHF, nationality || undefined, ratesMap || undefined);
   };
 
-  const convert = async (amountKsh: number) => {
-    if (!nationality || !ratesMap) return amountKsh;
-    const r = ratesMap[nationality];
-    if (!r) return amountKsh;
-    return amountKsh * r.buyingPrice;
+  const convert = async (amountCHF: number) => {
+    return convertCHFToUserCurrency(amountCHF, nationality || '');
   };
 
   const refreshRates = async () => {

@@ -7,9 +7,11 @@ jest.mock('aws-amplify/api', () => {
 });
 
 import {
+  buildCHFBasedRatesFromLive,
   convertCHFToUserCurrency,
   convertUserCurrencyToCHF,
   formatAmountSync,
+  getExchangeRateFromMap,
 } from './exchange';
 
 const mockGraphql = require('aws-amplify/api').__mockGraphql as jest.Mock;
@@ -44,6 +46,38 @@ describe('CHF-based currency conversion', () => {
     expect(formatAmountSync(2, 'Kenya', {
       KES: { buyingPrice: '120', symbol: 'Ksh' },
     })).toBe('Ksh 240.00');
+  });
+
+  it('resolves rate maps by country code and currency ISO key', () => {
+    const rates = {
+      KES: { sellingPrice: '125', buyingPrice: '120', symbol: 'Ksh' },
+    };
+
+    expect(getExchangeRateFromMap('KE', rates)).toEqual({
+      sellingPrice: 125,
+      buyingPrice: 120,
+      symbol: 'Ksh',
+    });
+    expect(getExchangeRateFromMap('Kenya', rates)).toEqual({
+      sellingPrice: 125,
+      buyingPrice: 120,
+      symbol: 'Ksh',
+    });
+  });
+
+  it('builds live exchange rates using the database rate key', () => {
+    expect(buildCHFBasedRatesFromLive(
+      { KES: 120, USD: 1.1 },
+      {
+        KES: { symbol: 'Ksh' },
+        USD: { symbol: '$' },
+        CHF: { symbol: 'CHF' },
+      },
+    )).toEqual({
+      KES: { buyingPrice: 120, sellingPrice: 120, symbol: 'Ksh' },
+      USD: { buyingPrice: 1.1, sellingPrice: 1.1, symbol: '$' },
+      CHF: { buyingPrice: 1, sellingPrice: 1, symbol: 'CHF' },
+    });
   });
 
   it('does not silently treat an unavailable rate as a one-to-one conversion', async () => {

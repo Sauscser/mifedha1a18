@@ -1,6 +1,8 @@
 // translation.tsx for PartialPayFlow screen/component
 export const translations = {
   en: {
+    switchFlowTitle: "Change Purchase Flow",
+    switchFlowMessage: "This arrow lets you return to GoShopping and choose a different purchase flow, buyer type, or business.",
     selectBuyerType: "Select Buyer Type",
     palIndividual: "Pal (Individual)",
     bizBusiness: "Biz (Business)",
@@ -62,6 +64,8 @@ export const translations = {
     locating: "Getting your location..."
   },
   ar: {
+    switchFlowTitle: "تغيير مسار الشراء",
+    switchFlowMessage: "تتيح لك هذا السهم العودة إلى GoShopping واختيار مسار شراء مختلف أو نوع مشتري أو شركة.",
     selectBuyerType: "اختر نوع المشتري",
     palIndividual: "صديق (فرد)",
     bizBusiness: "عمل (نشاط تجاري)",
@@ -113,6 +117,8 @@ export const translations = {
     locating: "جار الحصول على موقعك..."
   },
   zh: {
+    switchFlowTitle: "更改购买流程",
+    switchFlowMessage: "此箭头可让您返回 GoShopping，并选择不同的购买流程、买家类型或企业。",
     selectBuyerType: "选择买家类型",
     palIndividual: "个人",
     bizBusiness: "商业",
@@ -163,6 +169,8 @@ export const translations = {
     locating: "获取您的位置中..."
   },
   ru: {
+    switchFlowTitle: "Изменить способ покупки",
+    switchFlowMessage: "Эта стрелка позволяет вернуться в GoShopping и выбрать другой способ покупки, тип покупателя или бизнес.",
     selectBuyerType: "Выберите тип покупателя",
     palIndividual: "Индивидуальный",
     bizBusiness: "Бизнес",
@@ -213,6 +221,8 @@ export const translations = {
     locating: "Получение вашего местоположения..."
   },
   sw: {
+    switchFlowTitle: "Badilisha Mkondo wa Ununuzi",
+    switchFlowMessage: "Mshale huu hukuwezesha kurudi GoShopping na kuchagua mkondo tofauti wa ununuzi, aina ya mnunuzi, au biashara.",
     selectBuyerType: "Chagua aina ya mnunuzi",
     palIndividual: "Pal (Mtu binafsi)",
     bizBusiness: "Biz (Biashara)",
@@ -262,6 +272,8 @@ export const translations = {
     locating: "Inakupata sasa…"
   },
   fr: {
+    switchFlowTitle: "Changer le mode d’achat",
+    switchFlowMessage: "Cette flèche vous permet de revenir à GoShopping afin de choisir un autre mode d’achat, type d’acheteur ou entreprise.",
     selectBuyerType: "Sélectionnez le type d'acheteur",
     palIndividual: "Particulier",
     bizBusiness: "Entreprise",
@@ -311,6 +323,8 @@ export const translations = {
     locating: "Localisation en cours…"
   },
   es: {
+    switchFlowTitle: "Cambiar flujo de compra",
+    switchFlowMessage: "Esta flecha te permite volver a GoShopping y elegir otro flujo de compra, tipo de comprador o negocio.",
     selectBuyerType: "Seleccionar tipo de comprador",
     palIndividual: "Pal (Individual)",
     bizBusiness: "Biz (Negocio)",
@@ -360,6 +374,8 @@ export const translations = {
     locating: "Localizándote ahora…"
   },
   de: {
+    switchFlowTitle: "Kaufablauf ändern",
+    switchFlowMessage: "Dieser Pfeil führt Sie zurück zu GoShopping, damit Sie einen anderen Kaufablauf, Käufertyp oder ein anderes Geschäft auswählen können.",
     selectBuyerType: "Wählen Sie den Käufertyp",
     palIndividual: "Pal (Einzelperson)",
     bizBusiness: "Biz (Geschäft)",
@@ -409,6 +425,8 @@ export const translations = {
     locating: "Standort wird ermittelt…"
   },
   pt: {
+    switchFlowTitle: "Alterar fluxo de compra",
+    switchFlowMessage: "Esta seta permite voltar ao GoShopping e escolher outro fluxo de compra, tipo de comprador ou negócio.",
     selectBuyerType: "Selecione o tipo de comprador",
     palIndividual: "Pal (Indivíduo)",
     bizBusiness: "Biz (Negócio)",
@@ -458,6 +476,8 @@ export const translations = {
     locating: "Localizando você agora…"
   },
   it: {
+    switchFlowTitle: "Cambia modalità di acquisto",
+    switchFlowMessage: "Questa freccia permette di tornare a GoShopping e scegliere un'altra modalità di acquisto, tipo di acquirente o azienda.",
     selectBuyerType: "Seleziona tipo di acquirente",
     palIndividual: "Pal (Individuo)",
     bizBusiness: "Biz (Attività)",
@@ -507,6 +527,8 @@ export const translations = {
     locating: "Ti stiamo localizzando…"
   },
   he: {
+    switchFlowTitle: "שנה את תהליך הרכישה",
+    switchFlowMessage: "חץ זה מאפשר לך לחזור ל-GoShopping ולבחור תהליך רכישה, סוג קונה או עסק אחר.",
     selectBuyerType: "בחר סוג קונה",
     palIndividual: "Pal (פרט)",
     bizBusiness: "Biz (עסק)",
@@ -556,6 +578,8 @@ export const translations = {
     locating: "מאתר אותך כעת…"
   },
   hi: {
+    switchFlowTitle: "खरीद प्रक्रिया बदलें",
+    switchFlowMessage: "यह तीर आपको GoShopping पर वापस जाने और कोई अलग खरीद प्रक्रिया, खरीदार प्रकार या व्यवसाय चुनने देता है.",
     selectBuyerType: "खरीदार का प्रकार चुनें",
     palIndividual: "Pal (व्यक्तिगत)",
     bizBusiness: "Biz (व्यापार)",
@@ -605,6 +629,8 @@ export const translations = {
     locating: "अभी आपका पता लगा रहे हैं…"
   },
   am: {
+    switchFlowTitle: "የግዢ ሂደትን ይቀይሩ",
+    switchFlowMessage: "ይህ ቀስት ወደ GoShopping መመለስ እና የተለየ የግዢ ሂደት፣ የገዢ አይነት ወይም ንግድ መምረጥ ያስችላል።",
     selectBuyerType: "ተገዛች ዓይነት ይምረጡ",
     palIndividual: "Pal (ግለሰብ)",
     bizBusiness: "Biz (ተጣራ)",

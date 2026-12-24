@@ -79,6 +79,21 @@ const parseExchangeRate = (rates: {
   };
 };
 
+export function getExchangeRateFromMap(
+  nationality: string | null | undefined,
+  ratesMap?: Record<string, any> | null,
+): { sellingPrice: number; buyingPrice: number; symbol?: string } | null {
+  if (!nationality?.trim()) return null;
+  if (isChfCurrency(nationality)) {
+    return { sellingPrice: 1, buyingPrice: 1, symbol: BASE_EXCHANGE_SYMBOL };
+  }
+  if (!ratesMap) return null;
+
+  const candidates = buildLookupCandidates(nationality).map(normalizeKey);
+  const rateKey = Object.keys(ratesMap).find(key => candidates.includes(normalizeKey(key)));
+  return rateKey ? parseExchangeRate(ratesMap[rateKey]) : null;
+}
+
 const isChfCurrency = (nationality: string) => {
   const trimmed = nationality.trim();
   const countryCode = nationalityToCode(trimmed)
@@ -210,9 +225,8 @@ export function formatAmountSync(amountCHF: number, nationality?: string, ratesM
     if (!ratesMap) return `${symbolFallback} ${amountCHF.toFixed(2)}`;
     const candidates = buildLookupCandidates(nationality).map(normalizeKey);
     const rateKey = Object.keys(ratesMap).find(key => candidates.includes(normalizeKey(key)));
-    const r = rateKey ? ratesMap[rateKey] : undefined;
-    if (!r) return `${symbolFallback} ${amountCHF.toFixed(2)}`;
-    const buyingPrice = Number(r.buyingPrice);
+    const rate = rateKey ? ratesMap[rateKey] : undefined;
+    const buyingPrice = Number(rate?.buyingPrice);
     if (!Number.isFinite(buyingPrice) || buyingPrice <= 0) {
       return `${symbolFallback} ${amountCHF.toFixed(2)}`;
     }
@@ -220,7 +234,7 @@ export function formatAmountSync(amountCHF: number, nationality?: string, ratesM
     const countryCode = nationalityToCode(nationality)
       || (nationality.trim().length === 2 ? nationality.trim().toUpperCase() : undefined);
     const currencyIso = countryCode ? countryToCurrency[countryCode] : undefined;
-    const symbol = r.symbol || currencyIso || symbolFallback;
+    const symbol = rate.symbol || currencyIso || symbolFallback;
     return `${symbol} ${converted.toFixed(2)}`;
   } catch (e) {
     return `${symbolFallback} ${amountCHF.toFixed(2)}`;
@@ -288,13 +302,18 @@ export function buildCHFBasedRatesFromLive(
 ): Record<string, { buyingPrice: number; sellingPrice: number; symbol?: string }> {
   const result: Record<string, { buyingPrice: number; sellingPrice: number; symbol?: string }> = {};
 
-  Object.entries(ratesMap).forEach(([countryCode, row]) => {
-    const upperCountryCode = countryCode.trim().toUpperCase();
-    const currencyIso = countryToCurrency[upperCountryCode];
+  const currencyIsos = new Set(Object.values(countryToCurrency));
+  Object.entries(ratesMap).forEach(([rateKey, row]) => {
+    const key = rateKey.trim();
+    const upperKey = key.toUpperCase();
+    const countryCode = nationalityToCode(key) || (upperKey.length === 2 ? upperKey : undefined);
+    const currencyIso = countryCode
+      ? countryToCurrency[countryCode]
+      : currencyIsos.has(upperKey) ? upperKey : undefined;
     if (!currencyIso) return;
 
     if (currencyIso === BASE_EXCHANGE_CURRENCY_ISO) {
-      result[upperCountryCode] = {
+      result[key] = {
         buyingPrice: 1,
         sellingPrice: 1,
         symbol: row.symbol || BASE_EXCHANGE_SYMBOL
@@ -304,7 +323,7 @@ export function buildCHFBasedRatesFromLive(
 
     const liveRate = liveRates[currencyIso];
     if (liveRate == null || !Number.isFinite(liveRate) || liveRate <= 0) return;
-    result[upperCountryCode] = {
+    result[key] = {
       buyingPrice: liveRate,
       sellingPrice: liveRate,
       symbol: row.symbol || currencyIso

@@ -13,9 +13,8 @@ import { createAveragePrices, createSokoAd } from '../../../src/graphql/mutation
 import { getSMAccount, getBizna, listPersonels, listAveragePrices } from '../../../src/graphql/queries';
 import { useRoute } from '@react-navigation/native';
 import { useExchange } from '../../../src/contexts/ExchangeContext';
-import { formatAmountSync } from '../../../src/utils/exchange';
+import { convertUserCurrencyToCHF, getCurrencyIsoFromCountryCode, getExchangeRateFromMap } from '../../../src/utils/exchange';
 import { nationalityToCode } from '../../../src/utils/nationalityToCode';
-import { convertForeignToKsh } from '../../../src/utils/exchange';
 
 const client = generateClient();
 const MAX_IMAGE_SIZE_MB = 5;
@@ -61,11 +60,15 @@ const CreateBiz = () => {
   const [itemPhotoUri, setItemPhotoUri] = useState(null);
   const [photoLoading, setPhotoLoading] = useState(false);
   const [businessOwnerNationality, setBusinessOwnerNationality] = useState<string | null>(null);
-  const PriceInKsh = convertForeignToKsh(formData.itemPrice, businessOwnerNationality);
   const route = useRoute();
   const pulseAnim = useRef(new Animated.Value(1)).current;
   const [isUrlValid, setIsUrlValid] = useState(false);
-  const { nationality, ratesMap } = useExchange();
+  const { ratesMap } = useExchange();
+  const ownerCountryCode = nationalityToCode(businessOwnerNationality);
+  const ownerCurrencyIso = ownerCountryCode ? getCurrencyIsoFromCountryCode(ownerCountryCode) : null;
+  const ownerCurrencySymbol = getExchangeRateFromMap(businessOwnerNationality, ratesMap)?.symbol
+    || ownerCurrencyIso
+    || 'Currency';
   const updateForm = (key, value) => {
     setFormData(prev => ({
       ...prev,
@@ -100,8 +103,6 @@ const CreateBiz = () => {
         const ownerNat = smRes?.data?.getSMAccount?.nationality || null;
         setBusinessOwnerNationality(ownerNat);
         console.log('✅ Business owner nationality:', ownerNat);
-        console.log(PriceInKsh);
-        console.log(formData.itemPrice);
       }
     } catch (e) {
       console.warn('⚠️ Could not fetch business owner nationality:', e);
@@ -237,9 +238,27 @@ const CreateBiz = () => {
       setIsLoading(false);
       return;
     }
-    // Convert user-entered price (in their currency) to KES for backend
-    const priceInKsh = await convertForeignToKsh(parseFloat(itemPrice), businessOwnerNationality);
-    if (!Number.isFinite(priceInKsh) || priceInKsh <= 0) {
+    const amountUserCurrency = parseFloat(itemPrice);
+    if (!Number.isFinite(amountUserCurrency) || amountUserCurrency <= 0) {
+      Alert.alert(t.error, t.enterValidPrice);
+      setIsLoading(false);
+      return;
+    }
+    if (!businessOwnerNationality) {
+      Alert.alert(t.error, 'Could not determine the business owner currency.');
+      setIsLoading(false);
+      return;
+    }
+    let priceCHF: number;
+    try {
+      priceCHF = await convertUserCurrencyToCHF(amountUserCurrency, businessOwnerNationality);
+    } catch (error) {
+      console.warn('Item price currency conversion failed:', error);
+      Alert.alert(t.error, error instanceof Error ? error.message : t.failedToCreateAd);
+      setIsLoading(false);
+      return;
+    }
+    if (!Number.isFinite(priceCHF) || priceCHF <= 0) {
       Alert.alert(t.error, t.enterValidPrice);
       setIsLoading(false);
       return;
@@ -296,8 +315,7 @@ const CreateBiz = () => {
             itemSpecifications: itemSpecifications || '',
             itemCodeBar: ItemCode,
             itemPhoto: itemPhotoKey,
-            // NOTE: Price is stored in KES in backend, even though displayed in owner's currency in UI
-            sokoprice: priceInKsh,
+            sokoprice: priceCHF,
             latitude: business.latitude,
             longitude: business.longitude,
             itemBrand: brandName || '',
@@ -339,20 +357,13 @@ const CreateBiz = () => {
               itemName,
               itemBrand: brandName,
               itemSpecs: itemSpecifications,
-              itemPrice: priceInKsh.toFixed(2),
+              itemPrice: priceCHF.toFixed(2),
               Nationality: businessOwnerNationality
             }
           }
         });
       }
-      // Format price for display in business owner's currency
-      const ownerCode = nationalityToCode(businessOwnerNationality);
-      const priceInOwnerCurrency = ownerCode
-        ? formatAmountSync(priceInKsh, ownerCode, ratesMap)
-        : `Ksh ${priceInKsh.toFixed(2)}`;
-
-        console.log(itemPrice);
-      
+      const priceInOwnerCurrency = `${ownerCurrencySymbol} ${amountUserCurrency.toFixed(2)}`;
       Alert.alert(t.success, `${t.itemAdvertised}\n\nPrice: ${priceInOwnerCurrency}`);
       clearForm();
     } catch (err) {
@@ -372,11 +383,11 @@ const CreateBiz = () => {
         <InputField label={t.brandLabel} value={formData.brandName} onChange={v => updateForm('brandName', v)} />
         {businessOwnerNationality ? (
           <InputField
-            label={`${t.itemPriceLabel} (${ratesMap?.[nationalityToCode(businessOwnerNationality)]?.symbol || 'Ksh'})`}
+            label={`${t.itemPriceLabel} (${ownerCurrencySymbol})`}
             value={formData.itemPrice}
             onChange={v => updateForm('itemPrice', v)}
             keyboardType="numeric"
-            placeholder={ratesMap?.[nationalityToCode(businessOwnerNationality)]?.symbol ? `${ratesMap[nationalityToCode(businessOwnerNationality)].symbol} 0.00` : 'Ksh 0.00'}
+            placeholder={`${ownerCurrencySymbol} 0.00`}
           />
         ) : (
           <InputField label={t.itemPriceLoading} value={formData.itemPrice} onChange={v => updateForm('itemPrice', v)} keyboardType="numeric" />
