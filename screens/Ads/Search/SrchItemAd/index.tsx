@@ -23,6 +23,7 @@ import { useExchange } from '../../../../src/contexts/ExchangeContext';
 import { useUserCurrencyFormatter } from '../../../../src/hooks/useUserCurrencyFormatter';
 import { buildOsrmRouteUrl } from '../../../../src/config/osrm';
 import { safeNavigateFrom } from '../../../../src/utils/navigationHelper';
+import { saveBusinessPerformanceEntry } from '../../../../src/utils/businessPerformance';
 import { FontAwesome } from '@expo/vector-icons';
 import { Image } from 'react-native';
 const client = generateClient();
@@ -255,6 +256,71 @@ function SalesItemMapScreenInner({ navigation }: { navigation: any }) {
       }
     });
     return itemCost;
+  };
+
+  const saveFullPaymentSellerAnalytics = async (
+    seller: any,
+    sellerAccount: string,
+    totals: any,
+    fulfillmentType: 'PICKUP' | 'DELIVERY',
+    occurredAt: string,
+    purchaseReference: string,
+  ) => {
+    if (!seller?.owner) {
+      console.error('[ANALYTICS] Seller owner is missing:', sellerAccount);
+      return;
+    }
+    try {
+      await saveBusinessPerformanceEntry({
+        ownerSub: seller.owner,
+        businessAccount: sellerAccount,
+        recordType: 'REVENUE',
+        amountKes: Number(totals.totalItemCost || 0),
+        occurredAt,
+        source: 'NISENTI_FULL_PAYMENT',
+        sourceReference: `goshopping-full-${purchaseReference}-seller-${sellerAccount}`,
+        itemName: totals.itemNames?.filter(Boolean).join(', ') || 'GoShopping purchase',
+        category: totals.category || undefined,
+        quantity: Number(totals.quantity || 0) || 1,
+        fulfillmentType,
+        description: totals.description?.join('\n') || 'GoShopping full-payment sale',
+      });
+    } catch (analyticsError) {
+      console.error('Full-payment seller analytics capture failed:', analyticsError);
+    }
+  };
+
+  const saveFullPaymentBuyerExpenseAnalytics = async (
+    buyer: any,
+    buyerAccount: string,
+    amountKes: number,
+    feesKes: number,
+    occurredAt: string,
+    purchaseReference: string,
+    fulfillmentType: 'PICKUP' | 'DELIVERY',
+  ) => {
+    if (!buyer?.owner) {
+      console.error('[ANALYTICS] Buyer business owner is missing:', buyerAccount);
+      return;
+    }
+    try {
+      await saveBusinessPerformanceEntry({
+        ownerSub: buyer.owner,
+        businessAccount: buyerAccount,
+        recordType: 'EXPENSE',
+        amountKes,
+        feesKes,
+        occurredAt,
+        source: 'NISENTI_FULL_PAYMENT',
+        sourceReference: `goshopping-full-${purchaseReference}-buyer-${buyerAccount}`,
+        itemName: 'GoShopping purchase',
+        quantity: Number(cart.reduce((sum, item) => sum + (quantities[item.id] || 1), 0)) || 1,
+        fulfillmentType,
+        description: 'GoShopping B2B full-payment purchase',
+      });
+    } catch (analyticsError) {
+      console.error('Full-payment buyer analytics capture failed:', analyticsError);
+    }
   };
 
   const VwSalesDtls4Transport = () => {
@@ -670,6 +736,8 @@ function SalesItemMapScreenInner({ navigation }: { navigation: any }) {
         }
       }
       const buyerId = mode === 'B2B' && selectedBizna && selectedBizna.BusKntct ? selectedBizna.BusKntct : attributes.email;
+      const fullPaymentOccurredAt = new Date().toISOString();
+      const fullPaymentReference = `${buyerId || attributes.email || 'buyer'}-${Date.now()}`;
       const companyResult: any = await client.graphql({
         query: getCompany,
         variables: {
@@ -721,11 +789,16 @@ function SalesItemMapScreenInner({ navigation }: { navigation: any }) {
             totalItemCost: 0,
             totalBenefit: 0,
             description: [],
+            itemNames: [],
+            category: item.businessType || undefined,
+            quantity: 0,
             // store last item id for this seller
             lastItemId: item.id
           };
         }
         sellerTotals[item.sokokntct].description.push(description);
+        sellerTotals[item.sokokntct].itemNames.push(item.sokoname);
+        sellerTotals[item.sokokntct].quantity += qty;
         sellerTotals[item.sokokntct].totalItemCost += itemCost;
         sellerTotals[item.sokokntct].totalBenefit += benefit;
         // update lastItemId to the most recent item id for this seller
@@ -756,6 +829,16 @@ function SalesItemMapScreenInner({ navigation }: { navigation: any }) {
           if (modeParam === 'transport') setIsLoadingTransport(false); else setIsLoading2(false);
           Alert.alert(t.error, t.couldNotFindBiznaRecord);
           continue;
+        }
+        if (modeParam !== 'transport') {
+          await saveFullPaymentSellerAnalytics(
+            biz,
+            sokokntct,
+            totals,
+            'PICKUP',
+            fullPaymentOccurredAt,
+            fullPaymentReference,
+          );
         }
         // All arithmetic and backend writes use KES values directly (totals.totalItemCost, totals.totalBenefit)
         totalCostKes += Number(totals.totalItemCost);
@@ -853,6 +936,17 @@ function SalesItemMapScreenInner({ navigation }: { navigation: any }) {
             }
           }
         });
+        if (modeParam !== 'transport') {
+          await saveFullPaymentBuyerExpenseAnalytics(
+            sender,
+            selectedBizna.BusKntct,
+            OverallTotalDebit,
+            Math.max(0, OverallTotalDebit - totalCost),
+            fullPaymentOccurredAt,
+            fullPaymentReference,
+            'PICKUP',
+          );
+        }
       } else {
         // Update user (use KES totals where available)
         await client.graphql({
@@ -877,7 +971,7 @@ function SalesItemMapScreenInner({ navigation }: { navigation: any }) {
       if (modeParam === 'transport') setIsLoadingTransport(false); else setIsLoading2(false);
     }
   };
-  const validateAndTransact = async () => {
+  const validateAndTransact = async (modeParam: 'quick' | 'transport' = 'quick') => {
     if (isLoading) return;
     setIsLoading(true);
     const user = await getCurrentUser();
@@ -996,6 +1090,8 @@ function SalesItemMapScreenInner({ navigation }: { navigation: any }) {
       const buyerId = mode === 'B2B' && selectedBizna && selectedBizna.BusKntct
         ? selectedBizna.BusKntct
         : attributes.email;
+      const fullPaymentOccurredAt = new Date().toISOString();
+      const fullPaymentReference = `${buyerId || attributes.email || 'buyer'}-${Date.now()}`;
       const companyResult: any = await client.graphql({
         query: getCompany,
         variables: {
@@ -1046,11 +1142,16 @@ function SalesItemMapScreenInner({ navigation }: { navigation: any }) {
             totalItemCost: 0,
             totalBenefit: 0,
             description: [],
+            itemNames: [],
+            category: item.businessType || undefined,
+            quantity: 0,
             // store last item id for this seller
             lastItemId: item.id
           };
         }
         sellerTotals[item.sokokntct].description.push(description);
+        sellerTotals[item.sokokntct].itemNames.push(item.sokoname);
+        sellerTotals[item.sokokntct].quantity += qty;
         sellerTotals[item.sokokntct].totalItemCost += itemCost;
         sellerTotals[item.sokokntct].totalBenefit += benefit;
         // update lastItemId to the most recent item id for this seller
@@ -1076,6 +1177,16 @@ function SalesItemMapScreenInner({ navigation }: { navigation: any }) {
           console.warn('[DEBUG] getBizna returned undefined/null for', sokokntct, 'raw result:', bizResult);
           console.error('[ERROR] Tried to update Bizna but biz is undefined for', sokokntct);
           continue;
+        }
+        if (modeParam !== 'transport') {
+          await saveFullPaymentSellerAnalytics(
+            biz,
+            sokokntct,
+            totals,
+            'PICKUP',
+            fullPaymentOccurredAt,
+            fullPaymentReference,
+          );
         }
         // seller nationality (via biz email -> SMAccount)
         let sellerNationality = null;
@@ -1187,6 +1298,17 @@ function SalesItemMapScreenInner({ navigation }: { navigation: any }) {
             }
           }
         });
+        if (modeParam !== 'transport') {
+          await saveFullPaymentBuyerExpenseAnalytics(
+            sender,
+            selectedBizna.BusKntct,
+            OverallTotalDebit,
+            Math.max(0, OverallTotalDebit - totalCost),
+            fullPaymentOccurredAt,
+            fullPaymentReference,
+            'PICKUP',
+          );
+        }
       } else {
         await client.graphql({
           query: updateSMAccount,
@@ -1677,7 +1799,7 @@ function SalesItemMapScreenInner({ navigation }: { navigation: any }) {
                           t.pickupCheckoutMessage,
                           [
                             { text: t.cancel || 'Cancel', style: 'cancel' },
-                            { text: t.continue || 'Continue', onPress: () => validateAndTransact() }
+                            { text: t.continue || 'Continue', onPress: () => validateAndTransact('quick') }
                           ]
                         );
                       }}

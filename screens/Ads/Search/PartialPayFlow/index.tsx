@@ -1015,6 +1015,9 @@ function PartialPayFlowInner({ navigation, route }: { navigation: any; route: an
           itemUrl: selectedEntry.itemUrl || ''
         });
 
+      }
+
+      if (modeParam !== 'transport') {
         try {
           if (!seller?.owner) {
             throw new Error('Seller analytics ownership information is missing.');
@@ -1036,9 +1039,39 @@ function PartialPayFlowInner({ navigation, route }: { navigation: any; route: an
             description: selectedEntry.itemDesc || selectedEntry.itemName || 'Partial payment sale',
           });
         } catch (analyticsError) {
-          console.error('Partial payment completed, but business analytics capture failed:', analyticsError);
+          console.error('Partial/full payment completed, but business analytics capture failed:', analyticsError);
         }
 
+        if (selectedEntry.buyerType === 'Biz') {
+          try {
+            const buyerAccount = selectedEntry.buyerAccount || selectedEntry.buyerEmail;
+            if (!buyerAccount) throw new Error('Buyer business account is missing.');
+            const buyerResult: any = await client.graphql({
+              query: getBizna,
+              variables: { BusKntct: buyerAccount },
+            });
+            const buyer = buyerResult?.data?.getBizna;
+            if (!buyer?.owner) throw new Error('Buyer business analytics owner is unavailable.');
+            await saveBusinessPerformanceEntry({
+              ownerSub: buyer.owner,
+              businessAccount: buyerAccount,
+              recordType: 'EXPENSE',
+              amountKes: itemCost + Number(accumulatedFees || 0),
+              feesKes: Number(accumulatedFees || 0),
+              occurredAt: new Date().toISOString(),
+              source: 'NISENTI_PARTIAL_PAY',
+              sourceReference: String(
+                selectedEntry.itemUrl || selectedEntry.owner || selectedEntry.id || 'partial-pay'
+              ),
+              itemName: selectedEntry.itemName || '',
+              quantity: 1,
+              fulfillmentType: 'PICKUP',
+              description: selectedEntry.itemDesc || selectedEntry.itemName || 'Partial payment B2B purchase',
+            });
+          } catch (analyticsError) {
+            console.error('Partial/full payment buyer analytics capture failed:', analyticsError);
+          }
+        }
       }
 
       await loadExistingPartialPays();

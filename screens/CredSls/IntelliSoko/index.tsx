@@ -56,6 +56,10 @@ import {
   type IntelliSokoSessionTimeWindow,
 } from '../../../src/utils/intelliSokoSessionTime';
 import {
+  getIntelliSokoBusinessSessionCacheKey,
+  getIntelliSokoSessionCacheKey,
+} from '../../../src/utils/intelliSokoSessionStorage';
+import {
   biznasByCreatorEmail,
   getSokoAd,
   listBiznas,
@@ -930,7 +934,7 @@ export default function IntelliSokoScreen() {
   const sessionCloseInFlight = useRef(false);
 
   const storageKey = useMemo(() => selectedBusiness
-    ? `intelliSoko:session:${selectedBusiness.BusKntct}`
+    ? getIntelliSokoBusinessSessionCacheKey(selectedBusiness.BusKntct)
     : 'intelliSoko:session', [selectedBusiness]);
 
   const countryCode = nationality ? nationalityToCode(nationality) : undefined;
@@ -1673,47 +1677,73 @@ export default function IntelliSokoScreen() {
             }),
           };
         } else {
-          const raw = await AsyncStorage.getItem(`intelliSoko:session:${selectedBusiness.BusKntct}`);
+          let raw = selectedSessionId
+            ? await AsyncStorage.getItem(
+              getIntelliSokoSessionCacheKey(selectedBusiness.BusKntct, selectedSessionId),
+            )
+            : null;
+          if (!raw) {
+            raw = await AsyncStorage.getItem(
+              getIntelliSokoBusinessSessionCacheKey(selectedBusiness.BusKntct),
+            );
+          }
           if (raw) {
             const cached: unknown = JSON.parse(raw);
             if (cached && typeof cached === 'object' && !Array.isArray(cached)) {
               const cachedSession = cached as Partial<Session>;
-              const isHiddenCachedSession = Boolean(
-                cachedSession.cloudId
-                && history.some(item => item.id === cachedSession.cloudId && item.hiddenFromHistory),
-              );
-              if (isHiddenCachedSession) {
-                try {
-                  await AsyncStorage.removeItem(`intelliSoko:session:${selectedBusiness.BusKntct}`);
-                } catch (storageError) {
-                  console.error('Could not clear cached hidden intelliSoko session:', storageError);
-                }
+              if (
+                selectedSessionId
+                && cachedSession.cloudId
+                && cachedSession.cloudId !== selectedSessionId
+              ) {
+                // A legacy business-level cache must not restore one session into another.
+                restored = null;
               } else {
-                restored = {
-                  ...cachedSession,
-                  status: String(cachedSession.status || 'ACTIVE'),
-                  businessAccount: selectedBusiness.BusKntct,
-                  businessName: String(cachedSession.businessName || selectedBusiness.busName),
-                  periodStart: normalizePeriodInput(cachedSession.periodStart, 'start'),
-                  periodEnd: normalizePeriodInput(cachedSession.periodEnd, 'end'),
-                  goal: ['profit', 'waste', 'cash', 'balanced'].includes(String(cachedSession.goal))
-                    ? cachedSession.goal as Session['goal']
-                    : 'balanced',
-                  sharedCost: Number(cachedSession.sharedCost) || 0,
-                  sharedCostAllocation: ['quantity', 'revenue', 'equal'].includes(String(cachedSession.sharedCostAllocation))
-                    ? cachedSession.sharedCostAllocation as Session['sharedCostAllocation']
-                    : 'equal',
-                  removedBatchAdIds: Array.isArray(cachedSession.removedBatchAdIds)
-                    ? cachedSession.removedBatchAdIds.filter((adId): adId is string => typeof adId === 'string')
-                    : [],
-                  batches: Array.isArray(cachedSession.batches)
-                    ? cachedSession.batches.filter(batch => batch && typeof batch.adId === 'string').map(batch => ({
-                      ...batch,
-                      localId: batch.localId || String(uuid.v4()),
-                      name: String(batch.name || 'Item'),
-                    }))
-                    : [],
-                } as Session;
+                const isHiddenCachedSession = Boolean(
+                  cachedSession.cloudId
+                  && history.some(item => item.id === cachedSession.cloudId && item.hiddenFromHistory),
+                );
+                if (isHiddenCachedSession) {
+                  try {
+                    await AsyncStorage.removeItem(
+                      getIntelliSokoSessionCacheKey(
+                        selectedBusiness.BusKntct,
+                        cachedSession.cloudId,
+                      ),
+                    );
+                    await AsyncStorage.removeItem(
+                      getIntelliSokoBusinessSessionCacheKey(selectedBusiness.BusKntct),
+                    );
+                  } catch (storageError) {
+                    console.error('Could not clear cached hidden intelliSoko session:', storageError);
+                  }
+                } else {
+                  restored = {
+                    ...cachedSession,
+                    status: String(cachedSession.status || 'ACTIVE'),
+                    businessAccount: selectedBusiness.BusKntct,
+                    businessName: String(cachedSession.businessName || selectedBusiness.busName),
+                    periodStart: normalizePeriodInput(cachedSession.periodStart, 'start'),
+                    periodEnd: normalizePeriodInput(cachedSession.periodEnd, 'end'),
+                    goal: ['profit', 'waste', 'cash', 'balanced'].includes(String(cachedSession.goal))
+                      ? cachedSession.goal as Session['goal']
+                      : 'balanced',
+                    sharedCost: Number(cachedSession.sharedCost) || 0,
+                    sharedCostAllocation: ['quantity', 'revenue', 'equal'].includes(String(cachedSession.sharedCostAllocation))
+                      ? cachedSession.sharedCostAllocation as Session['sharedCostAllocation']
+                      : 'equal',
+                    removedBatchAdIds: Array.isArray(cachedSession.removedBatchAdIds)
+                      ? cachedSession.removedBatchAdIds.filter((adId): adId is string => typeof adId === 'string')
+                      : [],
+                    batches: Array.isArray(cachedSession.batches)
+                      ? cachedSession.batches.filter(batch => batch && typeof batch.adId === 'string').map(batch => ({
+                        ...batch,
+                        localId: batch.localId || String(uuid.v4()),
+                        name: String(batch.name || 'Item'),
+                      }))
+                      : [],
+                  } as Session;
+                }
               }
             }
           }
@@ -1891,7 +1921,10 @@ export default function IntelliSokoScreen() {
       batches: Array.from(new Map(input.batches.map(batch => [batch.adId, batch])).values()),
     };
     setSession(next);
-    await AsyncStorage.setItem(`intelliSoko:session:${next.businessAccount}`, JSON.stringify(next));
+    await AsyncStorage.setItem(
+      getIntelliSokoSessionCacheKey(next.businessAccount, next.cloudId),
+      JSON.stringify(next),
+    );
 
     if (!ownerSub) return true;
     try {
@@ -1990,6 +2023,17 @@ export default function IntelliSokoScreen() {
         }
       }
       setSession(persistedSession);
+      try {
+        await AsyncStorage.setItem(
+          getIntelliSokoSessionCacheKey(persistedSession.businessAccount, persistedSession.cloudId),
+          JSON.stringify(persistedSession),
+        );
+        await AsyncStorage.removeItem(
+          getIntelliSokoBusinessSessionCacheKey(persistedSession.businessAccount),
+        );
+      } catch (storageError) {
+        console.error('Could not cache persisted intelliSoko session:', storageError);
+      }
       setSelectedSessionId(cloudSessionId);
       setSessionHistory(previous => {
         const existing = previous.find(item => item.id === cloudSessionId);
@@ -2120,7 +2164,10 @@ export default function IntelliSokoScreen() {
         setSession(createdSession);
         setSelectedSessionId(cloudSession.id);
         try {
-          await AsyncStorage.setItem(`intelliSoko:session:${next.businessAccount}`, JSON.stringify(createdSession));
+          await AsyncStorage.setItem(
+            getIntelliSokoSessionCacheKey(next.businessAccount, createdSession.cloudId),
+            JSON.stringify(createdSession),
+          );
         } catch (storageError) {
           console.error('Could not cache newly created intelliSoko session:', storageError);
         }
@@ -2184,7 +2231,12 @@ export default function IntelliSokoScreen() {
       )));
       if (hiddenFromHistory && isCurrentSession) {
         try {
-          await AsyncStorage.removeItem(`intelliSoko:session:${item.businessAccount}`);
+          await AsyncStorage.removeItem(
+            getIntelliSokoSessionCacheKey(item.businessAccount, item.id),
+          );
+          await AsyncStorage.removeItem(
+            getIntelliSokoBusinessSessionCacheKey(item.businessAccount),
+          );
         } catch (storageError) {
           console.error('Could not clear cached hidden intelliSoko session:', storageError);
         }
@@ -3058,7 +3110,10 @@ export default function IntelliSokoScreen() {
         setAnalytics(previous => previous.filter(record => record.id !== expenseId));
       }
       try {
-        await AsyncStorage.setItem(`intelliSoko:session:${target.businessAccount}`, JSON.stringify(updatedSession));
+        await AsyncStorage.setItem(
+          getIntelliSokoSessionCacheKey(target.businessAccount, target.cloudId),
+          JSON.stringify(updatedSession),
+        );
       } catch (storageError) {
         console.error('Could not cache closed intelliSoko session:', storageError);
       }
@@ -4316,7 +4371,10 @@ export default function IntelliSokoScreen() {
     setSession(updatedSession);
     let cacheFailed = false;
     try {
-      await AsyncStorage.setItem(`intelliSoko:session:${updatedSession.businessAccount}`, JSON.stringify(updatedSession));
+      await AsyncStorage.setItem(
+        getIntelliSokoSessionCacheKey(updatedSession.businessAccount, updatedSession.cloudId),
+        JSON.stringify(updatedSession),
+      );
     } catch (error) {
       console.error('Applied IntelliSoko prices could not be cached locally:', error);
       cacheFailed = true;
@@ -4376,7 +4434,10 @@ export default function IntelliSokoScreen() {
               : candidate),
           };
           setSession(updatedSession);
-          await AsyncStorage.setItem(`intelliSoko:session:${updatedSession.businessAccount}`, JSON.stringify(updatedSession));
+          await AsyncStorage.setItem(
+            getIntelliSokoSessionCacheKey(updatedSession.businessAccount, updatedSession.cloudId),
+            JSON.stringify(updatedSession),
+          );
         }
         await client.graphql({
           query: updateIntelliSokoRecommendation,
@@ -4411,15 +4472,7 @@ export default function IntelliSokoScreen() {
   };
 
   const startGuidedSetup = () => {
-    if (session?.status === 'DRAFT') {
-      showUserAlert(tr('title'), tr('closedSessionReadOnly'));
-      return;
-    }
-    if (!session || session.status !== 'ACTIVE') {
-      startNewSession(() => beginGuidedSetup('goal'));
-      return;
-    }
-    beginGuidedSetup();
+    startNewSession(() => beginGuidedSetup('goal'));
   };
 
   const selectGuidedProduct = async (ad: SokoAd) => {
@@ -4633,10 +4686,10 @@ export default function IntelliSokoScreen() {
               accessibilityHint={tr('guideStartHint')}
               accessibilityState={{
                 busy: creatingSession,
-                disabled: creatingSession || session?.status === 'DRAFT',
+                disabled: creatingSession,
               }}
-              disabled={creatingSession || session?.status === 'DRAFT'}
-              style={[styles.button, { backgroundColor: creatingSession || session?.status === 'DRAFT' ? '#aab8c2' : '#1678b9', marginBottom: 14 }]}
+              disabled={creatingSession}
+              style={[styles.button, { backgroundColor: creatingSession ? '#aab8c2' : '#1678b9', marginBottom: 14 }]}
               onPress={startGuidedSetup}
             >
               {creatingSession
