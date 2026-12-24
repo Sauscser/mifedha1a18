@@ -5,6 +5,14 @@ export type IntelliSokoSaleObservation = {
 
 export type IntelliSokoEvidenceTier = 'LIMITED' | 'MODERATE' | 'STRONG';
 
+export type IntelliSokoBusinessFallback = {
+  hasEvidence: boolean;
+  unitsSold: number;
+  exposureHours: number;
+  conversionFactor: number;
+  expectedSold: number;
+};
+
 export type IntelliSokoDemandForecast = {
   observedQuantitySold: number;
   observedSaleCount: number;
@@ -209,6 +217,46 @@ export const forecastIntelliSokoDemand = (input: {
     upperSold: upperSold === null ? remainingStock : Math.min(remainingStock, upperSold),
     sellThroughProbability,
     evidenceTier,
+  };
+};
+
+export const calculateIntelliSokoBusinessFallback = (input: {
+  unitsSold: number;
+  exposureHours: number;
+  remainingStock: number;
+  forecastHours: number;
+}): IntelliSokoBusinessFallback => {
+  const unitsSold = Math.max(0, Number.isFinite(input.unitsSold) ? input.unitsSold : 0);
+  const exposureHours = Math.max(0, Number.isFinite(input.exposureHours) ? input.exposureHours : 0);
+  const remainingStock = Math.max(0, Number.isFinite(input.remainingStock) ? input.remainingStock : 0);
+  const forecastHours = Math.max(0, Number.isFinite(input.forecastHours) ? input.forecastHours : 0);
+
+  if (unitsSold <= 0 || exposureHours <= 0 || remainingStock <= 0 || forecastHours <= 0) {
+    return {
+      hasEvidence: false,
+      unitsSold,
+      exposureHours,
+      conversionFactor: 0,
+      expectedSold: 0,
+    };
+  }
+
+  let conversionFactor = 0.35;
+  if (unitsSold >= 10) conversionFactor = 1;
+  else if (unitsSold >= 3) conversionFactor = 0.55;
+
+  const businessVelocity = unitsSold / exposureHours;
+  const expectedSold = Math.min(
+    remainingStock,
+    Math.max(0, businessVelocity * forecastHours * conversionFactor),
+  );
+
+  return {
+    hasEvidence: true,
+    unitsSold,
+    exposureHours,
+    conversionFactor,
+    expectedSold,
   };
 };
 

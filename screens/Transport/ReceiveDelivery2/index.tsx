@@ -614,11 +614,14 @@ const TransportOrdersScreen = () => {
         }
         const occurredAt = new Date().toISOString();
         const saleAmount = Number(nonLoanDtlz.amount ?? orderDtlz.orderCost);
+        const isPartialTransportSale = ['Biz2Biz', 'Biz2Pal'].includes(String(nonLoanDtlz.status || ''));
         const commonRecord = {
           amountKes: saleAmount,
           occurredAt,
-          source: "NISENTI_DELIVERY",
-          sourceReference: orderDtlz.deliveryID,
+          source: isPartialTransportSale ? "NISENTI_PARTIAL_PAY" : "NISENTI_DELIVERY",
+          sourceReference: isPartialTransportSale
+            ? String(nonLoanDtlz.owner || orderDtlz.deliveryID)
+            : orderDtlz.deliveryID,
           itemName: orderDtlz.deliveryDesc || "",
           quantity: 1,
           fulfillmentType: "DELIVERY",

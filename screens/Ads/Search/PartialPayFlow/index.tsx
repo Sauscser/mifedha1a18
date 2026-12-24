@@ -12,20 +12,21 @@ import { generateClient } from 'aws-amplify/api';
 import { getCurrentUser, fetchUserAttributes } from 'aws-amplify/auth';
 import { getUrl } from 'aws-amplify/storage';
 import { listPartialPays, listSokoAds, getSMAccount, getBizna, getCompany, listBiznas, listPartialPayContributions } from '../../../../src/graphql/queries';
-import { createPartialPay, updatePartialPay, createPartialPayContributions, updateSMAccount, updateBizna, createBenefitContributions2, createNonLoans, updateCompany, createMarketConsumption } from '../../../../src/graphql/mutations';
+import { createPartialPay, updatePartialPay, createPartialPayContributions, updateSMAccount, updateBizna, createBenefitContributions2, createNonLoans, updateCompany, createMarketConsumption, createBizSls } from '../../../../src/graphql/mutations';
 import { useTranslation } from 'react-i18next';
 import { translations } from './translation';
 import { ShoppingModeProvider, useShoppingMode } from '../ShoppingModeContext';
 import { useExchange } from '../../../../src/contexts/ExchangeContext';
 import {
   convertUserCurrencyToCHF,
-  formatAmountSync,
   getCurrencyIsoFromCountryCode,
   getExchangeRateFromMap,
 } from '../../../../src/utils/exchange';
 import { nationalityToCode } from '../../../../src/utils/nationalityToCode';
 import { buildOsrmRouteUrl } from '../../../../src/config/osrm';
 import { safeNavigateFrom } from '../../../../src/utils/navigationHelper';
+import { useUserCurrencyFormatter } from '../../../../src/hooks/useUserCurrencyFormatter';
+import { saveBusinessPerformanceEntry } from '../../../../src/utils/businessPerformance';
 import { FontAwesome } from '@expo/vector-icons';
 
 const client = generateClient();
@@ -45,6 +46,7 @@ function PartialPayFlowInner({ navigation, route }: { navigation: any; route: an
   const safeNationality = typeof nationality === 'string' ? nationality : (nationality && typeof nationality === 'object' && 'nationality' in nationality ? (nationality as any).nationality : null);
   const natCode = nationalityToCode(safeNationality);
   const userExchangeRate = getExchangeRateFromMap(safeNationality, ratesMap);
+  const { formatAmount: formatUserCurrencyAmount } = useUserCurrencyFormatter(safeNationality);
   const userCurrencySymbol = userExchangeRate?.symbol
     || getCurrencyIsoFromCountryCode(natCode || '')
     || 'Currency';
@@ -142,7 +144,6 @@ function PartialPayFlowInner({ navigation, route }: { navigation: any; route: an
   const listRef = useRef<any>(null);
   const programmaticScroll = useRef(false);
   const userInteracting = useRef(false);
-  const carouselPosition = useRef(new Animated.Value(SCREEN_HEIGHT * 0.4)).current;
   const pan = useRef(new Animated.ValueXY({ x: 20, y: 40 })).current;
   const [isKeyboardVisible, setIsKeyboardVisible] = useState(false);
 
@@ -253,35 +254,6 @@ function PartialPayFlowInner({ navigation, route }: { navigation: any; route: an
     onPanResponderRelease: () => pan.flattenOffset()
   })).current;
 
-  const carouselPanResponder = useRef(PanResponder.create({
-    onMoveShouldSetPanResponder: (_, gestureState) => Math.abs(gestureState.dy) > 10,
-    onPanResponderMove: (_, gestureState) => {
-      carouselPosition.setValue(Math.min(Math.max(gestureState.moveY, SCREEN_HEIGHT * 0.2), SCREEN_HEIGHT * 0.8));
-    },
-    onPanResponderRelease: (_, gestureState) => {
-      const finalY = gestureState.moveY;
-      let toValue = SCREEN_HEIGHT * 0.4;
-      if (finalY < SCREEN_HEIGHT * 0.4) toValue = SCREEN_HEIGHT * 0.25;
-      else if (finalY > SCREEN_HEIGHT * 0.7) toValue = SCREEN_HEIGHT * 0.75;
-      Animated.spring(carouselPosition, { toValue, useNativeDriver: false }).start();
-    }
-  })).current;
-
-  // Keyboard listeners to move carousel up when keyboard appears
-  useEffect(() => {
-    const showSub = Keyboard.addListener('keyboardDidShow', () => {
-      Animated.spring(carouselPosition, { toValue: SCREEN_HEIGHT * 0.25, useNativeDriver: false }).start();
-      setIsKeyboardVisible(true);
-    });
-    const hideSub = Keyboard.addListener('keyboardDidHide', () => {
-      Animated.spring(carouselPosition, { toValue: SCREEN_HEIGHT * 0.4, useNativeDriver: false }).start();
-      setIsKeyboardVisible(false);
-    });
-    return () => {
-      showSub.remove();
-      hideSub.remove();
-    };
-  }, []);
 
   const loadPartialPayContributions = useCallback(async (partialPayId: string) => {
     if (!partialPayId) {
@@ -1042,6 +1014,31 @@ function PartialPayFlowInner({ navigation, route }: { navigation: any; route: an
           itemDesc: selectedEntry.itemDesc || '',
           itemUrl: selectedEntry.itemUrl || ''
         });
+
+        try {
+          if (!seller?.owner) {
+            throw new Error('Seller analytics ownership information is missing.');
+          }
+          const partialSourceReference = String(
+            selectedEntry.itemUrl || selectedEntry.owner || selectedEntry.id || 'partial-pay'
+          );
+          await saveBusinessPerformanceEntry({
+            ownerSub: seller.owner,
+            businessAccount: sellerAccount,
+            recordType: 'REVENUE',
+            amountKes: itemCost,
+            occurredAt: new Date().toISOString(),
+            source: 'NISENTI_PARTIAL_PAY',
+            sourceReference: partialSourceReference,
+            itemName: selectedEntry.itemName || '',
+            quantity: 1,
+            fulfillmentType: 'PICKUP',
+            description: selectedEntry.itemDesc || selectedEntry.itemName || 'Partial payment sale',
+          });
+        } catch (analyticsError) {
+          console.error('Partial payment completed, but business analytics capture failed:', analyticsError);
+        }
+
       }
 
       await loadExistingPartialPays();
@@ -1667,7 +1664,7 @@ function PartialPayFlowInner({ navigation, route }: { navigation: any; route: an
                     <Text style={styles.cardTitle}>{item.itemName || 'Item'}</Text>
                     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                       <Text style={{ flex: 1, marginRight: 8 }}>
-                        {t.paidLabel || 'Paid'}: {formatAmountSync(Number(item.amountPaid || 0), natCode, ratesMap)} / {formatAmountSync(Number(item.itemCost || 0), natCode, ratesMap)}
+                        {t.paidLabel || 'Paid'}: {formatUserCurrencyAmount(Number(item.amountPaid || 0))} / {formatUserCurrencyAmount(Number(item.itemCost || 0))}
                       </Text>
                       <TouchableOpacity
                         onPress={() => handleOpenContributionModal(item)}
@@ -1676,10 +1673,10 @@ function PartialPayFlowInner({ navigation, route }: { navigation: any; route: an
                         <FontAwesome name="eye-slash" size={18} color="#e29d58" />
                       </TouchableOpacity>
                     </View>
-                    <Text>{t.remainingLabel || 'Remaining'}: {formatAmountSync(remaining, natCode, ratesMap)} + {t.feeLabel || 'Fee'}: {formatAmountSync(fee, natCode, ratesMap)} = {t.grandRemaining || 'Grand Remaining'}: {formatAmountSync(remainingWithFees, natCode, ratesMap)}</Text>
+                    <Text>{t.remainingLabel || 'Remaining'}: {formatUserCurrencyAmount(remaining)} + {t.feeLabel || 'Fee'}: {formatUserCurrencyAmount(fee)} = {t.grandRemaining || 'Grand Remaining'}: {formatUserCurrencyAmount(remainingWithFees)}</Text>
                     {selectedEntry?.id === item.id && payAmount ? (
                       <Text style={{ marginTop: 6, color: isOverpaying ? '#d32f2f' : '#333' }}>
-                        {t.grandRemaining || 'Grand Remaining'} after payment: {formatAmountSync(dynamicRemainingForSelected, natCode, ratesMap)}
+                        {t.grandRemaining || 'Grand Remaining'} after payment: {formatUserCurrencyAmount(dynamicRemainingForSelected)}
                         {isOverpaying ? `  — ${t.overpaying || 'Overpaying not allowed'}` : ''}
                       </Text>
                     ) : null}
@@ -1750,7 +1747,7 @@ function PartialPayFlowInner({ navigation, route }: { navigation: any; route: an
                     {contributions.map((contribution: any) => (
                       <View key={contribution.id} style={{ marginBottom: 12, padding: 10, backgroundColor: '#f7f7f7', borderRadius: 8 }}>
                         <Text style={{ fontWeight: 'bold', marginBottom: 4 }}>{contribution.itemName || contribution.itemDesc || 'Payment'}</Text>
-                        <Text>{t.amountPaid || 'Amount Paid'}: {formatAmountSync(Number(contribution.amountPaid || 0), natCode, ratesMap)}</Text>
+                        <Text>{t.amountPaid || 'Amount Paid'}: {formatUserCurrencyAmount(Number(contribution.amountPaid || 0))}</Text>
                         <Text>{t.date || 'Date'}: {contribution.createdAt || '-'}</Text>
                         <Text>{t.sellerName || 'Seller'}: {contribution.sellerName || contribution.sellerEmail || '-'}</Text>
                       </View>
@@ -1915,7 +1912,7 @@ function PartialPayFlowInner({ navigation, route }: { navigation: any; route: an
 
           {/* Carousel (toggleable + draggable) */}
           {showCarousel ? (
-            <Animated.View style={[styles.carouselContainer, { top: carouselPosition }]} {...carouselPanResponder.panHandlers}> 
+            <Animated.View style={styles.carouselContainer}>
               <TouchableOpacity style={styles.carouselCloseButton} onPress={() => setShowCarousel(false)}>
                 <FontAwesome name="times" size={16} color="#333" />
               </TouchableOpacity>
@@ -1988,7 +1985,7 @@ function PartialPayFlowInner({ navigation, route }: { navigation: any; route: an
 
                     <View style={{ flex: 1, paddingRight: 10 }}>
                       <Text style={styles.text}>
-                        [{qty}×{item.unitQuantity || 1}] {item.itemUnit || ''} {item.itemBrand || ''} {item.sokoname} @ {formatAmountSync(Number(item.sokoprice || 0), natCode, ratesMap)} at {item.bizName} ({item.bizType || item.businessType || ''}) = {formatAmountSync(Number(total || 0), natCode, ratesMap)}
+                        [{qty}×{item.unitQuantity || 1}] {item.itemUnit || ''} {item.itemBrand || ''} {item.sokoname} @ {formatUserCurrencyAmount(Number(item.sokoprice || 0))} at {item.bizName} ({item.bizType || item.businessType || ''}) = {formatUserCurrencyAmount(Number(total || 0))}
                         {'\n'}{item.bizContact || item.sokokntct} | {t.longPressToAdd}
                       </Text>
 
@@ -2043,7 +2040,7 @@ function PartialPayFlowInner({ navigation, route }: { navigation: any; route: an
                     ]}
                   >
                     <Text style={styles.itemText} numberOfLines={1}>
-                      {formatAmountSync(Number(activeItem.sokoprice || 0), natCode, ratesMap)}
+                      {formatUserCurrencyAmount(Number(activeItem.sokoprice || 0))}
                     </Text>
                   </View>
                 </>
@@ -2075,8 +2072,8 @@ function PartialPayFlowInner({ navigation, route }: { navigation: any; route: an
                           <Text style={styles.cartItemTitle}>{item.sokoname}</Text>
                           <Text style={styles.cartItemSubtitle}>
                             {feeRate > 0
-                              ? `${formatAmountSync(Number(item.sokoprice || 0) * (quantities[item.id] || 1), natCode, ratesMap)} + fee = ${formatAmountSync(getCartItemTotalWithFee(item), natCode, ratesMap)}`
-                              : `${formatAmountSync(Number(item.sokoprice || 0) * (quantities[item.id] || 1), natCode, ratesMap)}`}
+                              ? `${formatUserCurrencyAmount(Number(item.sokoprice || 0) * (quantities[item.id] || 1))} + fee = ${formatUserCurrencyAmount(getCartItemTotalWithFee(item))}`
+                              : `${formatUserCurrencyAmount(Number(item.sokoprice || 0) * (quantities[item.id] || 1))}`}
                           </Text>
                         </View>
                         <TouchableOpacity onPress={() => removeFromCart(item.id)}>
@@ -2085,14 +2082,14 @@ function PartialPayFlowInner({ navigation, route }: { navigation: any; route: an
                       </View>
                     ))}
                     <View style={styles.cartFooter}>
-                      <Text style={styles.cartTotal}>Subtotal: {formatAmountSync(cartNetTotal, natCode, ratesMap)}</Text>
+                      <Text style={styles.cartTotal}>Subtotal: {formatUserCurrencyAmount(cartNetTotal)}</Text>
                       {feeRate > 0 ? (
                         <>
-                          <Text style={styles.cartTotal}>Fee: {formatAmountSync(cartFeeTotal, natCode, ratesMap)}</Text>
-                          <Text style={styles.cartTotal}>Grand Total (with fees): {formatAmountSync(cartTotalWithFees, natCode, ratesMap)}</Text>
+                          <Text style={styles.cartTotal}>Fee: {formatUserCurrencyAmount(cartFeeTotal)}</Text>
+                          <Text style={styles.cartTotal}>Grand Total (with fees): {formatUserCurrencyAmount(cartTotalWithFees)}</Text>
                         </>
                       ) : (
-                        <Text style={styles.cartTotal}>Total: {formatAmountSync(cartTotalWithFees, natCode, ratesMap)}</Text>
+                        <Text style={styles.cartTotal}>Total: {formatUserCurrencyAmount(cartTotalWithFees)}</Text>
                       )}
                       <TextInput
                         style={styles.partialAmountInput}
@@ -2285,8 +2282,11 @@ const styles = StyleSheet.create({
   handleLine: { width: 40, height: 4, backgroundColor: '#ccc', borderRadius: 2 },
   carouselContainer: {
     position: 'absolute',
+    bottom: 66,
     width: SCREEN_WIDTH,
-    paddingVertical: 8
+    paddingVertical: 8,
+    zIndex: 2000,
+    elevation: 30
   },
   carouselCard: {
     width: SCREEN_WIDTH * 0.8,
@@ -2546,7 +2546,9 @@ const styles = StyleSheet.create({
     top: 0,
     right: 0,
     bottom: 0,
-    zIndex: 200,
+    zIndex: 50,
+    elevation: 2,
+    overflow: 'hidden',
     pointerEvents: 'none'
   },
   mapConnectorLine: {
@@ -2556,7 +2558,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#333',
     opacity: 0.9,
     borderRadius: 1,
-    zIndex: 201
+    zIndex: 1
   },
   mapTextChip: {
     position: 'absolute',
@@ -2569,7 +2571,7 @@ const styles = StyleSheet.create({
     maxWidth: SCREEN_WIDTH * 0.42,
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.45)',
-    zIndex: 202
+    zIndex: 1
   },
   itemConnectorLine: {
     backgroundColor: '#e58d29'
@@ -2581,13 +2583,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
     color: '#fff'
-  },
-  mapConnectorLine: {
-    position: 'absolute',
-    width: 2,
-    height: 12,
-    borderRadius: 1,
-    zIndex: 201
   },
   mapMarkerDotDefault: {
     backgroundColor: '#1f8ef1'

@@ -74,19 +74,29 @@ export const calculateIntelliSokoBatchProfit = (input: {
   const itemCost = input.quantityAcquired * input.unitCost
     + input.transportCost
     + input.marketFees;
-  const realizedCost = input.quantitySold * (input.unitCost + directCostPerUnit)
-    + input.allocatedSharedCost;
   const profitInputsReconciled = !input.hasUnmatchedRevenue
     && Number.isFinite(input.quantitySold)
     && Number.isFinite(input.quantityAcquired)
     && input.quantitySold >= 0
     && input.quantitySold <= input.quantityAcquired;
+  // Every item cost captured for the batch belongs to the session item
+  // profit calculation, whether or not the unit has sold yet.
+  const realizedCost = itemCost;
+  const realizedItemProfit = profitInputsReconciled
+    ? input.revenue - realizedCost
+    : null;
+  const realizedPortfolioProfit = realizedItemProfit === null
+    ? null
+    : realizedItemProfit - input.allocatedSharedCost;
+  const fullSessionCost = itemCost + input.allocatedSharedCost;
 
   return {
     itemCostPerUnit,
-    totalCost: itemCost + input.allocatedSharedCost,
+    totalCost: fullSessionCost,
     realizedCost,
-    profit: profitInputsReconciled ? input.revenue - realizedCost : null,
+    itemProfit: realizedItemProfit,
+    portfolioProfit: realizedPortfolioProfit,
+    profit: realizedItemProfit,
   };
 };
 
@@ -98,9 +108,7 @@ export const calculateIntelliSokoScenarioProfit = (input: {
   directCostPerUnit: number;
 }) => {
   if (input.realizedProfit === null || !Number.isFinite(input.realizedProfit)) return null;
-
-  return input.realizedProfit
-    + input.unitsSold * (input.pricePerUnit - input.unitCost - input.directCostPerUnit);
+  return input.realizedProfit + input.unitsSold * input.pricePerUnit;
 };
 
 export const calculateIntelliSokoScenarioBreakEvenPrice = (input: {

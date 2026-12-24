@@ -1,4 +1,5 @@
 import {
+  calculateIntelliSokoBusinessFallback,
   forecastIntelliSokoDemand,
   forecastIntelliSokoScenarioDemand,
   isIntelliSokoStockRecorded,
@@ -11,6 +12,40 @@ describe('isIntelliSokoStockRecorded', () => {
     expect(isIntelliSokoStockRecorded({ quantityAcquired: 0, stockRecordedAt: startAt })).toBe(true);
     expect(isIntelliSokoStockRecorded({ quantityAcquired: 4 })).toBe(true);
     expect(isIntelliSokoStockRecorded({ quantityAcquired: 0 })).toBe(false);
+  });
+});
+
+describe('calculateIntelliSokoBusinessFallback', () => {
+  it('does not invent demand for a business with no sales evidence', () => {
+    expect(calculateIntelliSokoBusinessFallback({
+      unitsSold: 0,
+      exposureHours: 100,
+      remainingStock: 21,
+      forecastHours: 168,
+    }).expectedSold).toBe(0);
+  });
+
+  it('uses limited evidence for a small business sales history', () => {
+    const fallback = calculateIntelliSokoBusinessFallback({
+      unitsSold: 2,
+      exposureHours: 100,
+      remainingStock: 21,
+      forecastHours: 168,
+    });
+    expect(fallback.hasEvidence).toBe(true);
+    expect(fallback.conversionFactor).toBe(0.35);
+    expect(fallback.expectedSold).toBeGreaterThan(0);
+  });
+
+  it('uses stronger evidence for an established business', () => {
+    const fallback = calculateIntelliSokoBusinessFallback({
+      unitsSold: 10,
+      exposureHours: 100,
+      remainingStock: 21,
+      forecastHours: 168,
+    });
+    expect(fallback.conversionFactor).toBe(1);
+    expect(fallback.expectedSold).toBeLessThanOrEqual(21);
   });
 });
 

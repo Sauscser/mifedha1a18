@@ -46,7 +46,7 @@ describe('allocateIntelliSokoSharedCost', () => {
       }).profit;
     });
 
-    expect(profits.reduce((total, profit) => total + (profit || 0), 0)).toBe(320);
+    expect(profits.reduce((total, profit) => total + (profit || 0), 0)).toBe(400);
   });
 });
 
@@ -98,8 +98,10 @@ describe('calculateIntelliSokoBatchProfit', () => {
 
     expect(metrics.itemCostPerUnit).toBe(130);
     expect(metrics.totalCost).toBe(1350);
-    expect(metrics.realizedCost).toBe(570);
-    expect(metrics.profit).toBe(330);
+    expect(metrics.realizedCost).toBe(1300);
+    expect(metrics.itemProfit).toBe(-400);
+    expect(metrics.portfolioProfit).toBe(-450);
+    expect(metrics.profit).toBe(-400);
   });
 
   it('does not report profit when sales revenue and recognized quantities do not reconcile', () => {
@@ -132,8 +134,10 @@ describe('calculateIntelliSokoBatchProfit', () => {
 
     expect(metrics.itemCostPerUnit).toBe(0);
     expect(metrics.totalCost).toBe(75);
-    expect(metrics.realizedCost).toBe(75);
-    expect(metrics.profit).toBe(425);
+    expect(metrics.realizedCost).toBe(0);
+    expect(metrics.itemProfit).toBe(500);
+    expect(metrics.portfolioProfit).toBe(425);
+    expect(metrics.profit).toBe(500);
   });
 
   it('includes shared session cost in profit even before any sale', () => {
@@ -148,7 +152,27 @@ describe('calculateIntelliSokoBatchProfit', () => {
       hasUnmatchedRevenue: false,
     });
 
-    expect(metrics.profit).toBe(-75);
+    expect(metrics.itemProfit).toBe(0);
+    expect(metrics.portfolioProfit).toBe(-75);
+    expect(metrics.profit).toBe(0);
+  });
+
+  it('reports all captured item and shared costs as loss before any sale', () => {
+    const metrics = calculateIntelliSokoBatchProfit({
+      revenue: 0,
+      quantityAcquired: 21,
+      quantitySold: 0,
+      unitCost: 10500,
+      transportCost: 0,
+      marketFees: 0,
+      allocatedSharedCost: 4500,
+      hasUnmatchedRevenue: false,
+    });
+
+    expect(metrics.totalCost).toBe(225000);
+    expect(metrics.itemProfit).toBe(-220500);
+    expect(metrics.portfolioProfit).toBe(-225000);
+    expect(metrics.profit).toBe(-220500);
   });
 
   it('does not report profit when recorded sales exceed acquired stock', () => {
@@ -182,7 +206,7 @@ describe('calculateIntelliSokoScenarioProfit', () => {
       pricePerUnit: 200,
       unitCost: itemCostPerUnit ?? 0,
       directCostPerUnit: 0,
-    })).toBe(350);
+    })).toBe(1000);
   });
 
   it('adds forecast contribution to realized profit without charging shared costs twice', () => {

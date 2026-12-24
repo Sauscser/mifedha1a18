@@ -34,6 +34,7 @@ import {
 } from '../../../src/utils/intelliSokoProfit';
 import { aggregateIntelliSokoRecordedSales } from '../../../src/utils/intelliSokoSales';
 import {
+  calculateIntelliSokoBusinessFallback,
   forecastIntelliSokoDemand,
   forecastIntelliSokoScenarioDemand,
   isIntelliSokoStockRecorded,
@@ -2157,57 +2158,7 @@ export default function IntelliSokoScreen() {
       }
     };
 
-    const activeSession = sessionHistory.find(item => item.status === 'ACTIVE');
-    if (activeSession?.hiddenFromHistory) {
-      void (async () => {
-        try {
-          const result: any = await client.graphql({
-            query: updateIntelliSokoSession,
-            variables: { input: { id: activeSession.id, hiddenFromHistory: false } },
-          });
-          if (!result?.data?.updateIntelliSokoSession?.id) {
-            throw new Error(`Could not restore active IntelliSoko session ${activeSession.id}.`);
-          }
-          setSessionHistory(previous => previous.map(item => (
-            item.id === activeSession.id ? { ...item, hiddenFromHistory: false } : item
-          )));
-          setShowAllSessionHistory(true);
-          setSelectedSessionId(activeSession.id);
-          setSessionReloadKey(value => value + 1);
-          showUserAlert(tr('title'), tr('selectActiveSessionToClose'));
-        } catch (error) {
-          console.error('Could not restore hidden active intelliSoko session:', error);
-          showUserAlert(tr('title'), tr('closeSessionFailed'));
-        }
-      })();
-      return;
-    }
-    if (activeSession && session?.cloudId !== activeSession.id) {
-      setSelectedSessionId(activeSession.id);
-      setSessionReloadKey(value => value + 1);
-      showUserAlert(tr('title'), tr('selectActiveSessionToClose'));
-    } else if (activeSession && session) {
-      const createAfterClosing = () => {
-        void (async () => {
-          const closed = await closeSession(session);
-          if (closed) await createSession();
-        })();
-      };
-      if (Platform.OS === 'web') {
-        if (window.confirm(`${tr('newSession')}\n\n${tr('newSessionConfirm')}`)) createAfterClosing();
-      } else {
-        Alert.alert(
-          tr('newSession'),
-          tr('newSessionConfirm'),
-          [
-            { text: tr('cancel'), style: 'cancel' },
-            { text: tr('newSession'), onPress: createAfterClosing },
-          ],
-        );
-      }
-    } else {
-      void createSession();
-    }
+    void createSession();
   };
 
   const updateSessionVisibility = async (
@@ -2531,14 +2482,9 @@ export default function IntelliSokoScreen() {
       allocatedSharedCost,
       hasUnmatchedRevenue: recordedSales.hasUnmatchedRevenue,
     });
-    const closedProfit = revenueKes - profitMetrics.totalCost;
-    const profit = profitMetrics.profit === null
-      ? null
-      : (batch.status === 'CLOSED'
-      || session?.status === 'CLOSED'
-      || closedAtOverride !== undefined)
-        ? closedProfit
-        : profitMetrics.profit;
+    const itemProfit = profitMetrics.itemProfit;
+    const portfolioProfit = profitMetrics.portfolioProfit;
+    const profit = itemProfit;
     return {
       records,
       timeWindow,
@@ -2552,6 +2498,8 @@ export default function IntelliSokoScreen() {
       itemCostPerUnit: profitMetrics.itemCostPerUnit,
       allocatedSharedCost,
       totalCost: profitMetrics.totalCost,
+      itemProfit: profitMetrics.itemProfit,
+      portfolioProfit: profitMetrics.portfolioProfit,
       profit,
     };
   };
@@ -3165,7 +3113,9 @@ export default function IntelliSokoScreen() {
       return {
         remaining: sum.remaining + metrics.remaining,
         revenue: sum.revenue + metrics.revenueKes,
-        profit: sum.profit === null || metrics.profit === null ? null : sum.profit + metrics.profit,
+        profit: sum.profit === null || metrics.portfolioProfit === null
+          ? null
+          : sum.profit + metrics.portfolioProfit,
         sold: sum.sold + metrics.quantitySold,
         cost: sum.cost + metrics.totalCost,
       };
@@ -3224,6 +3174,33 @@ export default function IntelliSokoScreen() {
         nowAt,
         requestedForecastHours: forecastHours,
       });
+      const businessRevenueRecords = analytics.filter(record =>
+        record.businessAccount === session.businessAccount
+        && record.recordType === 'REVENUE'
+        && record.occurredAt
+        && new Date(record.occurredAt).getTime() <= timeWindow.asOfAt
+      );
+      const businessUnitsSold = businessRevenueRecords.reduce(
+        (total, record) => total + (Number(record.quantity) > 0 ? Number(record.quantity) : 0),
+        0,
+      );
+      const earliestBusinessSaleAt = businessRevenueRecords.reduce((earliest, record) => {
+        const timestamp = new Date(record.occurredAt).getTime();
+        return Number.isFinite(timestamp) ? Math.min(earliest, timestamp) : earliest;
+      }, timeWindow.asOfAt);
+      const businessExposureHours = businessUnitsSold > 0
+        ? Math.max(0, (timeWindow.asOfAt - earliestBusinessSaleAt) / 3600000)
+        : 0;
+      const businessFallback = calculateIntelliSokoBusinessFallback({
+        unitsSold: businessUnitsSold,
+        exposureHours: businessExposureHours,
+        remainingStock: forecast.remainingStock,
+        forecastHours,
+      });
+      const itemEvidence = metrics.quantitySold > 0
+        || forecast.demandEvidenceQuantitySold > 0
+        || forecast.demandEvidenceSaleCount > 0;
+      const hasRealSalesEvidence = itemEvidence || businessFallback.hasEvidence;
       const sessionPriceObservations = metrics.records.flatMap(record => {
         const quantity = Number(record.quantity);
         const unitPrice = getIntelliSokoRecordedSaleUnitPrice(record);
@@ -3251,9 +3228,11 @@ export default function IntelliSokoScreen() {
         : INTELLISOKO_FALLBACK_PRICE_ELASTICITIES;
       const expectedSoldForElasticity = (elasticity: number) => Number(Math.min(
         forecast.remainingStock,
-        forecast.expectedSold * (priceResponse.estimated
-          ? priceResponse.multiplier
-          : calculateIntelliSokoDemandMultiplier(currentPrice, selectedPrice, elasticity)),
+        itemEvidence
+          ? forecast.expectedSold * (priceResponse.estimated
+            ? priceResponse.multiplier
+            : calculateIntelliSokoDemandMultiplier(currentPrice, selectedPrice, elasticity))
+          : businessFallback.expectedSold,
       ).toFixed(1));
       const expectedSalesScenarios = {
         moreSensitive: expectedSoldForElasticity(sensitivityElasticities.moreSensitive),
@@ -3271,6 +3250,7 @@ export default function IntelliSokoScreen() {
       );
       return {
         batch,
+        hasRealSalesEvidence,
         currentPrice,
         selectedPrice,
         realizedProfit: metrics.profit,
@@ -3308,13 +3288,15 @@ export default function IntelliSokoScreen() {
       const buildProjection = (responseCase: typeof responseCases[number]) => {
         const expectedSold = product.expectedSalesScenarios[responseCase];
         const expectedRevenue = product.expectedRevenueScenarios[responseCase];
-        const projectedProfit = calculateIntelliSokoScenarioProfit({
-          realizedProfit: product.realizedProfit,
-          unitsSold: expectedSold,
-          pricePerUnit: product.selectedPrice,
-          unitCost: product.projectedItemCostPerUnit,
-          directCostPerUnit: 0,
-        });
+        const projectedProfit = !product.hasRealSalesEvidence
+          ? 0
+          : calculateIntelliSokoScenarioProfit({
+              realizedProfit: product.realizedProfit,
+              unitsSold: expectedSold,
+              pricePerUnit: product.selectedPrice,
+              unitCost: product.projectedItemCostPerUnit,
+              directCostPerUnit: 0,
+            });
         return {
           expectedSold,
           expectedRevenue,
@@ -3550,9 +3532,14 @@ export default function IntelliSokoScreen() {
       const distinctObservedPrices = Array.from(new Set(observedPrices));
       const lowestObservedPrice = observedPrices.length ? Math.min(...observedPrices) : null;
       const highestObservedPrice = observedPrices.length ? Math.max(...observedPrices) : null;
+      const hasRealSalesEvidence = velocityRecords.length > 0
+        || forecast.demandEvidenceQuantitySold > 0
+        || forecast.demandEvidenceSaleCount > 0
+        || businessRevenueRecords.length > 0;
 
       return {
         item: batch.name,
+        hasRealSalesEvidence,
         salesRecordsForBusiness: businessRevenueRecords.length,
         recordMatches,
         matchedRecordsInSessionPeriod: velocityRecords.length,
